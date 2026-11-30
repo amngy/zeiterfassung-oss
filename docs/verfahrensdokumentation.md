@@ -220,10 +220,10 @@ bescheinigung vermerkt ist („AU liegt vor“, ein Klick), werden die
 
 **Nachträgliche Anträge.** Urlaub und andere Abwesenheiten für vergangene Tage
 können mit Pflicht-Begründung beantragt werden; sie sind als „nachträglich“
-gekennzeichnet und werden wie jeder Antrag genehmigt oder abgelehnt (zur
-Rückwirkung von Urlaub vgl. BAG 9 AZR 535/05 — die Entscheidung trifft die
-Administration). Übersteigt ein Antrag das verfügbare Urlaubskonto, wird
-gewarnt; gesperrt wird nicht.
+gekennzeichnet und werden wie jeder Antrag genehmigt oder abgelehnt. Urlaub
+wird regelmäßig im Voraus erteilt; ob ein zurückliegender Tag nachträglich als
+Urlaub gelten soll, ist eine Entscheidung der Administration. Übersteigt ein
+Antrag das verfügbare Urlaubskonto, wird gewarnt; gesperrt wird nicht.
 
 **Urlaubskonto je Jahr.** Der Jahresurlaub wird am Personenprofil **so
 eingetragen, wie er im Vertrag steht, bezogen auf eine 5-Tage-Woche**; die
