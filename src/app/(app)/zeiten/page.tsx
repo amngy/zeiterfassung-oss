@@ -19,6 +19,8 @@ import {
 import { getUserCorrections, getOpenEntries, RESOLVE_OPEN_AFTER_MS } from "@/lib/corrections";
 import { findRemoteReviewFlags, reviewStateByDay } from "@/lib/punch-review";
 import { cn } from "@/lib/cn";
+import { prisma } from "@/lib/db";
+import { closedMonthMessage } from "@/lib/month-closing";
 import { ClockCard } from "./clock-card";
 import { OvertimeCard } from "./overtime-card";
 import { getOvertimeAccount } from "@/lib/overtime";
@@ -105,6 +107,7 @@ export default async function ZeitenPage({
       suggestedEndLocal: suggestEnd(e.start),
     }));
 
+  const closedNotice = await closedMonthMessage(prisma, user.id, sheet.range.from, sheet.range.to);
   const href = (v: TimesheetView, d: string) => `/zeiten?view=${v}&d=${d}`;
 
   // WORK entries on the viewed day that the employee can correct, each with the
@@ -230,6 +233,10 @@ export default async function ZeitenPage({
         <OpenEntryForm entries={stale} />
 
         {stale.length === 0 && sheet.period.hasOpenAnomaly && <OpenAnomalyBanner />}
+
+        {closedNotice && (
+          <p className="rounded-xl border border-black/10 bg-surface px-4 py-3 text-sm text-ink">{closedNotice}</p>
+        )}
 
         {view === "day" && sheet.period.days[0] ? (
           <>

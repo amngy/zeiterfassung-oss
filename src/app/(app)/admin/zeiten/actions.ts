@@ -6,6 +6,7 @@ import { requireActiveUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { BUSINESS_TZ } from "@/lib/time";
 import { adminCorrectEntry, adminRemoveEntry, CorrectionError } from "@/lib/corrections";
+import { closeMonth, MonthClosingError, reopenMonth } from "@/lib/month-closing";
 
 export interface EntryEditState {
   ok?: boolean;
@@ -129,4 +130,58 @@ export async function adminRemoveEntryAction(
   revalidatePath("/zeiten");
   revalidatePath("/dashboard");
   return { ok: true, entryId };
+}
+
+export interface MonthClosingState {
+  ok?: boolean;
+  error?: string;
+}
+
+function revalidateMonth() {
+  revalidatePath("/admin/zeiten");
+  revalidatePath("/admin/protokoll");
+  revalidatePath("/zeiten");
+}
+
+/** Close a month for one person, or with scope "all" for every active person (#16). */
+export async function closeMonthAction(
+  _prev: MonthClosingState | undefined,
+  formData: FormData,
+): Promise<MonthClosingState> {
+  const admin = await requireActiveUser();
+  if (admin.role !== "ADMIN") return { error: "Nicht berechtigt." };
+  const monthKey = String(formData.get("monat") ?? "");
+  const userId = String(formData.get("userId") ?? "");
+  const all = formData.get("scope") === "all";
+  if (!all && !userId) return { error: "Keine Person ausgewählt." };
+  try {
+    await closeMonth({ monthKey, userIds: all ? null : [userId], actorId: admin.id });
+  } catch (e) {
+    if (e instanceof MonthClosingError) return { error: e.message };
+    throw e;
+  }
+  revalidateMonth();
+  return { ok: true };
+}
+
+/** Re-open one person's closed month; the reason is mandatory and audited. */
+export async function reopenMonthAction(
+  _prev: MonthClosingState | undefined,
+  formData: FormData,
+): Promise<MonthClosingState> {
+  const admin = await requireActiveUser();
+  if (admin.role !== "ADMIN") return { error: "Nicht berechtigt." };
+  try {
+    await reopenMonth({
+      userId: String(formData.get("userId") ?? ""),
+      monthKey: String(formData.get("monat") ?? ""),
+      actorId: admin.id,
+      reason: String(formData.get("reason") ?? ""),
+    });
+  } catch (e) {
+    if (e instanceof MonthClosingError) return { error: e.message };
+    throw e;
+  }
+  revalidateMonth();
+  return { ok: true };
 }

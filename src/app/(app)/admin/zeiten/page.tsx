@@ -32,6 +32,8 @@ import { Badge } from "@/components/ui/badge";
 import { InfoHint } from "@/components/ui/info-hint";
 import { PeriodTotals, TimesheetTable, ViolationList } from "../../zeiten/views";
 import { EntryEditor, type EditableEntry, type EntryHistoryItem } from "./entry-editor";
+import { MonthClosingControls } from "./month-closing";
+import { getMonthClosing } from "@/lib/month-closing";
 
 export const metadata: Metadata = { title: "Alle Zeiten" };
 
@@ -155,6 +157,12 @@ export default async function AdminTimesheetsPage({
     ? await findMinijobRecordingIssues({ fromKey: from, toKey: to, userId: selectedId })
     : [];
 
+  const closing = selectedId ? await getMonthClosing(selectedId, monthKey) : null;
+  const closedNote = closing
+    ? `Abgeschlossen am ${formatInTimeZone(closing.closedAt, BUSINESS_TZ, "dd.MM.yyyy")}${closing.closedBy ? ` von ${closing.closedBy}` : ""}`
+    : null;
+  const selectedName = employees.find((e) => e.id === selectedId)?.name ?? "";
+
   const linkFor = (m: string) => `/admin/zeiten?user=${selectedId}&monat=${m}`;
 
   return (
@@ -227,6 +235,15 @@ export default async function AdminTimesheetsPage({
             </CardHeader>
             <CardContent className="space-y-4">
               <PeriodTotals period={timesheet.period} />
+              {monthKey < todayKey.slice(0, 7) && (
+                <MonthClosingControls
+                  userId={selectedId}
+                  userName={selectedName}
+                  monthKey={monthKey}
+                  monthLabel={formatMonth(anchor)}
+                  closedNote={closedNote}
+                />
+              )}
               <div className="flex flex-wrap gap-2">
                 <ExportLink
                   href={`/api/admin/export/monat?user=${selectedId}&monat=${monthKey}&format=pdf`}
@@ -308,7 +325,9 @@ export default async function AdminTimesheetsPage({
               <EntryEditor
                 entries={editableEntries}
                 lockedReason={
-                  selectedId === admin.id && (await otherActingAdmins(admin.id)) > 0
+                  closing
+                    ? `${formatMonth(anchor)} ist abgeschlossen. Zum Korrigieren den Monat zuerst wieder öffnen.`
+                    : selectedId === admin.id && (await otherActingAdmins(admin.id)) > 0
                     ? OWN_DECISION_MESSAGE
                     : undefined
                 }

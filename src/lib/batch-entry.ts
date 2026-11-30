@@ -22,6 +22,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getAppSettings, getRatingVersions, ratingOn } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
+import { closedMonthMessage } from "@/lib/month-closing";
 import { holidayMapForRange, resolveRegion } from "@/lib/holidays";
 import {
   berlinDayKey,
@@ -380,6 +381,8 @@ export async function applyBatch(args: {
   const batchId = randomUUID();
 
   await prisma.$transaction(async (tx) => {
+    const closed = await closedMonthMessage(tx, input.userId, preview.fromKey, preview.toKey);
+    if (closed) throw new BatchEntryError(closed);
     for (const day of preview.days) {
       const work = await tx.timeEntry.create({
         data: {
@@ -480,11 +483,15 @@ export async function revertBatch(args: {
 
   const rows = await prisma.timeEntry.findMany({
     where: { batchId, status: "ACTIVE" },
-    select: { id: true },
+    select: { id: true, userId: true, start: true, end: true },
+    orderBy: { start: "asc" },
   });
   if (rows.length === 0) throw new BatchEntryError("Kein aktiver Sammel-Nachtrag mit dieser Kennung.");
 
   await prisma.$transaction(async (tx) => {
+    // A batch belongs to one person; its rows run in start order.
+    const closed = await closedMonthMessage(tx, rows[0]!.userId, rows[0]!.start, rows[rows.length - 1]!.end);
+    if (closed) throw new BatchEntryError(closed);
     const claimed = await tx.timeEntry.updateMany({
       where: { batchId, status: "ACTIVE" },
       data: { status: "SUPERSEDED" },
