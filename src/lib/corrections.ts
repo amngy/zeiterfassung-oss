@@ -13,6 +13,13 @@ import { prisma } from "@/lib/db";
 import { getAppSettings } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import { assertNotOwnDecision } from "@/lib/four-eyes";
+import { closedMonthMessage } from "@/lib/month-closing";
+
+/** The closed-month refusal for an existing entry's own times, or null. */
+async function closedMonthOfEntry(entryId: string): Promise<string | null> {
+  const e = await prisma.timeEntry.findUnique({ where: { id: entryId }, select: { userId: true, start: true, end: true } });
+  return e ? closedMonthMessage(prisma, e.userId, e.start, e.end) : null;
+}
 
 export interface ProposedEntry {
   type: EntryType;
@@ -190,6 +197,8 @@ export async function adminRemoveEntry(args: {
     if (original.status !== "ACTIVE") {
       throw new CorrectionError("Dieser Eintrag ist bereits ersetzt und wird nicht mehr gewertet.");
     }
+    const closed = await closedMonthMessage(tx, original.userId, original.start, original.end);
+    if (closed) throw new CorrectionError(closed);
 
     const claimed = await tx.timeEntry.updateMany({
       where: { id: entryId, status: "ACTIVE" },
@@ -339,6 +348,11 @@ async function applyEntryChange(
   if (!(proposed.start.getTime() < proposed.end.getTime())) {
     throw new CorrectionError("Das Ende muss nach dem Beginn liegen.");
   }
+  // Every way a correction lands (approval, admin override, self-applied) passes
+  // here, so this is where a closed month is enforced — for the new times and,
+  // below, for the ones being replaced.
+  const closedNew = await closedMonthMessage(tx, subjectUserId, proposed.start, proposed.end);
+  if (closedNew) throw new CorrectionError(closedNew);
 
   let oldValue: Prisma.InputJsonValue | undefined;
   let supersedesId: string | undefined;
@@ -358,6 +372,8 @@ async function applyEntryChange(
         "Die Art eines Eintrags lässt sich nicht ändern. Pausen werden bei der Arbeitszeit angegeben.",
       );
     }
+    const closedOld = await closedMonthMessage(tx, subjectUserId, original.start, original.end);
+    if (closedOld) throw new CorrectionError(closedOld);
     oldValue = entrySnapshot(original);
     supersedesId = original.id;
     inheritedNoBreak = original.noBreak;
@@ -485,6 +501,11 @@ export async function submitCorrectionRequest(args: {
   } else if (!isAdmin) {
     assertNotLocked(proposed.start, settings.correctionPolicy.lockAfterDays);
   }
+  // Refuse now rather than queue a request no admin could approve.
+  const closed =
+    (await closedMonthMessage(prisma, subjectUserId, proposed.start, proposed.end)) ??
+    (proposed.timeEntryId ? await closedMonthOfEntry(proposed.timeEntryId) : null);
+  if (closed) throw new CorrectionError(closed);
 
   // Tell the requester NOW that this would land on top of an existing entry.
   // applyEntryChange re-checks at approval time and is the authoritative guard;
@@ -707,6 +728,8 @@ export async function resolveOpenEntry(args: {
         "(meist am Tag des Beginns) oder einen Korrekturantrag stellen.",
     );
   }
+  const closed = await closedMonthMessage(prisma, original.userId, original.start, end);
+  if (closed) throw new CorrectionError(closed);
   // Refuse a future end — a record may be completed, never predated forward.
   if (end.getTime() > asOf.getTime() + 60_000) {
     throw new CorrectionError("Das Ende darf nicht in der Zukunft liegen.");

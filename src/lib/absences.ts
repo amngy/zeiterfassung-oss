@@ -15,6 +15,7 @@ import { getAppSettings } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import { holidayMapForRange, resolveRegion } from "@/lib/holidays";
 import { assertNotOwnDecision } from "@/lib/four-eyes";
+import { closedMonthMessage } from "@/lib/month-closing";
 import {
   absenceDayMap,
   averageWorkingDaysPerWeek,
@@ -35,6 +36,12 @@ import {
 
 /** Thrown for expected, user-facing guard violations (turned into messages). */
 export class AbsenceError extends Error {}
+
+/** Refuse a change that would move the figures of a closed month (#16). */
+async function assertMonthsOpen(userId: string, fromKey: string, toKey: string): Promise<void> {
+  const closed = await closedMonthMessage(prisma, userId, fromKey, toKey);
+  if (closed) throw new AbsenceError(closed);
+}
 
 // ── Date convention helpers (@db.Date = UTC midnight) ────────────────────────
 
@@ -422,6 +429,7 @@ export async function createAbsenceRequest(args: {
   const { type, userId, requestedById, fromKey, toKey, note } = args;
   if (!REQUESTABLE_KINDS.includes(type)) throw new AbsenceError("Diese Abwesenheit wird nicht beantragt.");
   assertSaneRange(fromKey, toKey);
+  await assertMonthsOpen(userId, fromKey, toKey);
 
   if (fromKey < berlinDayKey(new Date()) && (note ?? "").trim().length < 3) {
     throw new AbsenceError(
@@ -486,6 +494,7 @@ export async function recordSick(args: {
 }): Promise<{ overlapsVacation: boolean }> {
   const { userId, recordedById, fromKey, toKey, sickNoteOnFile, note } = args;
   assertSaneRange(fromKey, toKey);
+  await assertMonthsOpen(userId, fromKey, toKey);
 
   if (await findOverlap(userId, "SICK", fromKey, toKey)) {
     throw new AbsenceError(overlapMessage("SICK"));
@@ -546,6 +555,7 @@ export async function decideAbsence(args: {
   if (!absence) throw new AbsenceError("Antrag nicht gefunden.");
   if (absence.status !== "PENDING") throw new AbsenceError("Antrag wurde bereits entschieden.");
   const { selfDecided } = await assertNotOwnDecision(decidedById, absence.userId, (m) => new AbsenceError(m));
+  if (approve) await assertMonthsOpen(absence.userId, utcToDateKey(absence.startDate), utcToDateKey(absence.endDate));
 
   // Recompute the consumed days at decision time so a schedule/holiday change
   // since the request is reflected in the approved figure.
@@ -712,6 +722,7 @@ export async function adminCreateAbsence(args: {
   const { userId, actorId, type, fromKey, toKey } = args;
   assertSaneRange(fromKey, toKey);
   const { selfDecided } = await assertNotOwnDecision(actorId, userId, (m) => new AbsenceError(m));
+  await assertMonthsOpen(userId, fromKey, toKey);
   if (await findOverlap(userId, type, fromKey, toKey)) {
     throw new AbsenceError(overlapMessage(type));
   }
@@ -1334,6 +1345,8 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
       "Nur offene oder gebuchte Abwesenheiten können korrigiert werden. Bitte einen neuen Eintrag anlegen.",
     );
   }
+  await assertMonthsOpen(before.userId, utcToDateKey(before.startDate), utcToDateKey(before.endDate));
+  await assertMonthsOpen(before.userId, fromKey, toKey);
   if (await findOverlap(before.userId, type, fromKey, toKey, absenceId)) {
     throw new AbsenceError(overlapMessage(type, true));
   }
@@ -1482,6 +1495,7 @@ export async function adminCancelAbsence(args: {
   if (before.status !== "PENDING" && before.status !== "APPROVED") {
     throw new AbsenceError("Diese Abwesenheit ist bereits nicht mehr in Kraft.");
   }
+  await assertMonthsOpen(before.userId, utcToDateKey(before.startDate), utcToDateKey(before.endDate));
 
   // A cancelled sick spell stops crediting the holidays it covered, so those
   // holidays owe their days again (computed outside the transaction, as above).

@@ -202,6 +202,8 @@ const ACTIONS: Record<string, ActionMeta> = {
   "overtime.book": { label: "Arbeitszeitkonto gebucht", category: "zeit" },
   "overtime.reverse": { label: "Buchung im Arbeitszeitkonto storniert", category: "zeit" },
   "overtime.carry-forward": { label: "Saldovortrag im Arbeitszeitkonto", category: "system" },
+  "month.close": { label: "Monat abgeschlossen", category: "zeit" },
+  "month.reopen": { label: "Monat wieder geöffnet", category: "zeit" },
 
   // Terminals (QR-Code am Eingang)
   "terminal.create": { label: "Terminal angelegt", category: "einstellung" },

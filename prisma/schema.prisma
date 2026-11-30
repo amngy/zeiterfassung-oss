@@ -175,6 +175,7 @@ model User {
   overtimeBookings OvertimeBooking[]
   settingVersions  UserSettingVersion[]
   leaveReminders   LeaveReminder[]
+  monthClosings    MonthClosing[]
 
   @@index([active])
 }
@@ -465,6 +466,22 @@ model LeaveReminder {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, year])
+}
+
+// Monatsabschluss (#16): a person's month after it went to payroll. While the
+// row exists, nothing that changes that month's figures is accepted (time
+// corrections, backfills, absences). Re-opening deletes the row; who closed it,
+// when, and why it was re-opened stay in the AuditLog.
+model MonthClosing {
+  id         String   @id @default(cuid())
+  userId     String
+  month      DateTime @db.Date // first day of the month
+  closedAt   DateTime @default(now())
+  closedById String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month])
 }
 
 // Source-keyed (IP) login throttling — the missing half of brute-force defence.
