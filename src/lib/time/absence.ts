@@ -28,6 +28,8 @@ export interface AbsenceSpan {
   halfDayStart?: boolean;
   /** The spell's last day was taken as a half day (vacation only). */
   halfDayEnd?: boolean;
+  /** Paid hours on a one-day spell instead of the whole/half day. */
+  hours?: number | null;
 }
 
 /**
@@ -68,11 +70,16 @@ export function absenceDayMap(
     const to = clampTo && clampTo < span.toKey ? clampTo : span.toKey;
     if (from > to) continue;
     for (const dayKey of eachDayKey(from, to)) {
-      const fraction = fractionForDay(span, dayKey);
-      if (fraction <= 0) continue;
+      // An hours-based spell covers no share of the day; it tops it up by a
+      // fixed amount instead, and gives way to any day-based absence.
+      const effect: AbsenceEffect =
+        span.hours != null && span.hours > 0
+          ? { kind: span.kind, fraction: 0, hoursMs: span.hours * 3_600_000 }
+          : { kind: span.kind, fraction: fractionForDay(span, dayKey) };
+      if (effect.fraction <= 0 && !effect.hoursMs) continue;
       const existing = out.get(dayKey);
-      if (existing && !beats({ kind: span.kind, fraction }, existing)) continue;
-      out.set(dayKey, { kind: span.kind, fraction });
+      if (existing && !beats(effect, existing)) continue;
+      out.set(dayKey, effect);
     }
   }
   return out;
@@ -82,5 +89,6 @@ export function absenceDayMap(
 function beats(candidate: AbsenceEffect, existing: AbsenceEffect): boolean {
   const byRank = absenceRank(candidate.kind) - absenceRank(existing.kind);
   if (byRank !== 0) return byRank > 0;
-  return candidate.fraction > existing.fraction;
+  if (candidate.fraction !== existing.fraction) return candidate.fraction > existing.fraction;
+  return (candidate.hoursMs ?? 0) > (existing.hoursMs ?? 0);
 }

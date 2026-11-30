@@ -38,8 +38,8 @@ export const weekdayHoursSchema = z.object({
 
 export type WeekdayHoursInput = z.infer<typeof weekdayHoursSchema>;
 
-// Fields shared by create + profile-edit. Vacation entitlement is edited on the
-// absence screen (setEntitlement); here we cover identity, region and status.
+// Fields shared by create + profile-edit. The leave entitlement has its own
+// form on the person's page (setEntitlement); here: identity, region, status.
 const profileFields = {
   name: z.string().trim().min(2, "Bitte einen Namen angeben").max(120),
   email: z.email("Ungültige E-Mail-Adresse").transform((s) => s.toLowerCase()),
@@ -62,6 +62,7 @@ export const createUserSchema = z
   .object({
     ...profileFields,
     password: passwordPolicy,
+    // Contractual leave at a 5-day week (scaled to the schedule by the app).
     vacationDaysPerYear: z.coerce.number().min(0).max(365).default(28),
     schedule: weekdayHoursSchema,
   })
@@ -74,7 +75,12 @@ export type CreateUserInput = z.infer<typeof createUserSchema>;
 
 /** Admin edits an existing account's identity / region / status flags. */
 export const updateUserSchema = z
-  .object({ userId: z.string().min(1), ...profileFields })
+  .object({
+    userId: z.string().min(1),
+    ...profileFields,
+    // The break exemption is date-effective: the day a change applies from.
+    exemptFromAutoBreakFrom: optionalDay,
+  })
   .refine(employmentOrder, {
     message: "Austritt darf nicht vor dem Eintritt liegen",
     path: ["employmentEnd"],

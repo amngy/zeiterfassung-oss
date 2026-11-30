@@ -30,25 +30,49 @@ payroll-ready exports — all in German for end users.
   bookings and the closing balance.
 - **Tamper-evident corrections:** times are never overwritten — a correction
   creates a new version linked to the original, gated by an approval workflow,
-  and every change is written to an append-only **audit trail**.
-- **ArbZG rule checks:** daily/weekly maximum, mandatory breaks, 11 h rest,
-  Sunday/holiday work, stricter profile for minors — surfaced as warnings (or
-  hard blocks) and counted on the dashboard.
+  and every change is written to an append-only **audit trail**. Employees
+  always correct *working time* and state whether (and when) they took a break;
+  the approver sees the entry before → after. An admin cannot decide their own
+  requests while another admin can (a sole admin can, and the log marks it).
+- **ArbZG rule checks:** daily maximum, mandatory breaks, 11 h rest,
+  Sunday/holiday work, stricter profile for minors (incl. the JArbSchG weekly
+  cap) — surfaced as hints and counted on the dashboard; recording is never
+  blocked (§16(2) ArbZG wants the time actually worked on record).
+- **Date-effective rules:** the break policy, the rule profiles and a person's
+  exemption from the automatic break apply from a chosen day; earlier days keep
+  the rules they were rated with, so settled months never change.
 - **Pausenautomatik:** a configurable fixed break is applied when a break was
   started but never ended, or never recorded at all on a day that requires one
-  (§4 ArbZG). Computed per *shift*, so a cross-midnight one is covered too. The
-  recorded punches are never rewritten — the deduction is derived at calculation
-  time, reported as its own figure, and raises a hint asking for a correction.
+  (§4 ArbZG). The deduction is *sliding* — never below the threshold that made
+  the break owed (6:05 h → 6:00 h, full 30 min from 6:30 h; 9:40 h → 9:00 h,
+  full 45 min from 9:45 h) — and a shift confirmed as worked without a break is
+  not deducted at all (the §4 hint stays). Computed per *shift*, so a
+  cross-midnight one is covered too. The recorded punches are never rewritten —
+  the deduction is derived at calculation time, reported as its own figure, and
+  raises a hint asking for a correction.
   Individual accounts can be **exempted** from the automatic deduction (for
   contracts whose daily target is at or below the six-hour threshold, where an
   occasional overrun would otherwise cost 30 minutes nobody meant to deduct); a
   break that was started and never ended is still settled, and the §4 hint
   stays.
-- **Absences:** vacation requests (incl. half-days), sick days (with AU flag),
-  approval flow, §9 BUrlG credit-back, carry-over reminders, personal & team
-  calendars. Further kinds — Sonderurlaub, Fortbildung, Dienstreise (credited),
-  Freizeitausgleich (drawn from overtime), unbezahlter Urlaub, Elternzeit,
-  Mutterschutz, Kind krank (Soll dropped) — go through the same approval flow. Entitlement honours BUrlG §3/§4/§5, SGB IX §208 and JArbSchG §19.
+- **Absences:** vacation requests (incl. half-days and, with a reason,
+  retroactive ones marked „nachträglich“), sick days with a one-click „AU liegt
+  vor“ that credits overlapping leave back at once (§9 BUrlG), personal & team
+  calendars. Further kinds — Sonderurlaub, Fortbildung, Dienstreise,
+  Bildungsurlaub, Ehrenamt / Behörde (credited; the last three and Sonderurlaub
+  also by the hour, e.g. a doctor's visit under §616 BGB), Freizeitausgleich
+  (drawn from overtime), unbezahlter Urlaub, Elternzeit, Mutterschutz, Kind
+  krank, Pflege (Soll dropped) — go through the same approval flow.
+- **Leave account per year:** the contract entitlement is entered on a 5-day
+  basis and scaled to the days actually worked (per period when the schedule
+  changes); BUrlG §3/§4/§5, SGB IX §208 and JArbSchG §19 apply. Leave spanning
+  New Year is charged to each year separately. Everything else is a per-year
+  booking with a reason — carry-over, extra days, reduction, payout,
+  forfeiture, correction — reversed by counter-booking, never edited. A
+  „Jahresabschluss“ freezes a year and books the carry-over; the statutory
+  notice about remaining leave is generated as a letter (PDF) and recorded per
+  year, because leave only lapses after such a notice. Requests beyond the
+  balance are warned about, not blocked.
   An approved absence **credits the day's Soll** rather than reducing it, so a
   holiday comes out level instead of as a day of undertime, the month's Soll
   still states the contract, and the credit is reported as its own column
@@ -60,11 +84,15 @@ payroll-ready exports — all in German for end users.
   are recomputed from the corrected range with any §9 credits re-derived, so a
   holiday cut short by illness leaves the leave account correct. A reason is
   mandatory and every change is audited.
-- **Holidays:** public Feiertage auto-seeded per Bundesland and **per year**
-  (movable feasts computed from Easter), plus gifted/company days (full/half).
-- **Admin:** user & schedule management, all-timesheets view, statistics
-  dashboard with charts, parameter & governance settings.
-- **Exports:** payroll-ready CSV & PDF per employee/month, raw-entries CSV.
+- **Holidays:** public Feiertage computed automatically per Bundesland and
+  year (movable feasts from Easter) — nothing to import — plus gifted/company
+  days (full/half). Adding or removing a day recounts approved leave.
+- **Admin:** user & schedule management, all-timesheets view with batch entry,
+  statistics with monthly figures and **weekly trends per person** (Ist,
+  cumulative Saldo, Ist vs. Soll, absence days; up to eight people, a year per
+  page), settings with terminals, holidays, audit log and retention as tabs.
+- **Exports:** payroll-ready CSV & PDF per employee/month, raw-entries CSV,
+  leave notice letter (PDF).
 - **DSGVO:** per-person data export (Art. 15) and anonymisation (Art. 17).
 
 ## Tech stack
@@ -133,7 +161,12 @@ npm test             # run the unit tests
 npm run typecheck    # TypeScript type-check
 npm run lint         # ESLint
 npm run db:seed      # seed admin + holidays (+ demo employees with SEED_DEMO=true)
+npm run db:reset-two-factor -- <email>   # last admin lost their phone and codes
 ```
+
+Year-end leave carry-over, recounts after holiday or schedule changes and the
+leave notice are buttons in the app now (Abwesenheiten → Jahresabschluss,
+Mitarbeitende → Person), not scripts.
 
 There is deliberately no `db:reset` shortcut: dropping the database is
 `npx prisma migrate reset --force`, typed by hand after checking `DATABASE_URL`.
@@ -270,7 +303,7 @@ src/
     time/               PURE calc module (tz, schedule, day, vacation, compliance) — unit-tested
     timesheet.ts        DB ↔ calc boundary for time tracking
     absences.ts         vacation + sick leave
-    holidays.ts         Feiertag seeding + per-day effect map
+    holidays.ts         Feiertage per Bundesland/year (automatic) + per-day effect map
     users.ts            admin user management
     stats.ts            statistics aggregation
     exports/            CSV + PDF + report builders

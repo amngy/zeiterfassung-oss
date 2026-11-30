@@ -90,3 +90,30 @@ export function workingDaysPerWeek(hours: WeekdayHours): number {
     (d) => hours[d] > 0,
   ).length;
 }
+
+/**
+ * The working days per week a person had over a calendar year, averaged day by
+ * day across the schedule periods of that year.
+ *
+ * Leave is earned in days of the working week in force WHILE it is earned. A
+ * change of working days during the year therefore only counts from its date
+ * (BAG 10.02.2015, 9 AZR 53/14): 30 days on a 5-day week until 30 June and a
+ * 4-day week from 1 July earn 15 + 12 = 27 days, which is 30 × 4.5 / 5. Taking
+ * the schedule of 1 January for the whole year, as before, gave 30 (or 24).
+ *
+ * Days before the first schedule are valued on the earliest one, the same
+ * fallback the day counting uses. No schedule at all → 0.
+ */
+export function averageWorkingDaysPerWeek(schedules: ScheduleInput[], year: number): number {
+  if (schedules.length === 0) return 0;
+  let sum = 0;
+  let days = 0;
+  for (let t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += 86_400_000) {
+    const d = new Date(t);
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+    const s = scheduleForDay(schedules, key, true);
+    sum += s ? workingDaysPerWeek(s.hours) : 0;
+    days += 1;
+  }
+  return sum / days;
+}

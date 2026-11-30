@@ -10,8 +10,10 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import {
   ABSENCE_EFFECT_TEXT,
+  ABSENCE_KIND_HINT,
   ABSENCE_LABEL,
   ABSENCE_TREATMENT,
+  HOURLY_KINDS,
   REQUESTABLE_KINDS,
 } from "@/lib/time/absence-kinds";
 import type { AbsenceKind } from "@/lib/time/types";
@@ -72,6 +74,10 @@ function Banner({ state }: { state: AbsenceFormState }) {
 export function VacationRequestForm({ todayKey }: { todayKey: string }) {
   const [open, setOpen] = React.useState(false);
   const [type, setType] = React.useState<AbsenceKind>("VACATION");
+  const [startDate, setStartDate] = React.useState(todayKey);
+  const [endDate, setEndDate] = React.useState(todayKey);
+  const retro = startDate < todayKey;
+  const hourly = HOURLY_KINDS.includes(type) && startDate === endDate;
   const [state, action, pending] = useActionState<AbsenceFormState, FormData>(
     submitVacationRequest,
     {},
@@ -100,8 +106,7 @@ export function VacationRequestForm({ todayKey }: { todayKey: string }) {
             <Field
               label="Art"
               htmlFor="v-type"
-              hint={ABSENCE_EFFECT_TEXT[ABSENCE_TREATMENT[type]]}
-              info={`Urlaub wird vom Urlaubskonto abgezogen. Sonderurlaub, Fortbildung und Dienstreise werden wie Arbeitszeit gutgeschrieben; Freizeitausgleich wird aus dem Überstundensaldo genommen; bei unbezahltem Urlaub, Elternzeit, Mutterschutz und „Kind krank“ entfällt die Sollzeit. Alle Arten werden von der Verwaltung genehmigt. Krankheit bitte rechts unter „Krankmeldung“ erfassen.`}
+              hint={`${ABSENCE_KIND_HINT[type] ? `${ABSENCE_KIND_HINT[type]} ` : ""}${ABSENCE_EFFECT_TEXT[ABSENCE_TREATMENT[type]]}`}
             >
               <Select
                 id="v-type"
@@ -117,45 +122,61 @@ export function VacationRequestForm({ todayKey }: { todayKey: string }) {
               </Select>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Von"
-                htmlFor="v-start"
-                required
-                info={`Erster Urlaubstag. Wochenenden und Feiertage im Zeitraum werden automatisch nicht als Urlaub gezählt.`}
-              >
-                <Input id="v-start" name="startDate" type="date" defaultValue={todayKey} required />
+              <Field label="Von" htmlFor="v-start" required hint="Wochenenden und Feiertage zählen nicht">
+                <Input
+                  id="v-start"
+                  name="startDate"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    if (endDate < e.target.value) setEndDate(e.target.value);
+                  }}
+                  required
+                />
               </Field>
-              <Field
-                label="Bis"
-                htmlFor="v-end"
-                required
-                info={`Letzter Urlaubstag (inklusive). Das Ende darf nicht vor dem Beginn liegen; der Zeitraum darf höchstens ein Jahr umfassen.`}
-              >
-                <Input id="v-end" name="endDate" type="date" defaultValue={todayKey} required />
+              <Field label="Bis" htmlFor="v-end" required>
+                <Input id="v-end" name="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
               </Field>
             </div>
+            {hourly && (
+              <Field
+                label="Nur stundenweise"
+                htmlFor="v-hours"
+                hint="optional — z. B. 2,5 für einen Arzttermin; leer = ganzer/halber Tag"
+                className="max-w-xs"
+              >
+                <Input id="v-hours" name="hours" inputMode="decimal" placeholder="Stunden" />
+              </Field>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Checkbox
-                name="halfDayStart"
-                label="Erster Tag halbtags"
-                hint="z. B. nachmittags frei"
-                info={`Zählt den ersten Tag nur als halben Urlaubstag (0,5) – z. B. wenn Sie erst mittags in den Urlaub starten.`}
-              />
-              <Checkbox
-                name="halfDayEnd"
-                label="Letzter Tag halbtags"
-                info={`Zählt den letzten Tag nur als halben Urlaubstag (0,5). Bei einem eintägigen Zeitraum ergibt eine halbe Markierung insgesamt 0,5 Tage.`}
-              />
+              <Checkbox name="halfDayStart" label="Erster Tag halbtags" hint="z. B. nachmittags frei" />
+              <Checkbox name="halfDayEnd" label="Letzter Tag halbtags" />
             </div>
-            <Field label="Anmerkung" htmlFor="v-note" hint="optional">
-              <Textarea id="v-note" name="note" placeholder="z. B. Familienurlaub" />
+            {retro && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                Der Zeitraum liegt in der Vergangenheit. Urlaub wird grundsätzlich im Voraus gewährt — bitte
+                unten begründen, warum er nachträglich beantragt wird.
+              </p>
+            )}
+            <Field
+              label={retro ? "Begründung" : "Anmerkung"}
+              htmlFor="v-note"
+              hint={retro ? undefined : "optional"}
+              required={retro}
+            >
+              <Textarea
+                id="v-note"
+                name="note"
+                required={retro}
+                placeholder={retro ? "z. B. Antrag vergessen, mit Frau X abgesprochen" : "z. B. Familienurlaub"}
+              />
             </Field>
             {!state.ok && <Banner state={state} />}
             <div className="flex items-center justify-end gap-1.5">
               <Button type="submit" disabled={pending}>
                 Antrag einreichen
               </Button>
-              <InfoHint>{`Reicht den Antrag ein. Er bleibt offen, bis die Verwaltung ihn genehmigt; erst dann wird Urlaub vom Guthaben abgezogen bzw. die Abwesenheit in den Zeiten berücksichtigt.`}</InfoHint>
             </div>
           </form>
         )}
@@ -199,29 +220,23 @@ export function SickRecordForm({ todayKey }: { todayKey: string }) {
                 label="Bis"
                 htmlFor="s-end"
                 required
-                info={`Letzter Krankheitstag (inklusive). Das Ende darf nicht vor dem Beginn liegen; der Zeitraum darf höchstens ein Jahr umfassen.`}
               >
                 <Input id="s-end" name="endDate" type="date" defaultValue={todayKey} required />
               </Field>
             </div>
-            <Checkbox
-              name="sickNoteOnFile"
-              label="Arbeitsunfähigkeitsbescheinigung liegt vor"
-              hint="AU/eAU — Pflicht i. d. R. ab dem 4. Krankheitstag"
-              info={`Bestätigt, dass eine AU-/eAU-Bescheinigung vorliegt. Nur dann kann Krankheit während eines genehmigten Urlaubs später als Urlaub gutgeschrieben werden (§9 BUrlG).`}
-            />
+            <p className="text-sm text-muted">
+              Ab dem 4. Krankheitstag ist eine ärztliche Bescheinigung nötig. Gesetzlich Versicherte: Die
+              Verwaltung ruft die eAU bei der Krankenkasse ab. Fällt die Krankheit in genehmigten Urlaub, werden
+              die Urlaubstage danach gutgeschrieben.
+            </p>
             <Field label="Anmerkung" htmlFor="s-note" hint="optional">
               <Textarea id="s-note" name="note" />
             </Field>
             {!state.ok && <Banner state={state} />}
-            <p className="text-xs text-muted">
-              Krankheitstage werden separat erfasst und mindern den Urlaubsanspruch nicht.
-            </p>
             <div className="flex items-center justify-end gap-1.5">
               <Button type="submit" variant="secondary" disabled={pending}>
                 Krankheit erfassen
               </Button>
-              <InfoHint>{`Erfasst die Krankheit sofort als bestätigt – ohne Genehmigung und ohne Abzug vom Urlaub. Überschneidet sie einen genehmigten Urlaub, kann eine Gutschrift nach §9 BUrlG geprüft werden.`}</InfoHint>
             </div>
           </form>
         )}

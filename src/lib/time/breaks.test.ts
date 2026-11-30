@@ -15,12 +15,8 @@ const ARBZG = { break1AfterHours: 6, break1Minutes: 30, break2AfterHours: 9, bre
 const JARBSCHG = { break1AfterHours: 4.5, break1Minutes: 30, break2AfterHours: 6, break2Minutes: 60 };
 
 const RULES: ArbZgRules = {
-  capMode: "DAILY",
   maxHoursPerDay: 10,
-  standardHoursPerDay: 8,
-  maxHoursPerWeek: 48,
   minRestHours: 11,
-  blockOnViolation: false,
   ...ARBZG,
 };
 
@@ -237,7 +233,6 @@ describe("the automatic break is never silent", () => {
     });
     const violations = checkDay(withPolicy, RULES);
     expect(violations.map((v) => v.code)).toEqual(["BREAK_AUTO_APPLIED"]);
-    expect(violations[0]!.severity).toBe("WARN"); // a record gap, not a breach
     expect(violations[0]!.message).toContain("30 min");
   });
 
@@ -267,5 +262,55 @@ describe("the automatic break is never silent", () => {
     expect(shift!.autoBreakMs).toBe(20 * MIN); // topped up to 30, not 30 on top
     expect(shift!.breakMs).toBe(30 * MIN);
     expect(shift!.countableBreakMs).toBe(20 * MIN); // only the booked block counts
+  });
+});
+
+describe("sliding deduction — never below the threshold that made the break owed", () => {
+  // §4 ArbZG attaches the break to working time without breaks (§2(1)). Taking
+  // 30 min off 6:05 h leaves 5:35 h, which needs no break at all.
+  it("takes only what brings the day down to 6 h", () => {
+    expect(autoBreakDeductionMs(6 * H + 5 * MIN, 0, ON)).toBe(5 * MIN);
+    expect(autoBreakDeductionMs(6 * H + 20 * MIN, 0, ON)).toBe(20 * MIN);
+    expect(autoBreakDeductionMs(6 * H + 30 * MIN, 0, ON)).toBe(30 * MIN);
+    expect(autoBreakDeductionMs(7 * H, 0, ON)).toBe(30 * MIN);
+  });
+
+  it("slides at the 9-hour tier too", () => {
+    expect(autoBreakDeductionMs(9 * H + 30 * MIN, 0, ON)).toBe(30 * MIN); // 9:00 left
+    expect(autoBreakDeductionMs(9 * H + 40 * MIN, 0, ON)).toBe(40 * MIN); // 9:00 left
+    expect(autoBreakDeductionMs(9 * H + 45 * MIN, 0, ON)).toBe(45 * MIN);
+    expect(autoBreakDeductionMs(10 * H, 0, ON)).toBe(45 * MIN);
+  });
+
+  it("never credits less time for staying longer", () => {
+    let previous = 0;
+    for (let m = 5 * 60; m <= 11 * 60; m += 1) {
+      const worked = m * MIN - autoBreakDeductionMs(m * MIN, 0, ON);
+      expect(worked).toBeGreaterThanOrEqual(previous);
+      previous = worked;
+    }
+  });
+
+  it("slides the company's longer fixed break as well", () => {
+    const long = policy({ fixedMinutes: 60 });
+    expect(autoBreakDeductionMs(6 * H + 20 * MIN, 0, long)).toBe(20 * MIN);
+    expect(autoBreakDeductionMs(7 * H + 30 * MIN, 0, long)).toBe(60 * MIN);
+  });
+});
+
+describe("a confirmed 'no break' (approved correction or admin entry)", () => {
+  const entries = [{ ...work(berlin("2026-06-15", "08:00"), berlin("2026-06-15", "15:00")), noBreak: true }];
+
+  it("is not overridden by the Pausenautomatik", () => {
+    const d = summarizeDay("2026-06-15", entries, anna, { asOf: AFTER, autoBreak: ON });
+    expect(d.autoBreakMs).toBe(0);
+    expect(d.workedMs).toBe(7 * H);
+  });
+
+  it("is reported as the §4 finding it is, saying it was confirmed", () => {
+    const p = summarizePeriod("2026-06-15", "2026-06-15", entries, anna, { asOf: AFTER, autoBreak: ON });
+    const found = checkPeriod(p, RULES, undefined, { entries, calcOpts: { asOf: AFTER, autoBreak: ON } });
+    expect(found.map((v) => v.code)).toEqual(["BREAK_INSUFFICIENT"]);
+    expect(found[0]!.message).toContain("bestätigter Angabe keine Pause");
   });
 });

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
+import { SectionTabs, TIMES_TABS } from "@/components/layout/section-tabs";
 import { requireAdmin } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { getRecentBatches } from "@/lib/batch-entry";
 import { addDaysToKey, berlinDayKey, formatDayKey } from "@/lib/time";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { InfoHint } from "@/components/ui/info-hint";
 import { BatchForm } from "./batch-form";
 import { RevertBatchForm } from "./revert-form";
 
@@ -28,11 +28,11 @@ export default async function NachtragenPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-medium tracking-tight text-ink">Zeiten nachtragen</h1>
+      <header className="space-y-3">
+        <h1 className="text-2xl font-medium tracking-tight text-ink">Alle Zeiten</h1>
+        <SectionTabs tabs={TIMES_TABS} active="/admin/nachtragen" />
         <p className="text-sm text-muted">
-          Sammel-Nachtrag von Arbeitszeiten für zurückliegende Tage — mit Vorschau,
-          Begründungspflicht und vollständiger Protokollierung.
+          Arbeitszeiten für zurückliegende Tage gesammelt nachtragen — mit Vorschau und Begründung.
         </p>
       </header>
 
@@ -65,7 +65,6 @@ export default async function NachtragenPage() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <CardTitle className="text-base">Letzte Sammel-Nachträge</CardTitle>
-            <InfoHint>{`Alle über diese Seite durchgeführten Sammel-Nachträge. „Aktiv" zeigt, wie viele der erzeugten Einträge derzeit noch gewertet werden — nach einer Rücknahme ist der Wert 0.`}</InfoHint>
           </div>
         </CardHeader>
         <CardContent>

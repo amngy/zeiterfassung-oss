@@ -3,14 +3,16 @@
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { requireActiveUser } from "@/lib/session";
-import { setSetting } from "@/lib/settings";
+import { deleteFutureRatingVersion, saveRatingVersion, setSetting, type RatingKey } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import {
   generalSettingsSchema,
   ruleProfileSchema,
+  minorRuleProfileSchema,
   breakPolicySchema,
   correctionPolicySchema,
+  effectiveFromSchema,
   punchPolicySchema,
   overtimeLimitsSchema,
 } from "@/lib/validation/settings";
@@ -86,68 +88,90 @@ export async function saveGeneralAction(
   return { section: "general", ok: true, message: "Allgemeine Einstellungen gespeichert." };
 }
 
-function readRuleProfile(formData: FormData) {
-  return ruleProfileSchema.safeParse({
-    capMode: formData.get("capMode"),
+function ruleFields(formData: FormData) {
+  return {
     maxHoursPerDay: num(formData, "maxHoursPerDay"),
-    standardHoursPerDay: num(formData, "standardHoursPerDay"),
-    maxHoursPerWeek: num(formData, "maxHoursPerWeek"),
     break1AfterHours: num(formData, "break1AfterHours"),
     break1Minutes: num(formData, "break1Minutes"),
     break2AfterHours: num(formData, "break2AfterHours"),
     break2Minutes: num(formData, "break2Minutes"),
     minRestHours: num(formData, "minRestHours"),
-    blockOnViolation: formData.get("blockOnViolation") === "on",
+  };
+}
+
+/**
+ * Store a rating setting as a version from its "gültig ab" day. Earlier days
+ * keep the rules they were rated with; the audit row says from when.
+ */
+async function saveVersion<K extends RatingKey>(
+  section: K,
+  formData: FormData,
+  parse: () => { success: true; data: unknown } | { success: false; error: { issues: { message: string }[] } },
+  label: string,
+): Promise<SettingsState> {
+  const admin = await requireAdmin();
+  const from = effectiveFromSchema.safeParse(formData.get("effectiveFrom"));
+  if (!from.success) return { section, error: "Bitte angeben, ab wann die Änderung gilt." };
+  const parsed = parse();
+  if (!parsed.success) return { section, error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  await prisma.$transaction(async (tx) => {
+    await saveRatingVersion(section, parsed.data as never, from.data, admin.id, tx);
+    await audit(tx, admin.id, `settings.${section}`, { ...(parsed.data as object), effectiveFrom: from.data });
   });
+  refresh();
+  const de = from.data.split("-").reverse().join(".");
+  return { section, ok: true, message: `${label} gespeichert — gilt ab ${de}.` };
 }
 
 export async function saveRuleProfileAction(
   _prev: SettingsState | undefined,
   formData: FormData,
 ): Promise<SettingsState> {
-  const admin = await requireAdmin();
-  const parsed = readRuleProfile(formData);
-  if (!parsed.success) return { section: "ruleProfile", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
-  await prisma.$transaction(async (tx) => {
-    await setSetting("ruleProfile", parsed.data, tx);
-    await audit(tx, admin.id, "settings.ruleProfile", parsed.data);
-  });
-  refresh();
-  return { section: "ruleProfile", ok: true, message: "Regelprofil gespeichert." };
+  return saveVersion("ruleProfile", formData, () => ruleProfileSchema.safeParse(ruleFields(formData)), "Regelprofil");
 }
 
 export async function saveMinorRuleProfileAction(
   _prev: SettingsState | undefined,
   formData: FormData,
 ): Promise<SettingsState> {
-  const admin = await requireAdmin();
-  const parsed = readRuleProfile(formData);
-  if (!parsed.success) return { section: "minorRuleProfile", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
-  await prisma.$transaction(async (tx) => {
-    await setSetting("minorRuleProfile", parsed.data, tx);
-    await audit(tx, admin.id, "settings.minorRuleProfile", parsed.data);
-  });
-  refresh();
-  return { section: "minorRuleProfile", ok: true, message: "Jugend-Regelprofil gespeichert." };
+  return saveVersion(
+    "minorRuleProfile",
+    formData,
+    () =>
+      minorRuleProfileSchema.safeParse({ ...ruleFields(formData), maxHoursPerWeek: num(formData, "maxHoursPerWeek") }),
+    "Jugend-Regelprofil",
+  );
 }
 
 export async function saveBreakPolicyAction(
   _prev: SettingsState | undefined,
   formData: FormData,
 ): Promise<SettingsState> {
+  return saveVersion(
+    "breakPolicy",
+    formData,
+    () =>
+      breakPolicySchema.safeParse({
+        enabled: formData.get("enabled") === "on",
+        fixedMinutes: num(formData, "fixedMinutes"),
+        unfinishedBreakMinutes: num(formData, "unfinishedBreakMinutes"),
+      }),
+    "Pausenautomatik",
+  );
+}
+
+/** Withdraw a planned (not yet effective) version of a rating setting. */
+export async function deletePlannedVersionAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
-  const parsed = breakPolicySchema.safeParse({
-    enabled: formData.get("enabled") === "on",
-    fixedMinutes: num(formData, "fixedMinutes"),
-    unfinishedBreakMinutes: num(formData, "unfinishedBreakMinutes"),
-  });
-  if (!parsed.success) return { section: "breakPolicy", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  const key = String(formData.get("key") ?? "") as RatingKey;
+  const effectiveFrom = String(formData.get("withdrawFrom") ?? "");
+  if (!["breakPolicy", "ruleProfile", "minorRuleProfile"].includes(key)) return;
   await prisma.$transaction(async (tx) => {
-    await setSetting("breakPolicy", parsed.data, tx);
-    await audit(tx, admin.id, "settings.breakPolicy", parsed.data);
+    if (await deleteFutureRatingVersion(key, effectiveFrom, tx)) {
+      await audit(tx, admin.id, `settings.${key}`, { withdrawn: effectiveFrom });
+    }
   });
   refresh();
-  return { section: "breakPolicy", ok: true, message: "Pausenautomatik gespeichert." };
 }
 
 export async function saveCorrectionPolicyAction(
@@ -159,7 +183,6 @@ export async function saveCorrectionPolicyAction(
     allowSelfCreate: formData.get("allowSelfCreate") === "on",
     selfCorrectionRequiresApproval: formData.get("selfCorrectionRequiresApproval") === "on",
     lockAfterDays: num(formData, "lockAfterDays"),
-    autoLockOnMonthExport: formData.get("autoLockOnMonthExport") === "on",
   });
   if (!parsed.success) return { section: "correctionPolicy", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   await prisma.$transaction(async (tx) => {

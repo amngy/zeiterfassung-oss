@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { SectionTabs, TIMES_TABS } from "@/components/layout/section-tabs";
 import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
-import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Database, History } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Database } from "lucide-react";
 import { requireAdmin } from "@/lib/session";
+import { OWN_DECISION_MESSAGE, otherActingAdmins } from "@/lib/four-eyes";
 import { prisma } from "@/lib/db";
 import { describePunches, loadEntryHistories, PUNCH_SELECT } from "@/lib/entry-history";
 import { getTimesheet } from "@/lib/timesheet";
@@ -71,7 +73,7 @@ async function loadEditableEntries(
     orderBy: { start: "asc" },
     select: {
       id: true, userId: true, type: true, start: true, end: true,
-      source: true, note: true, supersedesId: true,
+      source: true, note: true, supersedesId: true, noBreak: true,
       clockEvents: PUNCH_SELECT,
     },
   });
@@ -109,6 +111,7 @@ async function loadEditableEntries(
       ),
       startMs: r.start.getTime(),
       endMs: r.end ? r.end.getTime() : null,
+      noBreak: r.noBreak,
     };
   });
 }
@@ -118,7 +121,7 @@ export default async function AdminTimesheetsPage({
 }: {
   searchParams: Promise<{ user?: string; monat?: string }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const { user, monat } = await searchParams;
 
   const employees = await prisma.user.findMany({
@@ -156,11 +159,9 @@ export default async function AdminTimesheetsPage({
 
   return (
     <div className="space-y-6">
-      <header>
+      <header className="space-y-3">
         <h1 className="text-2xl font-medium tracking-tight text-ink">Alle Zeiten</h1>
-        <p className="text-sm text-muted">
-          Monatsnachweise aller Mitarbeitenden ansehen und als CSV/PDF exportieren.
-        </p>
+        <SectionTabs tabs={TIMES_TABS} active="/admin/zeiten" />
       </header>
 
       {/* ── Filter ── */}
@@ -170,7 +171,6 @@ export default async function AdminTimesheetsPage({
             <div className="flex flex-col gap-1.5">
               <span className="inline-flex items-center gap-1 text-sm font-medium text-ink">
                 <label htmlFor="admin-zeiten-user">Mitarbeiter:in</label>
-                <InfoHint>{`Wählt die Person, deren Monatsnachweis angezeigt wird. Auch inaktive/ausgeschiedene Beschäftigte (mit „(inaktiv)“) bleiben wählbar, damit ihre Nachweise weiter einsehbar und exportierbar sind.`}</InfoHint>
               </span>
               <select
                 id="admin-zeiten-user"
@@ -232,32 +232,31 @@ export default async function AdminTimesheetsPage({
                   href={`/api/admin/export/monat?user=${selectedId}&monat=${monthKey}&format=pdf`}
                   icon={<FileText className="h-4 w-4" />}
                   label="Monats-PDF"
-                  info={`Aufbereiteter Monats-Zeitnachweis dieser Person als PDF: Ist/Soll/Saldo je Tag, Abwesenheiten und ArbZG-Hinweise – für Lohnabrechnung und Ablage.`}
                 />
                 <ExportLink
                   href={`/api/admin/export/monat?user=${selectedId}&monat=${monthKey}&format=csv`}
                   icon={<FileSpreadsheet className="h-4 w-4" />}
                   label="Monats-CSV"
-                  info={`Derselbe Monatsbericht wie das PDF, aber als CSV (Semikolon, Dezimalkomma, UTF-8-BOM, Excel-tauglich). Stunden als Dezimalwerte – für die Weiterverarbeitung in der Lohnabrechnung.`}
                 />
-                <ExportLink
-                  href={`/api/admin/export/roh?user=${selectedId}&monat=${monthKey}`}
-                  icon={<Database className="h-4 w-4" />}
-                  label="Rohdaten-CSV"
-                  info={`Einzelne Stempelungen dieser Person im Monat, wie sie aktuell gelten: Von/Bis je Intervall, Art (Arbeit/Pause), Erfassung (manuell/Stempeluhr) – für Prüfung und Dokumentationspflicht.`}
-                />
-                <ExportLink
-                  href={`/api/admin/export/roh?user=${selectedId}&monat=${monthKey}&versionen=1`}
-                  icon={<History className="h-4 w-4" />}
-                  label="Rohdaten mit Versionen"
-                  info={`Wie die Rohdaten-CSV, aber zusätzlich mit allen Fassungen, die durch Korrekturen ersetzt oder aus der Wertung genommen wurden (Status „ersetzt“). Zeigt bei einer Prüfung, was ursprünglich erfasst war; wer wann warum geändert hat, steht im Änderungsprotokoll.`}
-                />
-                <ExportLink
-                  href={`/api/admin/export/roh?monat=${monthKey}`}
-                  icon={<Database className="h-4 w-4" />}
-                  label="Alle Rohdaten-CSV"
-                  info={`Rohdaten aller Mitarbeitenden für den Monat in einer Datei. Enthält personenbezogene Daten – nur zweckgebunden verwenden und sicher aufbewahren (DSGVO).`}
-                />
+                <form action="/api/admin/export/roh" method="get" className="inline-flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="monat" value={monthKey} />
+                  <select
+                    name="user"
+                    defaultValue={selectedId}
+                    aria-label="Rohdaten für"
+                    className="h-9 rounded-xl border border-black/10 bg-white px-2 text-sm text-ink"
+                  >
+                    <option value={selectedId}>{employees.find((e) => e.id === selectedId)?.name}</option>
+                    <option value="">alle Mitarbeitenden</option>
+                  </select>
+                  <label className="inline-flex items-center gap-1.5 text-sm text-ink">
+                    <input type="checkbox" name="versionen" value="1" className="h-4 w-4 rounded border-black/20 accent-lime" />
+                    mit ersetzten Fassungen
+                  </label>
+                  <button className="inline-flex items-center gap-2 rounded-xl border border-teal/30 bg-white px-3.5 py-2 text-sm font-medium text-teal hover:bg-surface">
+                    <Database className="h-4 w-4" /> Rohdaten-CSV
+                  </button>
+                </form>
               </div>
             </CardContent>
           </Card>
@@ -306,15 +305,14 @@ export default async function AdminTimesheetsPage({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="mb-3 rounded-xl border border-teal/20 bg-surface px-4 py-3 text-xs text-muted">
-                <strong className="text-ink">Beginn 00:00 im Monatsnachweis?</strong> Zwei
-                verschiedene Ursachen: Ein Eintrag mit dem Kennzeichen{" "}
-                <em>{`„über Mitternacht“`}</em> beginnt in Wahrheit am Vorabend — der Nachweis
-                schneidet ihn nur am Tageswechsel ab und zeigt für den Folgetag 00:00 an
-                (typischerweise vergessenes Ausstempeln). Nur ein Eintrag mit dem Kennzeichen{" "}
-                <em>{`„Beginn 00:00“`}</em> ist wirklich auf Mitternacht gespeichert.
-              </div>
-              <EntryEditor entries={editableEntries} />
+              <EntryEditor
+                entries={editableEntries}
+                lockedReason={
+                  selectedId === admin.id && (await otherActingAdmins(admin.id)) > 0
+                    ? OWN_DECISION_MESSAGE
+                    : undefined
+                }
+              />
             </CardContent>
           </Card>
         </>

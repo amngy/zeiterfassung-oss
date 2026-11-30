@@ -64,7 +64,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
   });
   if (!user) throw new UserError("Konto nicht gefunden.");
 
-  const [timeEntries, clockEvents, corrections, absences, overtimeBookings] = await Promise.all([
+  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions] = await Promise.all([
     prisma.timeEntry.findMany({ where: { userId }, orderBy: { start: "asc" } }),
     prisma.clockEvent.findMany({
       where: { userId },
@@ -74,6 +74,9 @@ export async function exportUserData(userId: string): Promise<unknown> {
     prisma.correctionRequest.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
     prisma.absence.findMany({ where: { userId }, orderBy: { startDate: "asc" } }),
     prisma.overtimeBooking.findMany({ where: { userId }, orderBy: [{ day: "asc" }, { createdAt: "asc" }] }),
+    prisma.leaveBooking.findMany({ where: { userId }, orderBy: [{ year: "asc" }, { createdAt: "asc" }] }),
+    prisma.leaveReminder.findMany({ where: { userId }, orderBy: { year: "asc" } }),
+    prisma.userSettingVersion.findMany({ where: { userId }, orderBy: { effectiveFrom: "asc" } }),
   ]);
 
   // Audit entries about this person: actions they performed OR records that are
@@ -84,6 +87,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
     ...corrections.map((c) => c.id),
     ...absences.map((a) => a.id),
     ...overtimeBookings.map((b) => b.id),
+    ...leaveBookings.map((b) => b.id),
   ];
   const auditLog = await prisma.auditLog.findMany({
     where: { OR: [{ actorUserId: userId }, { targetId: { in: targetIds } }] },
@@ -112,6 +116,9 @@ export async function exportUserData(userId: string): Promise<unknown> {
     correctionRequests: corrections,
     absences,
     overtimeBookings,
+    leaveBookings,
+    leaveReminders,
+    settingVersions,
     auditLog,
   };
 }
@@ -253,6 +260,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
         where: { userId, note: { not: null } },
         data: { note: null },
       });
+      await tx.leaveBooking.updateMany({ where: { userId, note: { not: null } }, data: { note: null } });
       const correctionTexts = await tx.correctionRequest.updateMany({
         where: { userId },
         data: { reason: REDACTED, decisionNote: null },

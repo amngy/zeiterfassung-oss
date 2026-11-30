@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SectionTabs, SETTINGS_TABS } from "@/components/layout/section-tabs";
 import { requireAdmin } from "@/lib/session";
 import { getAuditLog } from "@/lib/audit";
 import {
@@ -33,13 +34,11 @@ export default async function AuditLogPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-medium tracking-tight text-ink">Protokoll</h1>
+      <header className="space-y-3">
+        <h1 className="text-2xl font-medium tracking-tight text-ink">Einstellungen</h1>
+        <SectionTabs tabs={SETTINGS_TABS} active="/admin/protokoll" />
         <p className="max-w-2xl text-sm text-muted">
-          Wer hat wann was geändert – und warum. Jede Änderung an Zeiten,
-          Abwesenheiten, Konten und Einstellungen wird hier verständlich
-          festgehalten. Einträge werden nur angefügt und nie verändert oder
-          gelöscht (revisionssicher).
+          Wer hat wann was geändert – und warum. Einträge werden nur angefügt, nie geändert oder gelöscht.
         </p>
         {rows.length > 0 && (
           <p className="text-xs text-muted">

@@ -78,6 +78,9 @@ enum AbsenceType {
   PARENTAL_LEAVE // Elternzeit
   MATERNITY_PROTECTION // Mutterschutz
   CHILD_SICK // Kind krank, § 45 SGB V
+  CARE_LEAVE // Pflege, PflegeZG
+  EDUCATION_LEAVE // Bildungsurlaub (Landesgesetz, NRW: AWbG)
+  CIVIC_DUTY // Ehrenamt / Behörde (Feuerwehr, Schöffe, Wahlhelfer, Zeuge)
 }
 
 enum HolidayType {
@@ -104,23 +107,14 @@ model User {
   role   Role    @default(EMPLOYEE)
   active Boolean @default(true)
 
-  // Vacation (current-year values; usage is computed from Absences).
-  //
-  // `vacationDaysPerYear` is the LEGACY lumped figure. It stays authoritative
-  // for rows that have not been split yet, so existing data keeps its exact
-  // total. The two nullable columns below hold the split the law actually needs:
-  //   statutoryVacationDays  — gesetzlicher Mindesturlaub (BUrlG §3). Pro-rated
-  //                            only in the §5(1) cases; §13 makes any reduction
-  //                            below the floor void.
-  //   additionalVacationDays — zusätzliche vertragliche Tage. Freely pro-ratable
-  //                            and freely forfeitable if the contract says so.
-  // Both null → fall back to splitting `vacationDaysPerYear` on read.
+  // Contractual leave per year AT A 5-DAY WEEK, as contracts state it. The
+  // app scales it to the days actually worked, per period of the year, so a
+  // part-timer needs no conversion and a mid-year change of working days only
+  // counts from its date (BAG 10.02.2015, 9 AZR 53/14). The statutory part
+  // (BUrlG §3: 20 days at 5 days) is derived; the rest is contractual.
+  // Carry-over and one-off days are per-year LeaveBookings; the "take your
+  // leave" notice is kept per year in LeaveReminder.
   vacationDaysPerYear     Float     @default(28)
-  statutoryVacationDays   Float?
-  additionalVacationDays  Float?
-  vacationCarryOverDays   Float     @default(0)
-  // Records that the statutory "take your leave" reminder was sent (BUrlG/EuGH).
-  carryOverReminderSentAt DateTime?
 
   // Public-holiday region; null → company default (Setting "defaultBundesland").
   bundesland String?
@@ -132,12 +126,8 @@ model User {
   schwerbehindertTo       DateTime? @db.Date
   isMinijob               Boolean   @default(false) // MiLoG §17 7-day window
   exemptFromTimeRecording Boolean   @default(false) // leitende Angestellte §5(3) BetrVG
-  // Takes this person out of the Pausenautomatik's §4 top-up. For contracts
-  // whose daily target is at or below the six-hour threshold: an occasional
-  // overrun would otherwise cost them the automatic 30 minutes even though no
-  // break was owed for the hours they are actually paid for. A break that was
-  // STARTED and never ended is still settled — that break really happened.
-  exemptFromAutoBreak     Boolean   @default(false)
+  // The exemption from the Pausenautomatik's §4 top-up is date-effective and
+  // lives in UserSettingVersion (key "exemptFromAutoBreak").
 
   employmentStart DateTime? @db.Date // Wartezeit & Zwölftelung
   employmentEnd   DateTime? @db.Date
@@ -180,8 +170,11 @@ model User {
   absences         Absence[]
   corrections      CorrectionRequest[]
   vacationYears    VacationYear[]
+  leaveBookings    LeaveBooking[]
   recoveryCodes    RecoveryCode[]
   overtimeBookings OvertimeBooking[]
+  settingVersions  UserSettingVersion[]
+  leaveReminders   LeaveReminder[]
 
   @@index([active])
 }
@@ -225,6 +218,11 @@ model TimeEntry {
   supersededBy TimeEntry? @relation("EntryVersion")
 
   note        String?
+  // WORK only: it was stated and confirmed (approved correction or an admin
+  // entry) that this shift had no break. The Pausenautomatik then deducts
+  // nothing for it; the §4 ArbZG warning stays. Set on the version a correction
+  // creates, so the statement is versioned like the times themselves.
+  noBreak     Boolean  @default(false)
   createdById String? // who recorded/corrected it (loose ref, survives anonymise)
   // Groups rows written by one admin batch backfill, so a mistaken import can be
   // identified and reversed as a unit. Null for normal clock/correction entries.
@@ -363,6 +361,10 @@ model Absence {
   // Computed at create/approve time from the employee's schedule + holidays.
   workingDaysCount Float @default(0)
 
+  // Paid hours on a single day instead of the whole/half day (§616 BGB:
+  // unavoidable doctor or authority visit; goodwill). Null = day-based.
+  hours Float?
+
   status                   RequestStatus @default(PENDING)
   sickNoteOnFile           Boolean       @default(false) // AU/eAU (SICK)
   creditedBackFromVacation Boolean       @default(false) // §9 BUrlG
@@ -406,11 +408,63 @@ model Holiday {
 }
 
 // Global parameters: default entitlement, carry-over cutoff, retention period,
-// the working-time rule profile, correction/period-lock policy, AU-from day, …
+// correction/period-lock policy, AU-from day, … The settings that RATE recorded
+// time are date-effective and live in SettingVersion instead.
 model Setting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+// Date-effective versions of the settings that decide how recorded time is
+// rated: "breakPolicy", "ruleProfile", "minorRuleProfile". Hours are calculated
+// whenever they are shown, never stored, so a plain setting changed today used
+// to re-rate every past month too — including months already handed to
+// payroll. Each change is a new version with the day it takes effect; a day is
+// rated with the version in force on it (newest effectiveFrom on or before it).
+model SettingVersion {
+  id            String   @id @default(cuid())
+  key           String
+  effectiveFrom DateTime @db.Date
+  value         Json
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@unique([key, effectiveFrom])
+}
+
+// The same for a person's own rating settings: "exemptFromAutoBreak" (boolean),
+// which takes them out of the Pausenautomatik's §4 top-up.
+model UserSettingVersion {
+  id            String   @id @default(cuid())
+  userId        String
+  key           String
+  effectiveFrom DateTime @db.Date
+  value         Json
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key, effectiveFrom])
+}
+
+// The statutory "take your leave" notice (Mitwirkungsobliegenheit, BAG
+// 9 AZR 541/15): concrete, in text form, and given for EACH leave year. One row
+// per person and year; `days`/`carryOverDays` freeze what the letter stated
+// (null on notices recorded before the letter was generated by the app).
+model LeaveReminder {
+  id            String   @id @default(cuid())
+  userId        String
+  year          Int
+  days          Float?
+  carryOverDays Float?
+  sentAt        DateTime @default(now())
+  sentById      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
 }
 
 // Source-keyed (IP) login throttling — the missing half of brute-force defence.
@@ -454,18 +508,10 @@ model RecoveryCode {
   @@index([userId])
 }
 
-// Per-year snapshot of an employee's leave account.
-//
-// Without this, `User.vacationDaysPerYear` / `vacationCarryOverDays` are single
-// CURRENT-year fields: once the calendar rolls over, looking at last year shows
-// this year's entitlement, and there is no record of what was actually granted
-// or carried. A leave account is a per-year fact and has to be stored as one —
-// both to answer "what did she have in 2026?" after the fact, and to make the
-// year-end rollover reproducible instead of a manual edit.
-//
-// Rows are written by the rollover (prisma/vacation-rollover.ts) or by an admin.
-// A year with no row falls back to the User fields, so existing data keeps
-// working unchanged.
+// The settled leave account of a CLOSED year (Jahresabschluss): the
+// entitlement as it was computed when the year was closed, so later contract
+// or schedule edits cannot rewrite a past year. Open years are computed from
+// the contract; carry-over and forfeiture are LeaveBookings.
 model VacationYear {
   id     String @id @default(cuid())
   userId String
@@ -476,26 +522,13 @@ model VacationYear {
    */
   statutoryDays       Float
   /**
-   * Contractual extra days for this year.
+   * Contractual extra days for this year, after pro-rating.
    */
   additionalDays      Float
-  /**
-   * Brought forward from the previous year.
-   */
-  carryOverDays       Float @default(0)
   /**
    * SGB IX §208 bonus granted for this year.
    */
   disabilityBonusDays Float @default(0)
-
-  /**
-   * Days that lapsed at the §7(3) cutoff, if forfeiture was lawfully applied.
-   */
-  forfeitedDays  Float     @default(0)
-  /**
-   * Set when the statutory duty-to-warn was discharged for THIS year's leave.
-   */
-  reminderSentAt DateTime?
 
   /**
    * Why the statutory part was (or was not) pro-rated — a TeilurlaubReason.
@@ -503,7 +536,7 @@ model VacationYear {
   teilurlaubReason String?
   note             String?
 
-  closedAt    DateTime? // set by the rollover once the year is settled
+  closedAt    DateTime? // set by the Jahresabschluss
   createdById String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -512,6 +545,41 @@ model VacationYear {
 
   @@unique([userId, year])
   @@index([year])
+}
+
+// What moves a year's leave account besides the entitlement and the days
+// taken: carry-over from the previous year, one-off extra days (goodwill,
+// Jubiläum), reductions (§17 BEEG Elternzeit, unpaid leave), payout on leaving
+// (§7(4) BUrlG), forfeiture after the cutoff, corrections. Never changed or
+// deleted; a wrong booking is reversed by a counter booking that points at it.
+enum LeaveBookingKind {
+  CARRY_OVER // Übertrag aus dem Vorjahr (Jahresabschluss or by hand)
+  BONUS // zusätzliche Tage (Kulanz, Jubiläum)
+  REDUCTION // Kürzung (Elternzeit §17 BEEG, unbezahlter Urlaub)
+  PAYOUT // Abgeltung bei Austritt (§7 Abs. 4 BUrlG)
+  FORFEIT // Verfall
+  CORRECTION // Korrektur, either sign
+}
+
+model LeaveBooking {
+  id          String           @id @default(cuid())
+  userId      String
+  year        Int
+  kind        LeaveBookingKind
+  /// Signed days: positive adds to the year's balance.
+  days        Float
+  note        String?
+  createdById String?
+  createdAt   DateTime         @default(now())
+
+  /// Set on a counter booking: the booking it reverses (at most once).
+  reversesId String?       @unique
+  reverses   LeaveBooking? @relation("LeaveReversal", fields: [reversesId], references: [id], onDelete: SetNull)
+  reversedBy LeaveBooking? @relation("LeaveReversal")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, year])
 }
 
 // Append-only, tamper-evident change history. No FKs (survives anonymisation).

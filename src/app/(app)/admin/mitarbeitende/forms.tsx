@@ -109,11 +109,18 @@ function StatusFlags({
   isMinijob,
   exempt,
   exemptAutoBreak,
+  todayKey,
+  exemptionHistory,
 }: {
   isMinijob?: boolean;
   exempt?: boolean;
   exemptAutoBreak?: boolean;
+  /** Editing an existing person: the exemption change gets a "gilt ab" date. */
+  todayKey?: string;
+  exemptionHistory?: string[];
 }) {
+  const [autoBreakChecked, setAutoBreakChecked] = React.useState(!!exemptAutoBreak);
+  const changed = todayKey !== undefined && autoBreakChecked !== !!exemptAutoBreak;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="flex items-center gap-1.5">
@@ -135,13 +142,27 @@ function StatusFlags({
           <input
             type="checkbox"
             name="exemptFromAutoBreak"
-            defaultChecked={exemptAutoBreak}
+            checked={autoBreakChecked}
+            onChange={(e) => setAutoBreakChecked(e.target.checked)}
             className="h-4 w-4 rounded border-black/20 accent-lime"
           />
           <span className="text-ink">Kein automatischer Pausenabzug (Tagessoll ≤ 6 Std.)</span>
         </label>
         <InfoHint>{AUTO_BREAK_EXEMPT_HINT}</InfoHint>
       </div>
+      {changed && (
+        <Field
+          label="Änderung gilt ab"
+          htmlFor="p-exempt-from"
+          hint="frühere Tage bleiben wie berechnet"
+          className="sm:col-span-2 max-w-xs"
+        >
+          <Input id="p-exempt-from" name="exemptFromAutoBreakFrom" type="date" defaultValue={todayKey} required />
+        </Field>
+      )}
+      {exemptionHistory && exemptionHistory.length > 0 && (
+        <p className="text-xs text-muted sm:col-span-2">Pausenautomatik: {exemptionHistory.join(" · ")}</p>
+      )}
     </div>
   );
 }
@@ -201,11 +222,11 @@ export function CreateUserForm({ defaultVacationDays }: { defaultVacationDays: n
           <Input id="c-birth" name="birthDate" type="date" />
         </Field>
         <Field
-          label="Jahresurlaub (Tage)"
+          label="Urlaub pro Jahr bei 5-Tage-Woche"
           htmlFor="c-vac"
-          info={`Vertraglicher Jahresurlaub, bereits auf die Arbeitswoche umgerechnet (z. B. 4-Tage-Woche ≈ 22 Tage). Vorbelegt mit dem Standard-Jahresurlaub aus den Einstellungen. Der Mindesturlaub nach BUrlG §3 greift automatisch, falls höher. Halbe Tage möglich.`}
+          info={`So, wie er im Vertrag steht. Für eine andere Arbeitswoche rechnet die App selbst um (z. B. 30 Tage → 24 Tage bei 4-Tage-Woche). Mindestens 20 (BUrlG §3).`}
         >
-          <Input id="c-vac" name="vacationDaysPerYear" type="number" step="0.5" min={0} max={365} defaultValue={defaultVacationDays} />
+          <Input id="c-vac" name="vacationDaysPerYear" type="number" step="any" min={0} max={365} defaultValue={defaultVacationDays} />
         </Field>
       </div>
       <StatusFlags />
@@ -240,7 +261,15 @@ export interface ProfileDefaults {
   exemptFromAutoBreak: boolean;
 }
 
-export function ProfileForm({ user }: { user: ProfileDefaults }) {
+export function ProfileForm({
+  user,
+  todayKey,
+  exemptionHistory,
+}: {
+  user: ProfileDefaults;
+  todayKey: string;
+  exemptionHistory: string[];
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateUserAction, {});
   return (
     <form action={action} className="space-y-4">
@@ -307,6 +336,8 @@ export function ProfileForm({ user }: { user: ProfileDefaults }) {
         isMinijob={user.isMinijob}
         exempt={user.exemptFromTimeRecording}
         exemptAutoBreak={user.exemptFromAutoBreak}
+        todayKey={todayKey}
+        exemptionHistory={exemptionHistory}
       />
       <Banner state={state} />
       <div className="flex justify-end">
@@ -318,8 +349,18 @@ export function ProfileForm({ user }: { user: ProfileDefaults }) {
   );
 }
 
-export function ScheduleForm({ userId, todayKey }: { userId: string; todayKey: string }) {
+export function ScheduleForm({
+  userId,
+  todayKey,
+  current,
+}: {
+  userId: string;
+  todayKey: string;
+  /** The schedule in force today, as the starting point for a change. */
+  current?: WeekdayHours;
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(setScheduleAction, {});
+  const [from, setFrom] = React.useState(todayKey);
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="userId" value={userId} />
@@ -330,11 +371,25 @@ export function ScheduleForm({ userId, todayKey }: { userId: string; todayKey: s
         hint="frühere Zeiträume bleiben unverändert"
         info={`Ab diesem Tag gilt die neue Arbeitszeit; frühere Zeiträume behalten ihre bisherige Regel. Dasselbe Datum wie eine bestehende Regel überschreibt diese.`}
       >
-        <Input id="s-from" name="effectiveFrom" type="date" defaultValue={todayKey} required className="max-w-xs" />
+        <Input
+          id="s-from"
+          name="effectiveFrom"
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          required
+          className="max-w-xs"
+        />
       </Field>
+      {from < todayKey && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Rückwirkend: Soll und Saldo ab dem {from.split("-").reverse().join(".")} werden neu berechnet —
+          auch für Monate, die schon abgerechnet sein können. Genehmigter Urlaub ab diesem Tag wird neu gezählt.
+        </p>
+      )}
       <div>
         <WeekdayHoursHeading />
-        <WeekdayHoursFields />
+        <WeekdayHoursFields defaults={current} />
       </div>
       <Banner state={state} />
       <div className="flex justify-end">

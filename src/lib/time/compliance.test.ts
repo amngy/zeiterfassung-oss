@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   checkDay,
   checkPeriod,
-  countViolations,
   requiredBreakMinutes,
   type ArbZgRules,
 } from "./compliance";
@@ -15,17 +14,25 @@ const H = 3_600_000;
 const anna = fullTimeSchedule();
 const AFTER = berlin("2026-07-01", "00:00");
 
-// Mirrors DEFAULT_SETTINGS.ruleProfile (warn-only).
+// Mirrors DEFAULT_SETTINGS.ruleProfile.
 const RULES: ArbZgRules = {
-  capMode: "DAILY",
   maxHoursPerDay: 10,
-  maxHoursPerWeek: 48,
   break1AfterHours: 6,
   break1Minutes: 30,
   break2AfterHours: 9,
   break2Minutes: 45,
   minRestHours: 11,
-  blockOnViolation: false,
+};
+
+// Mirrors DEFAULT_SETTINGS.minorRuleProfile (JArbSchG §§8, 11, 13).
+const MINOR: ArbZgRules = {
+  maxHoursPerDay: 8,
+  maxHoursPerWeek: 40,
+  break1AfterHours: 4.5,
+  break1Minutes: 30,
+  break2AfterHours: 6,
+  break2Minutes: 60,
+  minRestHours: 12,
 };
 
 const codes = (vs: { code: string }[]) => vs.map((v) => v.code).sort();
@@ -104,14 +111,6 @@ describe("checkDay", () => {
     expect(checkDay(running, RULES)).toEqual([]);
   });
 
-  it("hard-blocks instead of warning when the profile says so", () => {
-    const strict = { ...RULES, blockOnViolation: true };
-    const d = dayOf("2026-06-15", [
-      work(berlin("2026-06-15", "06:00"), berlin("2026-06-15", "17:30")),
-      brk(berlin("2026-06-15", "12:00"), berlin("2026-06-15", "13:00")),
-    ]);
-    expect(checkDay(d, strict)[0]?.severity).toBe("BLOCK");
-  });
 });
 
 describe("checkPeriod — rest between days", () => {
@@ -160,8 +159,25 @@ describe("checkPeriod — rest between days", () => {
   });
 });
 
-describe("checkPeriod — weekly cap mode", () => {
-  const weekly = { ...RULES, capMode: "WEEKLY" as const };
+describe("checkPeriod — rest for minors", () => {
+  it("judges the rest before a minor's shift by JArbSchG (12 h), not the adult 11 h", () => {
+    // 11.5 h between the shifts: fine for an adult, too short for a minor.
+    const entries = [
+      work(berlin("2026-06-15", "08:00"), berlin("2026-06-15", "14:30")),
+      work(berlin("2026-06-16", "02:00"), berlin("2026-06-16", "06:00")),
+    ];
+    const p = summarizePeriod("2026-06-15", "2026-06-16", entries, anna, { asOf: AFTER });
+    const opts = { entries, calcOpts: { asOf: AFTER } };
+    const rest = (rules: Parameters<typeof checkPeriod>[1]) =>
+      checkPeriod(p, rules, undefined, opts).filter((v) => v.code === "REST_INSUFFICIENT");
+    expect(rest(RULES)).toHaveLength(0);
+    expect(rest(() => MINOR)).toHaveLength(1);
+    expect(rest(() => MINOR)[0]!.message).toContain("12 h");
+  });
+});
+
+describe("checkPeriod — weekly maximum (JArbSchG §8: 40 h)", () => {
+  const weekly = MINOR;
 
   function busyWeek() {
     const entries = [];
@@ -174,9 +190,10 @@ describe("checkPeriod — weekly cap mode", () => {
     return summarizePeriod("2026-06-15", "2026-06-21", entries, anna, { asOf: AFTER });
   }
 
-  it("flags a week over the weekly maximum only in WEEKLY mode", () => {
-    const p = busyWeek(); // 6 × 9h = 54h > 48h
+  it("flags a week over the weekly maximum only for a profile that has one", () => {
+    const p = busyWeek(); // 6 × 9h = 54h > 40h
     expect(checkPeriod(p, weekly).some((v) => v.code === "MAX_WEEKLY_HOURS")).toBe(true);
+    // The ArbZG has no per-week cap (only the six-month average behind 10 h).
     expect(checkPeriod(p, RULES).some((v) => v.code === "MAX_WEEKLY_HOURS")).toBe(false);
   });
 
@@ -190,18 +207,7 @@ describe("checkPeriod — weekly cap mode", () => {
       entries.push(brk(berlin(day, "12:00"), berlin(day, "12:45")));
     }
     const p = summarizePeriod("2026-06-01", "2026-06-30", entries, anna, { asOf: AFTER });
-    expect(p.workedMs).toBeGreaterThan(48 * H); // month total exceeds a weekly cap
+    expect(p.workedMs).toBeGreaterThan(40 * H); // month total exceeds a weekly cap
     expect(checkPeriod(p, weekly).some((v) => v.code === "MAX_WEEKLY_HOURS")).toBe(false);
-  });
-});
-
-describe("countViolations", () => {
-  it("tallies warn/block/total", () => {
-    const vs = [
-      { code: "X", severity: "WARN", date: "", message: "" },
-      { code: "Y", severity: "BLOCK", date: "", message: "" },
-      { code: "Z", severity: "WARN", date: "", message: "" },
-    ] as const;
-    expect(countViolations(vs as never)).toEqual({ warn: 2, block: 1, total: 3 });
   });
 });

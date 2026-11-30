@@ -3,12 +3,14 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { requireAdmin } from "@/lib/session";
 import { getAppSettings } from "@/lib/settings";
-import { getHolidaysForYear } from "@/lib/holidays";
+import { ensurePublicHolidays, getHolidaysForYear } from "@/lib/holidays";
+import { prisma } from "@/lib/db";
+import { SectionTabs, SETTINGS_TABS } from "@/components/layout/section-tabs";
 import { berlinDayKey, formatDayKey } from "@/lib/time";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AddGiftedForm, SeedHolidaysForm } from "./holiday-forms";
-import { deleteHolidayAction } from "./actions";
+import { AddGiftedForm } from "./holiday-forms";
+import { deleteHolidayAction, restoreHolidaysAction } from "./actions";
 
 export const metadata: Metadata = { title: "Feiertage" };
 
@@ -23,46 +25,42 @@ export default async function AdminHolidaysPage({
   const currentYear = Number(berlinDayKey(new Date()).slice(0, 4));
   const year = /^\d{4}$/.test(jahr ?? "") ? Number(jahr) : currentYear;
 
+  // The statutory days are computed for every year anyway; putting them on file
+  // here lets single ones be removed (e.g. a municipal exception). Regions in
+  // use by people with their own Bundesland are filled too.
+  const regions = new Set<string>([settings.defaultBundesland]);
+  for (const u of await prisma.user.findMany({
+    where: { active: true, bundesland: { not: null } },
+    select: { bundesland: true },
+    distinct: ["bundesland"],
+  })) {
+    if (u.bundesland) regions.add(u.bundesland);
+  }
+  for (const r of regions) await ensurePublicHolidays(r, year);
+
   const rows = await getHolidaysForYear(year);
   const publicRows = rows.filter((r) => r.type === "PUBLIC");
   const giftedRows = rows.filter((r) => r.type === "GIFTED");
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-medium tracking-tight text-ink">Feiertage &amp; Sonderfrei</h1>
-        <p className="text-sm text-muted">
-          Gesetzliche Feiertage werden pro Jahr berechnet (bewegliche Feste richten sich nach Ostern).
-          Sonderfrei-Tage (firmenfrei) reduzieren die Sollzeit und mindern keinen Urlaub.
-        </p>
+      <header className="space-y-3">
+        <h1 className="text-2xl font-medium tracking-tight text-ink">Einstellungen</h1>
+        <SectionTabs tabs={SETTINGS_TABS} active="/admin/feiertage" />
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Gesetzliche Feiertage anlegen</CardTitle>
-            <CardDescription>
-              Für das Bundesland des Betriebs (Standard: {settings.defaultBundesland}). Bereits
-              vorhandene Tage bleiben unverändert.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SeedHolidaysForm defaultBundesland={settings.defaultBundesland} defaultYear={year} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Sonderfrei hinzufügen</CardTitle>
-            <CardDescription>
-              Firmenfreie Tage wie Rosenmontag, Heiligabend oder Silvester — ganz oder halbtags.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <AddGiftedForm defaultYear={year} />
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Sonderfrei hinzufügen</CardTitle>
+          <CardDescription>
+            Firmenfreie Tage wie Rosenmontag, Heiligabend oder Silvester — ganz oder halbtags. Sie senken die
+            Sollzeit und kosten keinen Urlaub; bereits genehmigter Urlaub wird neu gezählt.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AddGiftedForm defaultYear={year} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -81,10 +79,17 @@ export default async function AdminHolidaysPage({
         </CardHeader>
         <CardContent className="space-y-6">
           <HolidaySection
-            title={`Gesetzliche Feiertage (${publicRows.length})`}
-            empty="Noch keine gesetzlichen Feiertage angelegt — bitte oben anlegen."
+            title={`Gesetzliche Feiertage ${[...regions].join(", ")} (${publicRows.length})`}
+            empty="Keine gesetzlichen Feiertage."
             rows={publicRows}
           />
+          <form action={restoreHolidaysAction} className="-mt-3">
+            <input type="hidden" name="year" value={year} />
+            <input type="hidden" name="regions" value={[...regions].join(",")} />
+            <button className="text-xs font-medium text-teal hover:underline">
+              Entfernte gesetzliche Feiertage {year} wiederherstellen
+            </button>
+          </form>
           <HolidaySection
             title={`Sonderfrei / firmenfrei (${giftedRows.length})`}
             empty="Keine Sonderfrei-Tage."

@@ -139,11 +139,7 @@ export default async function AbsencePage({
                   hint: `Betrieblich geschenkter freier Tag (z. B. Heiligabend), zusätzlich zu gesetzlichen Feiertagen; ggf. nur halbtags. Senkt die Soll-Stunden und verbraucht keinen Urlaub.`,
                 },
                 { tone: "vacation", label: "Urlaub" },
-                {
-                  tone: "vacation-pending",
-                  label: "beantragt",
-                  hint: `Beantragter, aber noch nicht genehmigter Urlaub. Genehmigter Urlaub wird separat grün als „Urlaub“ angezeigt.`,
-                },
+                { tone: "vacation-pending", label: "beantragt" },
                 { tone: "sick", label: "Krank" },
               ]}
             />
@@ -160,34 +156,26 @@ function VacationAccountCard({
   account: Awaited<ReturnType<typeof getVacationAccount>>;
 }) {
   const e = account.entitlement;
-  const stats: { label: string; value: string; tone?: "lime" | "danger"; info?: string }[] = [
-    {
-      label: "Anspruch",
-      value: fmtDays(e.annual),
-      info: `In diesem Jahr erworbener Urlaubsanspruch: anteilig nach Beschäftigungsmonaten (§5 BUrlG) zzgl. evtl. Zusatzurlaub bei Schwerbehinderung. Ohne Übertrag aus dem Vorjahr.`,
-    },
-    {
-      label: "Übertrag",
-      value: fmtDays(e.carryOver),
-      info: `Aus dem Vorjahr übertragene Resturlaubstage; werden von der Verwaltung gepflegt. In 'Verbleibend' sind sie bereits enthalten.`,
-    },
-    {
-      label: "Genommen",
-      value: fmtDays(account.taken),
-      info: `Bereits genehmigte und damit verbrauchte Urlaubstage in diesem Jahr. Noch ausstehende Anträge zählen hier nicht mit.`,
-    },
-    {
-      label: "Beantragt",
-      value: fmtDays(account.planned),
-      info: `Beantragte, aber noch nicht genehmigte Urlaubstage. Achtung: In 'Verbleibend' sind diese Tage noch nicht abgezogen.`,
-    },
+  const stats: { label: string; value: string; tone?: "lime" | "danger"; hint?: string }[] = [
+    { label: `Anspruch ${account.year}`, value: fmtDays(e.annual) },
+    { label: "Übertrag", value: fmtDays(account.carryOver), hint: "aus dem Vorjahr" },
+    ...(account.otherBookings !== 0
+      ? [{ label: "Buchungen", value: fmtDays(account.otherBookings), hint: "z. B. zusätzliche Tage" }]
+      : []),
+    { label: "Genommen", value: fmtDays(account.taken), hint: "genehmigt" },
     {
       label: "Verbleibend",
       value: fmtDays(account.remaining),
       tone: account.remaining < 0 ? "danger" : "lime",
-      info: `Anspruch + Übertrag − Genommen. Noch offene Anträge ('Beantragt') sind hier bewusst NICHT abgezogen; der sicher verplanbare Rest ist entsprechend kleiner.`,
+      hint: account.planned > 0 ? `davon ${fmtDays(account.planned)} beantragt` : undefined,
     },
   ];
+  const counters = [
+    { label: "Krankheitstage", value: account.sickDays, note: "mindern den Urlaub nicht" },
+    { label: "Kind krank", value: account.childSickDays, note: "§45 SGB V" },
+    { label: "Bildungsurlaub", value: account.educationLeaveDays, note: "NRW: 5 Tage im Jahr ab 10 Beschäftigten" },
+    { label: "Pflege", value: account.careLeaveDays, note: "§2 PflegeZG: bis 10 Arbeitstage im Jahr" },
+  ].filter((c, i) => i === 0 || c.value > 0);
   return (
     <Card>
       <CardHeader>
@@ -197,10 +185,7 @@ function VacationAccountCard({
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {stats.map((s) => (
             <div key={s.label} className="rounded-xl bg-white px-4 py-3 shadow-sm">
-              <dt className="flex items-center gap-1 text-xs text-muted">
-                {s.label}
-                {s.info && <InfoHint>{s.info}</InfoHint>}
-              </dt>
+              <dt className="text-xs text-muted">{s.label}</dt>
               <dd
                 className={`mt-1 font-mono text-xl font-semibold tabular-nums ${
                   s.tone === "danger" ? "text-danger" : s.tone === "lime" ? "text-lime-dark" : "text-ink"
@@ -208,16 +193,16 @@ function VacationAccountCard({
               >
                 {s.value}
               </dd>
+              {s.hint && <p className="text-[11px] text-muted">{s.hint}</p>}
             </div>
           ))}
         </dl>
 
         <ul className="mt-4 space-y-1.5 text-sm text-muted">
-          {e.proRated < e.contractual && (
+          {e.teilurlaub !== "NONE" && (
             <li className="flex items-start gap-2">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
-              Anteilig berechnet ({e.fullMonths}/12 Monate beschäftigt, Zwölftelung nach §5 BUrlG):{" "}
-              {fmtDays(e.proRated)} statt {fmtDays(e.contractual)} Tagen.
+              Anteilig berechnet ({e.fullMonths}/12 Monate beschäftigt, §5 BUrlG).
             </li>
           )}
           {e.schwerbehindertBonus > 0 && (
@@ -226,20 +211,14 @@ function VacationAccountCard({
               Zusatzurlaub bei Schwerbehinderung (§208 SGB IX): +{fmtDays(e.schwerbehindertBonus)} Tage.
             </li>
           )}
-          <li className="flex items-start gap-2">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
-            Krankheitstage {account.year}: <strong>{fmtDays(account.sickDays)}</strong> — sie mindern den
-            Urlaubsanspruch nicht.
-          </li>
-          {account.childSickDays > 0 && (
-            <li className="flex items-start gap-2">
+          {counters.map((c) => (
+            <li key={c.label} className="flex items-start gap-2">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
               <span>
-                „Kind krank“ {account.year}: <strong>{fmtDays(account.childSickDays)}</strong> Tage{" "}
-                <InfoHint>{`Freistellung bei Erkrankung eines Kindes (§ 45 SGB V). Das Kinderkrankengeld zahlt die Krankenkasse; wie viele Tage je Kind und Jahr zustehen, legt das Gesetz fest. Die App zählt nur mit und begrenzt nichts.`}</InfoHint>
+                {c.label} {account.year}: <strong>{fmtDays(c.value)}</strong> Tage — {c.note}
               </span>
             </li>
-          )}
+          ))}
         </ul>
       </CardContent>
     </Card>
@@ -271,7 +250,12 @@ function AbsenceList({
         ) : (
           <ul className="space-y-2">
             {absences.map((a) => {
-              const s = STATUS[a.status]!;
+              // A request the person withdrew themselves is stored as REJECTED
+              // with them as the decider; say so instead of "abgelehnt".
+              const s =
+                a.status === "REJECTED" && a.decidedById === a.userId
+                  ? { label: "zurückgezogen", tone: "warning" as const }
+                  : STATUS[a.status]!;
               const range = `${formatDayKey(berlinDayKey(a.startDate, "UTC"))} – ${formatDayKey(
                 berlinDayKey(a.endDate, "UTC"),
               )}`;
@@ -283,7 +267,9 @@ function AbsenceList({
                     </span>
                     <div className="flex items-center gap-2">
                       <Badge tone={isSicknessKind(a.type) ? "info" : "neutral"}>
-                        {fmtDays(a.workingDaysCount)} {a.type === "SICK" ? "Krankheitstage" : "Tage"}
+                        {a.hours != null
+                          ? `${String(a.hours).replace(".", ",")} Std.`
+                          : `${fmtDays(a.workingDaysCount)} ${a.type === "SICK" ? "Krankheitstage" : "Tage"}`}
                       </Badge>
                       <Badge tone={s.tone}>{s.label}</Badge>
                     </div>
@@ -315,7 +301,6 @@ function AbsenceList({
                       >
                         Antrag zurückziehen
                       </button>
-                      <InfoHint>{`Zieht den Antrag zurück und gibt die beantragten Tage wieder frei. Nur solange der Antrag ausstehend ist; genehmigte Anträge kann nur die Verwaltung ändern.`}</InfoHint>
                     </form>
                   )}
                 </li>

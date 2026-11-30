@@ -20,7 +20,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { getAppSettings } from "@/lib/settings";
+import { getAppSettings, getRatingVersions, ratingOn } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import { holidayMapForRange, resolveRegion } from "@/lib/holidays";
 import {
@@ -296,8 +296,10 @@ export async function previewBatch(
     });
   }
 
-  // Surface ArbZG exposure up front rather than after the write.
-  const rules = settings.ruleProfile;
+  // Surface ArbZG exposure up front rather than after the write, with the rules
+  // in force on the backfilled days (they are date-effective).
+  const rating = ratingOn(await getRatingVersions(), days[0]?.dayKey ?? fromKey);
+  const rules = rating.ruleProfile;
   const net = days[0]?.netHours ?? 0;
   if (days.length > 0) {
     if (net > rules.maxHoursPerDay) {
@@ -318,9 +320,14 @@ export async function previewBatch(
       // the Pausenautomatik on, the missing minutes are booked at calculation
       // time, so the net hours previewed above are not what the timesheet ends up
       // showing, and an admin should not have to discover that afterwards.
-      const consequence = settings.breakPolicy.enabled
-        ? ` Die Pausenautomatik setzt die fehlende Pausenzeit bei der Berechnung an; die tatsächlich gutgeschriebene Zeit fällt daher entsprechend geringer aus.`
-        : "";
+      // Without a break the admin states there was none: the time counts in full
+      // and the day carries the §4 finding. With too short a break the
+      // Pausenautomatik tops it up at calculation time.
+      const consequence = !hasBreak
+        ? ` Es wird „ohne Pause“ vermerkt: die volle Zeit zählt, der Tag erhält einen Arbeitszeit-Hinweis.`
+        : rating.breakPolicy.enabled
+          ? ` Die Pausenautomatik ergänzt die fehlende Pausenzeit bei der Berechnung; gutgeschrieben wird entsprechend weniger.`
+          : "";
       warnings.push(
         `Bei ${fmt(net)} Std. Arbeitszeit sind mindestens ${requiredBreak} Minuten Pause vorgeschrieben (§4 ArbZG); eingetragen sind ${givenBreak}.${consequence}`,
       );
@@ -382,6 +389,8 @@ export async function applyBatch(args: {
           end: day.workEnd,
           source: "MANUAL",
           status: "ACTIVE",
+          // No break entered = the admin states there was none (see preview).
+          noBreak: !(day.breakStart && day.breakEnd),
           createdById: actorId,
           batchId,
           note: reason,

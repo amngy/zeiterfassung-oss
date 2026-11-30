@@ -9,15 +9,13 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { requireAdmin } from "@/lib/session";
-import { getStatistics } from "@/lib/stats";
-import { getStaffVacationOverview } from "@/lib/absences";
+import { getStatistics, getWeeklyTrends, MAX_TREND_PEOPLE, statsPeople } from "@/lib/stats";
 import { listOvertimeAccounts } from "@/lib/overtime";
 import { getAppSettings } from "@/lib/settings";
 import {
   addDaysToKey,
   berlinDayKey,
   formatDayKey,
-  formatDays,
   formatHm,
   formatSigned,
   formatMonth,
@@ -37,10 +35,9 @@ import {
   type EmployeeBar,
   type DayPoint,
 } from "./charts";
+import { TrendsSection } from "./trends";
 
 export const metadata: Metadata = { title: "Auswertungen" };
-
-const ABSENCE_INFO = `Bezahlte Zeit, die für genehmigten Urlaub oder erfasste Krankheit gutgeschrieben wurde. Das Soll bleibt dabei stehen – die Stunden werden nicht gestrichen, sondern ausgeglichen. Es gilt: Saldo = Ist + Abwesenheit − Soll.`;
 
 const HOUR_MS = 3_600_000;
 const h1 = (ms: number) => Math.round((ms / HOUR_MS) * 10) / 10;
@@ -48,28 +45,52 @@ const h1 = (ms: number) => Math.round((ms / HOUR_MS) * 10) / 10;
 export default async function AdminStatsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ monat?: string }>;
+  searchParams: Promise<{ monat?: string; jahr?: string; personen?: string }>;
 }) {
   await requireAdmin();
-  const { monat } = await searchParams;
+  const { monat, jahr, personen } = await searchParams;
 
-  const todayKey = berlinDayKey(new Date());
-  const year = Number(todayKey.slice(0, 4));
+  const now = new Date();
+  const todayKey = berlinDayKey(now);
+  const currentYear = Number(todayKey.slice(0, 4));
   const monthKey = /^\d{4}-\d{2}$/.test(monat ?? "") ? monat! : todayKey.slice(0, 7);
   const anchor = `${monthKey}-01`;
   const { from, to } = monthRangeOf(anchor);
 
-  const [stats, vacation, overtime, settings] = await Promise.all([
-    getStatistics(from, to, new Date()),
-    getStaffVacationOverview(year),
-    listOvertimeAccounts(new Date()),
+  // Trends: a year of ISO weeks for up to eight people. `personen` lists ids by
+  // colour slot, gaps kept ("a,,c"), so a person keeps their colour while others
+  // are added or removed. Without it, the first four people are shown.
+  const people = await statsPeople();
+  const known = new Set(people.map((p) => p.id));
+  const trendYear = /^\d{4}$/.test(jahr ?? "") ? Math.min(Number(jahr), currentYear) : currentYear;
+  const slots: (string | null)[] = [];
+  if (personen === undefined) {
+    slots.push(...people.slice(0, 4).map((p) => p.id));
+  } else {
+    for (const id of personen.split(",").slice(0, MAX_TREND_PEOPLE)) {
+      slots.push(id && known.has(id) && !slots.includes(id) ? id : null);
+    }
+    while (slots.length > 0 && slots[slots.length - 1] === null) slots.pop();
+  }
+  const selected = people.filter((p) => slots.includes(p.id));
+
+  const [stats, trends, overtime, settings] = await Promise.all([
+    getStatistics(from, to, now),
+    getWeeklyTrends(selected, trendYear, now),
+    listOvertimeAccounts(now),
     getAppSettings(),
   ]);
   const limits = settings.overtimeLimits;
 
   const prevMonth = addDaysToKey(from, -1).slice(0, 7);
   const nextMonth = addDaysToKey(to, 1).slice(0, 7);
-  const navLink = (m: string) => `/admin/auswertung?monat=${m}`;
+  // Month paging keeps the trend selection below as it is.
+  const navLink = (m: string) => {
+    const q = new URLSearchParams({ monat: m });
+    if (jahr) q.set("jahr", jahr);
+    if (personen !== undefined) q.set("personen", personen);
+    return `/admin/auswertung?${q.toString()}`;
+  };
 
   const employeeBars: EmployeeBar[] = stats.employees.map((e) => ({
     name: e.name,
@@ -87,42 +108,42 @@ export default async function AdminStatsPage({
       value: formatHm(stats.totals.workedMs),
       icon: Clock,
       tone: "ink" as const,
-      info: `Summe der tatsächlich geleisteten Arbeitszeit aller erfassten Mitarbeitenden im Monat – ohne Pausen (die Pausenzeit ist bereits abgezogen).`,
+      info: null,
     },
     {
       label: "Soll gesamt",
       value: formatHm(stats.totals.expectedMs),
       icon: Clock,
       tone: "muted" as const,
-      info: `Vertraglich geschuldete Arbeitszeit für den gesamten Monat laut hinterlegtem Arbeitszeitmodell (Wochenstunden je Wochentag). Feiertage und Teilzeit sind berücksichtigt.`,
+      info: null,
     },
     {
       label: "Saldo bis heute",
       value: formatSigned(stats.totals.balanceMs),
       icon: TrendingUp,
       tone: stats.totals.balanceMs < 0 ? ("danger" as const) : ("lime" as const),
-      info: `Ist minus Soll, aber nur bis zum heutigen Tag gerechnet – künftige Soll-Stunden des Monats zählen noch nicht. Deshalb nicht direkt mit „Soll gesamt“ vergleichbar.`,
+      info: `Ist + Abwesenheit − Soll, nur bis heute gerechnet: Soll-Stunden der restlichen Monatstage zählen noch nicht.`,
     },
     {
       label: "Erfasste Mitarbeitende",
       value: String(stats.totals.headcount),
       icon: Users,
       tone: "ink" as const,
-      info: `Anzahl der berücksichtigten Personen: nur aktive und erfassungspflichtige Mitarbeitende. Von der Zeiterfassung befreite oder inaktive Konten sind ausgenommen.`,
+      info: null,
     },
     {
       label: "Offene Hinweise",
       value: String(stats.totals.violations),
       icon: AlertTriangle,
       tone: stats.totals.violations > 0 ? ("warning" as const) : ("ink" as const),
-      info: `Anzahl arbeitszeitrechtlicher Warnungen (z. B. Höchstarbeitszeit, Pause, Ruhezeit, Sonn-/Feiertag) nach ArbZG – bei Minderjährigen nach JArbSchG. Rechtlich zu prüfen.`,
+      info: `Hinweise nach ArbZG (bei Minderjährigen JArbSchG): Höchstarbeitszeit, Pause, Ruhezeit, Sonn-/Feiertag. Rechtlich zu prüfen.`,
     },
     {
       label: "Offene Einträge",
       value: String(stats.totals.openAnomalies),
       icon: AlertTriangle,
       tone: stats.totals.openAnomalies > 0 ? ("danger" as const) : ("ink" as const),
-      info: `Nicht abgeschlossene Zeiteinträge – z. B. ein vergessener Stempel-Stopp oder eine offene Pause ohne laufende Arbeit. Sie zählen nicht als Arbeitszeit und müssen korrigiert werden.`,
+      info: `Nicht abgeschlossene Einträge, z. B. ein vergessenes Ausstempeln. Sie zählen nicht als Arbeitszeit, bis sie korrigiert sind.`,
     },
   ];
 
@@ -139,7 +160,7 @@ export default async function AdminStatsPage({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-medium tracking-tight text-ink">Auswertungen</h1>
-          <p className="text-sm text-muted">{formatMonth(anchor)} · Kennzahlen, Diagramme und Urlaubsübersicht.</p>
+          <p className="text-sm text-muted">{formatMonth(anchor)}</p>
         </div>
         <div className="flex items-center gap-1">
           <Link href={navLink(prevMonth)} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink" aria-label="Vormonat">
@@ -198,30 +219,11 @@ export default async function AdminStatsPage({
                   <th className="px-5 py-2 font-medium">Mitarbeiter:in</th>
                   <th className="px-5 py-2 text-right font-medium">Ist</th>
                   <th className="px-5 py-2 text-right font-medium">Soll</th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Saldo
-                      <InfoHint>{`Ist minus Soll, nur bis heute gerechnet – künftige Soll-Stunden des Monats zählen noch nicht. Grün bei Plus, rot bei Minus.`}</InfoHint>
-                    </span>
-                  </th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Ø Tag
-                      <InfoHint>{`Durchschnittliche Arbeitszeit je Tag mit erfasster Arbeit – gemittelt nur über Tage mit Buchungen, nicht über alle Kalender- oder Solltage.`}</InfoHint>
-                    </span>
-                  </th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Pause
-                      <InfoHint>{`Summe der erfassten Pausenzeit im Zeitraum. Pausen zählen nicht als Arbeitszeit und sind in „Ist“ bereits herausgerechnet (Anwesenheit = Ist + Pause).`}</InfoHint>
-                    </span>
-                  </th>
-                  <th className="px-5 py-2 font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Hinweise
-                      <InfoHint>{`Gelbe Zahl: arbeitszeitrechtliche Warnungen (ArbZG/JArbSchG) im Zeitraum. Badge „offen“: ein nicht abgeschlossener Zeiteintrag, der korrigiert werden muss.`}</InfoHint>
-                    </span>
-                  </th>
+                  <th className="px-5 py-2 text-right font-medium">Abwesenheit</th>
+                  <th className="px-5 py-2 text-right font-medium">Saldo bis heute</th>
+                  <th className="px-5 py-2 text-right font-medium">Ø je Arbeitstag</th>
+                  <th className="px-5 py-2 text-right font-medium">Pause</th>
+                  <th className="px-5 py-2 font-medium">Hinweise</th>
                 </tr>
               </thead>
               <tbody>
@@ -234,6 +236,7 @@ export default async function AdminStatsPage({
                     </td>
                     <td className="px-5 py-2.5 text-right font-mono tabular-nums">{formatHm(e.workedMs, false)}</td>
                     <td className="px-5 py-2.5 text-right font-mono tabular-nums text-muted">{formatHm(e.expectedMs, false)}</td>
+                    <td className="px-5 py-2.5 text-right font-mono tabular-nums text-muted">{e.absenceMs > 0 ? formatHm(e.absenceMs, false) : "—"}</td>
                     <td className={`px-5 py-2.5 text-right font-mono tabular-nums ${e.balanceMs < 0 ? "text-danger" : "text-lime-dark"}`}>
                       {formatSigned(e.balanceMs, false)}
                     </td>
@@ -242,7 +245,7 @@ export default async function AdminStatsPage({
                     <td className="px-5 py-2.5">
                       <div className="flex items-center gap-1.5">
                         {e.violations > 0 ? <Badge tone="warning">{e.violations}</Badge> : <span className="text-muted">—</span>}
-                        {e.hasOpenAnomaly && <Badge tone="danger">offen</Badge>}
+                        {e.hasOpenAnomaly && <Badge tone="danger">Eintrag offen</Badge>}
                       </div>
                     </td>
                   </tr>
@@ -253,8 +256,21 @@ export default async function AdminStatsPage({
           {stats.employees.length === 0 && (
             <p className="py-8 text-center text-sm text-muted">Keine erfassten Mitarbeitenden.</p>
           )}
+          <p className="px-5 pt-3 text-xs text-muted">
+            Berücksichtigt sind aktive Mitarbeitende, deren Zeit erfasst wird. Hinweise beruhen auf dem
+            eingestellten Regelprofil und sind rechtlich zu prüfen.
+          </p>
         </CardContent>
       </Card>
+
+      <TrendsSection
+        people={people}
+        slots={slots}
+        year={trendYear}
+        currentYear={currentYear}
+        weeks={trends.weeks}
+        series={trends.series}
+      />
 
       {/* ── Arbeitszeitkonten (#22) ── */}
       <Card>
@@ -303,71 +319,6 @@ export default async function AdminStatsPage({
         </CardContent>
       </Card>
 
-      {/* ── Vacation / sick overview ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Urlaubs- &amp; Krankheitsübersicht {year}</CardTitle>
-        </CardHeader>
-        <CardContent className="px-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-y border-black/[0.06] text-left text-xs uppercase tracking-wide text-muted">
-                  <th className="px-5 py-2 font-medium">Mitarbeiter:in</th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Anspruch
-                      <InfoHint>{`Jahresurlaub in Arbeitstagen inkl. Übertrag aus dem Vorjahr, anteilig bei unterjährigem Ein-/Austritt und Teilzeit. Bei Schwerbehinderung zzgl. Zusatzurlaub (§208 SGB IX).`}</InfoHint>
-                    </span>
-                  </th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Genommen
-                      <InfoHint>{`Bereits genehmigte und damit verbrauchte Urlaubstage dieses Jahres (in Arbeitstagen). Noch offene Anträge stehen in der Spalte „Offen“.`}</InfoHint>
-                    </span>
-                  </th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Offen
-                      <InfoHint>{`Beantragte, aber noch nicht genehmigte Urlaubstage. Sie mindern „Verbleibend“ noch nicht – erst nach Genehmigung wandern sie in „Genommen“.`}</InfoHint>
-                    </span>
-                  </th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Verbleibend
-                      <InfoHint>{`Anspruch minus genommener Urlaub. Achtung: noch offene (beantragte) Tage sind hier NICHT abgezogen – der frei verplanbare Rest ist entsprechend geringer.`}</InfoHint>
-                    </span>
-                  </th>
-                  <th className="px-5 py-2 text-right font-medium">
-                    <span className="inline-flex items-center gap-1">
-                      Krank
-                      <InfoHint>{`Erfasste Krankheitstage dieses Jahres (in Arbeitstagen). Krankheit mindert den Urlaubsanspruch nicht; Krankheit während des Urlaubs kann nach §9 BUrlG (mit AU) gutgeschrieben werden.`}</InfoHint>
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {vacation.map(({ user, account }) => (
-                  <tr key={user.id} className="border-b border-black/[0.04] last:border-0">
-                    <td className="px-5 py-2.5 font-medium text-ink">{user.name}</td>
-                    <td className="px-5 py-2.5 text-right font-mono tabular-nums">{formatDays(account.entitlement.total)}</td>
-                    <td className="px-5 py-2.5 text-right font-mono tabular-nums">{formatDays(account.taken)}</td>
-                    <td className="px-5 py-2.5 text-right font-mono tabular-nums text-muted">{formatDays(account.planned)}</td>
-                    <td className={`px-5 py-2.5 text-right font-mono tabular-nums ${account.remaining < 0 ? "text-danger" : "text-lime-dark"}`}>
-                      {formatDays(account.remaining)}
-                    </td>
-                    <td className="px-5 py-2.5 text-right font-mono tabular-nums">{formatDays(account.sickDays)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="px-5 pt-3 text-xs text-muted">
-            Die Auswertung berücksichtigt nur aktive, erfassungspflichtige Mitarbeitende. Hinweise
-            beruhen auf dem konfigurierbaren Regelprofil und sind rechtlich zu prüfen.
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }

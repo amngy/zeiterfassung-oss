@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/cn";
 import type {
   AuditCategory,
@@ -80,12 +79,12 @@ export function LogTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-black/[0.06] text-left text-xs uppercase tracking-wide text-muted">
-              <th className="px-4 py-2.5 font-medium"><span className="inline-flex items-center gap-1">Zeitpunkt <InfoHint>{`Zeitpunkt der Aktion in deutscher Zeit (Europe/Berlin), unabhängig vom Standort des Nutzers. Datum und Uhrzeit stammen vom Server, nicht vom Gerät.`}</InfoHint></span></th>
-              <th className="px-4 py-2.5 font-medium"><span className="inline-flex items-center gap-1">Vorgang <InfoHint>{`Art der Aktion (farbiges Etikett) und darunter die Kategorie. Rote Etiketten kennzeichnen entfernende oder deaktivierende Vorgänge (z. B. Ablehnung, Konto deaktivieren, Anonymisierung, Feiertag entfernen).`}</InfoHint></span></th>
-              <th className="px-4 py-2.5 font-medium"><span className="inline-flex items-center gap-1">Wer <InfoHint>{`Person, die die Aktion ausgeführt hat (nicht die betroffene Person). 'System' erscheint bei automatischen Vorgängen ohne angemeldete:n Nutzer:in.`}</InfoHint></span></th>
-              <th className="px-4 py-2.5 font-medium"><span className="inline-flex items-center gap-1">Betroffen <InfoHint>{`Mitarbeiter:in, um die es im Eintrag geht (nicht die ausführende Person). Bei Feiertagen steht hier der Name des Feiertags; '—' wenn kein Bezug ermittelbar ist.`}</InfoHint></span></th>
-              <th className="px-4 py-2.5 font-medium"><span className="inline-flex items-center gap-1">Was geändert wurde <InfoHint>{`Zeigt die Änderung: der durchgestrichene Wert ist der alte Stand, der Wert nach dem Pfeil der neue. Manche Vorgänge zeigen stattdessen eine kurze Beschreibung; '—' bedeutet keine Detaildaten.`}</InfoHint></span></th>
-              <th className="px-4 py-2.5 font-medium"><span className="inline-flex items-center gap-1">Grund <InfoHint>{`Begründung, die bei der Aktion angegeben wurde. '—' erscheint, wenn keine Begründung gespeichert ist.`}</InfoHint></span></th>
+              <th className="px-4 py-2.5 font-medium">Zeitpunkt</th>
+              <th className="px-4 py-2.5 font-medium">Vorgang</th>
+              <th className="px-4 py-2.5 font-medium">Wer</th>
+              <th className="px-4 py-2.5 font-medium">Betroffen</th>
+              <th className="px-4 py-2.5 font-medium">Was geändert wurde</th>
+              <th className="px-4 py-2.5 font-medium">Grund</th>
             </tr>
           </thead>
           <tbody>

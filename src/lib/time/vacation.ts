@@ -269,6 +269,12 @@ export interface EntitlementInput {
 
   carryOverDays: number;
   hoursByWeekday: ScheduleInput["hours"];
+  /**
+   * Working days per week to scale with, overriding the count from
+   * `hoursByWeekday` — the year's average across its schedule periods (see
+   * averageWorkingDaysPerWeek), so a mid-year change counts from its date.
+   */
+  workingDaysPerWeek?: number;
   employmentStart?: Date | null;
   employmentEnd?: Date | null;
   isSchwerbehindert?: boolean;
@@ -353,7 +359,7 @@ export function splitLegacyEntitlement(
  *    the EuGH/BAG duty-to-warn precondition reported (never silently deducted).
  */
 export function computeEntitlement(input: EntitlementInput): EntitlementBreakdown {
-  const wdPerWeek = workingDaysPerWeek(input.hoursByWeekday);
+  const wdPerWeek = input.workingDaysPerWeek ?? workingDaysPerWeek(input.hoursByWeekday);
 
   const statutoryFloor = statutoryMinimumDays(wdPerWeek);
   const minorFloor = minorMinimumDays(input.ageAtYearStart ?? null, wdPerWeek);

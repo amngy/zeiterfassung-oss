@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { InfoHint } from "@/components/ui/info-hint";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import {
   adminCorrectEntryAction,
   adminRemoveEntryAction,
@@ -51,6 +51,8 @@ export interface EditableEntry {
   /** Raw instants, for spotting entries that cover the same minutes. */
   startMs: number;
   endMs: number | null;
+  /** WORK: confirmed that the shift had no break. */
+  noBreak: boolean;
 }
 
 /**
@@ -59,7 +61,14 @@ export interface EditableEntry {
  * lock applying — see the action for why that is deliberate. Every change still
  * supersedes (never overwrites) the original and requires a reason.
  */
-export function EntryEditor({ entries }: { entries: EditableEntry[] }) {
+export function EntryEditor({
+  entries,
+  lockedReason,
+}: {
+  entries: EditableEntry[];
+  /** Set when these are the admin's own entries and another admin can act. */
+  lockedReason?: string;
+}) {
   const [state, action, pending] = useActionState<EntryEditState, FormData>(
     adminCorrectEntryAction,
     {},
@@ -100,6 +109,7 @@ export function EntryEditor({ entries }: { entries: EditableEntry[] }) {
 
   return (
     <>
+      {lockedReason && <p className="mb-3 text-sm text-muted">{lockedReason}</p>}
       {state.ok && (
         <p className="mb-3 flex items-center gap-2 rounded-lg bg-lime/15 px-3 py-2 text-sm font-medium text-lime-dark">
           <Check className="h-4 w-4" />
@@ -173,7 +183,8 @@ export function EntryEditor({ entries }: { entries: EditableEntry[] }) {
                   doppelt erfasst
                 </Badge>
               )}
-              <span className="ml-auto flex items-center gap-1">
+              {e.noBreak && <Badge tone="neutral">keine Pause (bestätigt)</Badge>}
+              <span className={`ml-auto flex items-center gap-1 ${lockedReason ? "hidden" : ""}`}>
                 <button
                   type="button"
                   onClick={() => {
@@ -286,17 +297,7 @@ export function EntryEditor({ entries }: { entries: EditableEntry[] }) {
                 <input type="hidden" name="entryId" value={e.id} />
                 <input type="hidden" name="subjectUserId" value={e.userId} />
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <Field
-                    label="Art"
-                    htmlFor={`t-${e.id}`}
-                    info={`Arbeit zählt als Arbeitszeit, Pause wird von der Anwesenheit abgezogen.`}
-                  >
-                    <Select id={`t-${e.id}`} name="type" defaultValue={e.type}>
-                      <option value="WORK">Arbeit</option>
-                      <option value="BREAK">Pause</option>
-                    </Select>
-                  </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field
                     label="Beginn"
                     htmlFor={`s-${e.id}`}
@@ -326,6 +327,18 @@ export function EntryEditor({ entries }: { entries: EditableEntry[] }) {
                     />
                   </Field>
                 </div>
+
+                {e.type === "WORK" && (
+                  <label className="flex items-center gap-2 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      name="noBreak"
+                      defaultChecked={e.noBreak}
+                      className="h-4 w-4 rounded border-black/20 accent-lime"
+                    />
+                    Keine Pause gemacht (es wird nichts automatisch abgezogen)
+                  </label>
+                )}
 
                 <Field
                   label="Grund der Änderung"

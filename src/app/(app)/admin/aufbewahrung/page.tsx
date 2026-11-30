@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SectionTabs, SETTINGS_TABS } from "@/components/layout/section-tabs";
 import Link from "next/link";
 import { Archive, Check, ShieldAlert } from "lucide-react";
 import { requireAdmin } from "@/lib/session";
@@ -16,7 +17,7 @@ const ROWS: { key: keyof RetentionCounts; label: string; info: string }[] = [
   { key: "clockEvents", label: "Stempelereignisse", info: "Die einzelnen Stempelungen (Zeitpunkt, Erfassungsweg) zu diesen Einträgen. Sie fallen mit ihrem Eintrag weg." },
   { key: "corrections", label: "Korrekturanträge", info: "Vor dem Stichtag gestellte Anträge, gleich ob offen, genehmigt oder abgelehnt." },
   { key: "absences", label: "Abwesenheiten", info: "Urlaub, Krankheit und andere Abwesenheiten, die vor dem Stichtag geendet haben. Eine Abwesenheit über den Stichtag hinweg bleibt." },
-  { key: "vacationYears", label: "Urlaubsjahre", info: "Urlaubsanspruch, Übertrag und Verfall der Jahre vor dem Stichtag." },
+  { key: "vacationYears", label: "Urlaubskonto-Einträge", info: "Jahresabschlüsse, Urlaubsbuchungen (Übertrag, Zusatztage, Verfall …) und Urlaubshinweise der Jahre vor dem Stichtag." },
   { key: "auditEntries", label: "Protokolleinträge", info: "Einträge im Änderungsprotokoll, die vor dem Stichtag geschrieben wurden. Die Löschung selbst wird protokolliert (nur Anzahl und Stichtag)." },
 ];
 
@@ -38,8 +39,9 @@ export default async function AdminRetentionPage({
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-medium tracking-tight text-ink">Aufbewahrung &amp; Löschung</h1>
+      <header className="space-y-3">
+        <h1 className="text-2xl font-medium tracking-tight text-ink">Einstellungen</h1>
+        <SectionTabs tabs={SETTINGS_TABS} active="/admin/aufbewahrung" />
         <p className="text-sm text-muted">
           Daten, deren Aufbewahrungsfrist abgelaufen ist, sind zu löschen (Art. 5 Abs. 1 lit. e, Art. 17
           DSGVO). Die Löschung läuft nicht automatisch, sondern erst nach Ihrer Bestätigung.

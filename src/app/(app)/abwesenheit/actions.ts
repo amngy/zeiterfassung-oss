@@ -41,9 +41,14 @@ export async function submitVacationRequest(
     return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   }
   const { type, startDate, endDate, halfDayStart, halfDayEnd, note } = parsed.data;
+  const hoursRaw = String(formData.get("hours") ?? "").trim().replace(",", ".");
+  const hours = hoursRaw ? Number(hoursRaw) : null;
+  if (hours !== null && !Number.isFinite(hours)) return { error: "Stunden bitte als Zahl angeben, z. B. 2,5." };
 
+  let result: { days: number; available: number | null };
   try {
-    await createAbsenceRequest({
+    result = await createAbsenceRequest({
+      hours,
       type,
       userId: user.id,
       requestedById: user.id,
@@ -58,9 +63,13 @@ export async function submitVacationRequest(
     throw e;
   }
   refresh();
+  const over =
+    result.available !== null && result.available < 0
+      ? ` Achtung: Er übersteigt Ihren Resturlaub um ${String(-result.available).replace(".", ",")} Tage — die Verwaltung entscheidet.`
+      : "";
   return {
     ok: true,
-    message: `Antrag (${absenceLabel(type)}) eingereicht. Er wird von der Verwaltung geprüft.`,
+    message: `Antrag (${absenceLabel(type)}) eingereicht. Er wird von der Verwaltung geprüft.${over}`,
   };
 }
 
@@ -73,7 +82,8 @@ export async function recordSickDay(
   const parsed = sickRecordSchema.safeParse({
     startDate: formData.get("startDate"),
     endDate: formData.get("endDate"),
-    sickNoteOnFile: formData.get("sickNoteOnFile") === "on",
+    // The doctor's note is confirmed by the administration (eAU), not self-declared.
+    sickNoteOnFile: false,
     note: formData.get("note") || undefined,
   });
   if (!parsed.success) {

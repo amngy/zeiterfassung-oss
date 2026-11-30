@@ -58,7 +58,7 @@ function isValidAnchor(d: string | undefined): d is string {
 export default async function ZeitenPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; d?: string }>;
+  searchParams: Promise<{ view?: string; d?: string; korrektur?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -107,42 +107,46 @@ export default async function ZeitenPage({
 
   const href = (v: TimesheetView, d: string) => `/zeiten?view=${v}&d=${d}`;
 
-  // Entries on the viewed day that the employee can target for a correction.
-  // Use the FULL (un-clipped) entry bounds so a cross-midnight shift prefills
-  // its true span — correcting a day-clipped slice would silently shrink it.
+  // WORK entries on the viewed day that the employee can correct, each with the
+  // break recorded inside it. Breaks are not offered as entries of their own —
+  // they are stated with the work time. Full (un-clipped) bounds, so a
+  // cross-midnight shift prefills its true span.
   const dayForForm = view === "day" ? sheet.period.days[0] : undefined;
   const correctableById = new Map<string, CorrectableEntry>();
   for (const s of dayForForm?.segments ?? []) {
-    // A running entry has no end to prefill; it is added from `openEntries`
-    // below, which knows the true start even when the day produced no segment.
-    if (s.running || !s.entryId || correctableById.has(s.entryId)) continue;
+    if (s.type !== "WORK" || s.running || !s.entryId || correctableById.has(s.entryId)) continue;
+    const inner = (dayForForm?.segments ?? []).filter(
+      (b) =>
+        b.type === "BREAK" &&
+        !b.autoCompleted &&
+        b.entryStart.getTime() >= s.entryStart.getTime() &&
+        b.entryEnd.getTime() <= s.entryEnd.getTime(),
+    );
+    const only = inner.length === 1 ? inner[0]! : null;
     correctableById.set(s.entryId, {
       id: s.entryId,
-      type: s.type,
       startLocal: formatLocalInput(s.entryStart),
       endLocal: formatLocalInput(s.entryEnd),
-      label: `${s.type === "BREAK" ? "Pause" : "Arbeit"} ${formatClock(s.entryStart)}–${formatClock(s.entryEnd)}`,
+      label: `Arbeit ${formatClock(s.entryStart)}–${formatClock(s.entryEnd)}`,
+      breakStartLocal: only ? formatLocalInput(only.entryStart) : null,
+      breakEndLocal: only ? formatLocalInput(only.entryEnd) : null,
+      noBreak: !!s.noBreak,
     });
   }
-  // Entries that were never clocked out belong in this list too. They produce
-  // NO day segment once they pass the plausibility cap (summarizeDay drops them
-  // as anomalies) and are skipped while merely running — so the dropdown used to
-  // offer nothing but "Neuer Eintrag (nachtragen)". Choosing that added a SECOND
-  // entry beside the broken one: the day then showed the right times while the
-  // original stayed ACTIVE, kept its "offen" flag and kept blocking clock-in.
-  // Correcting one is explicitly allowed at any age (see corrections.ts), it was
-  // only unreachable from here.
+  // A work time that was never clocked out produces no day segment once it is
+  // implausibly old, so it is added from `openEntries`; correcting it is the
+  // way to give it an end (correcting an open entry is allowed at any age).
   if (view === "day") {
     for (const e of openEntries) {
-      if (berlinDayKey(e.start) !== anchor || correctableById.has(e.id)) continue;
+      if (e.type !== "WORK" || berlinDayKey(e.start) !== anchor || correctableById.has(e.id)) continue;
       correctableById.set(e.id, {
         id: e.id,
-        type: e.type,
         startLocal: formatLocalInput(e.start),
-        // No real end exists — offer the same conservative suggestion the
-        // resolve form uses rather than "now".
         endLocal: suggestEnd(e.start),
-        label: `${e.type === "BREAK" ? "Pause" : "Arbeit"} ab ${formatClock(e.start)} (nie ausgestempelt)`,
+        label: `Arbeit ab ${formatClock(e.start)} (nie ausgestempelt)`,
+        breakStartLocal: null,
+        breakEndLocal: null,
+        noBreak: false,
       });
     }
   }
@@ -233,18 +237,22 @@ export default async function ZeitenPage({
               day={sheet.period.days[0]}
               violations={sheet.violations}
               review={reviewDays[sheet.period.days[0]!.date]}
+              correctHref={
+                correctable[0] ? `${href("day", anchor)}&korrektur=${correctable[0].id}#korrektur` : undefined
+              }
             />
             <CorrectionForm
+              key={sp.korrektur ?? "form"}
               dayKey={anchor}
               entries={correctable}
-              breakDeclarationRequired={user.role !== "ADMIN"}
+              initialEntryId={sp.korrektur}
             />
           </>
         ) : (
           <>
             <PeriodTotals period={sheet.period} />
             <TimesheetTable period={sheet.period} violations={sheet.violations} reviewDays={reviewDays} />
-            <ViolationList violations={sheet.violations} />
+            <ViolationList violations={sheet.violations} dayHref={(d) => href("day", d)} />
             <p className="text-sm text-muted">
               Zum Nachtragen oder Korrigieren einer Zeit in die{" "}
               <Link href={href("day", anchor)} className="font-medium text-teal underline">

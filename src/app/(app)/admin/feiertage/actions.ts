@@ -8,7 +8,7 @@ import {
   deleteHoliday,
   seedPublicHolidays,
 } from "@/lib/holidays";
-import { giftedHolidaySchema, seedHolidaysSchema } from "@/lib/validation/absence";
+import { giftedHolidaySchema } from "@/lib/validation/absence";
 
 export interface HolidayFormState {
   ok?: boolean;
@@ -30,31 +30,20 @@ async function requireAdmin() {
   return admin;
 }
 
-/** Seed (idempotently) the legal Feiertage for a region + year. */
-export async function seedHolidaysAction(
-  _prev: HolidayFormState | undefined,
-  formData: FormData,
-): Promise<HolidayFormState> {
+/** Put removed public holidays of a year back (idempotent re-seed). */
+export async function restoreHolidaysAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
-  const parsed = seedHolidaysSchema.safeParse({
-    bundesland: formData.get("bundesland"),
-    year: formData.get("year"),
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
-
-  try {
-    const res = await seedPublicHolidays(parsed.data.bundesland, parsed.data.year, admin.id);
-    refresh();
-    return {
-      ok: true,
-      message: `${res.created} Feiertage für ${res.region} ${res.year} angelegt${
-        res.skipped > 0 ? ` (${res.skipped} bereits vorhanden)` : ""
-      }.`,
-    };
-  } catch (e) {
-    if (e instanceof HolidayError) return { error: e.message };
-    throw e;
+  const year = Number(formData.get("year"));
+  const regions = String(formData.get("regions") ?? "").split(",").filter((r) => /^[A-Z]{2}$/.test(r));
+  if (!Number.isInteger(year)) return;
+  for (const region of regions) {
+    try {
+      await seedPublicHolidays(region, year, admin.id);
+    } catch (e) {
+      if (!(e instanceof HolidayError)) throw e;
+    }
   }
+  refresh();
 }
 
 /** Add a gifted / company holiday (Sonderfrei). */

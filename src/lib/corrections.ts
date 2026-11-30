@@ -12,6 +12,7 @@ import type { EntryType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getAppSettings } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
+import { assertNotOwnDecision } from "@/lib/four-eyes";
 
 export interface ProposedEntry {
   type: EntryType;
@@ -19,6 +20,11 @@ export interface ProposedEntry {
   end: Date; // corrections always close the record (no open manual entries)
   /** Existing entry to supersede; omit/null → create a brand-new entry. */
   timeEntryId?: string | null;
+  /**
+   * WORK only: confirmed that the shift had no break (the Pausenautomatik then
+   * deducts nothing). Undefined → a corrected entry keeps what it had.
+   */
+  noBreak?: boolean;
 }
 
 /**
@@ -66,8 +72,14 @@ function entrySnapshot(e: {
   type: EntryType;
   start: Date;
   end: Date | null;
+  noBreak?: boolean;
 }): Prisma.InputJsonValue {
-  return { type: e.type, start: e.start.toISOString(), end: e.end ? e.end.toISOString() : null };
+  return {
+    type: e.type,
+    start: e.start.toISOString(),
+    end: e.end ? e.end.toISOString() : null,
+    ...(e.noBreak ? { noBreak: true } : {}),
+  };
 }
 
 function clockRange(start: Date, end: Date | null): string {
@@ -167,6 +179,10 @@ export async function adminRemoveEntry(args: {
   if (reason.trim().length > 500) {
     throw new CorrectionError("Höchstens 500 Zeichen.");
   }
+
+  const owner = await prisma.timeEntry.findUnique({ where: { id: entryId }, select: { userId: true } });
+  if (!owner) throw new CorrectionError("Der Eintrag existiert nicht.");
+  await assertNotOwnDecision(actorId, owner.userId, (m) => new CorrectionError(m));
 
   return prisma.$transaction(async (tx) => {
     const original = await tx.timeEntry.findUnique({ where: { id: entryId } });
@@ -326,6 +342,7 @@ async function applyEntryChange(
 
   let oldValue: Prisma.InputJsonValue | undefined;
   let supersedesId: string | undefined;
+  let inheritedNoBreak = false;
 
   if (proposed.timeEntryId) {
     const original = await tx.timeEntry.findUnique({ where: { id: proposed.timeEntryId } });
@@ -333,8 +350,17 @@ async function applyEntryChange(
     if (original.userId !== subjectUserId) {
       throw new CorrectionError("Eintrag gehört nicht zu dieser Person.");
     }
+    // An entry's kind is what it IS: a correction changes its times, never turns
+    // a work time into a break. That swap is exactly how "I had no break" once
+    // became a six-hour break request that, approved, erased the working day.
+    if (original.type !== proposed.type) {
+      throw new CorrectionError(
+        "Die Art eines Eintrags lässt sich nicht ändern. Pausen werden bei der Arbeitszeit angegeben.",
+      );
+    }
     oldValue = entrySnapshot(original);
     supersedesId = original.id;
+    inheritedNoBreak = original.noBreak;
     // Atomically claim the original (status guard in the WHERE), so a concurrent
     // correction of the same entry can't both supersede it — count 0 means it
     // was already superseded by another request.
@@ -365,6 +391,7 @@ async function applyEntryChange(
       source: "MANUAL",
       status: "ACTIVE",
       supersedesId,
+      noBreak: proposed.type === "WORK" && (proposed.noBreak ?? inheritedNoBreak),
       createdById: actorId,
     },
   });
@@ -420,19 +447,17 @@ export async function submitCorrectionRequest(args: {
     );
   }
 
-  // A break statement only makes sense alongside a work time — a BREAK
-  // correction IS the break. Drop it rather than storing something meaningless.
-  const decl = proposed.type === "WORK" ? (args.breakDeclaration ?? null) : null;
-
-  // Employees state whether they took a break; admins are not forced to,
-  // because they also correct entries one at a time from /admin/zeiten where
-  // the break is its own row.
-  if (!isAdmin && proposed.type === "WORK" && !decl) {
-    throw new CorrectionError(
-      "Bitte angeben, ob in dieser Zeit eine Pause gemacht wurde.",
-    );
+  // A correction request is always about a WORK time, and the break is stated
+  // with it — never booked as an entry of its own. Booking "the break" as a
+  // separate entry is how a no-break day once became a six-hour break request.
+  if (proposed.type !== "WORK") {
+    throw new CorrectionError("Pausen werden bei der Arbeitszeit angegeben, nicht als eigener Eintrag.");
   }
-  if (decl) assertBreakWithinWork(decl, proposed);
+  const decl = args.breakDeclaration ?? null;
+  if (!decl) {
+    throw new CorrectionError("Bitte angeben, ob in dieser Zeit eine Pause gemacht wurde.");
+  }
+  assertBreakWithinWork(decl, proposed);
 
   // Verify ownership HERE, not only at approval time. Previously any employee
   // could queue a request against another person's entry id; it could not
@@ -441,11 +466,14 @@ export async function submitCorrectionRequest(args: {
   if (proposed.timeEntryId) {
     const target = await prisma.timeEntry.findUnique({
       where: { id: proposed.timeEntryId },
-      select: { userId: true, status: true, end: true, start: true },
+      select: { userId: true, status: true, end: true, start: true, type: true },
     });
     if (!target) throw new CorrectionError("Der zu korrigierende Eintrag existiert nicht.");
     if (target.userId !== subjectUserId) {
       throw new CorrectionError("Eintrag gehört nicht zu dieser Person.");
+    }
+    if (target.type !== "WORK") {
+      throw new CorrectionError("Pausen werden bei der Arbeitszeit angegeben — bitte den Arbeitseintrag wählen.");
     }
     if (target.status !== "ACTIVE") {
       throw new CorrectionError("Dieser Eintrag wurde bereits ersetzt.");
@@ -506,7 +534,7 @@ export async function submitCorrectionRequest(args: {
       if (applyNow) {
         await applyEntryChange(tx, {
           subjectUserId,
-          proposed,
+          proposed: { ...proposed, noBreak: !decl.taken },
           actorId: requestedById,
           reason,
         });
@@ -547,6 +575,7 @@ export async function decideCorrection(args: {
       if (req.status !== "PENDING") {
         throw new CorrectionError("Antrag wurde bereits entschieden.");
       }
+      const { selfDecided } = await assertNotOwnDecision(decidedById, req.userId, (m) => new CorrectionError(m));
       if (approve && (!req.proposedStart || !req.proposedEnd || !req.proposedType)) {
         throw new CorrectionError("Antrag ist unvollständig.");
       }
@@ -566,11 +595,14 @@ export async function decideCorrection(args: {
       if (claimed.count === 0) throw new CorrectionError("Antrag wurde bereits entschieden.");
 
       if (approve) {
+        const declared = breakDeclarationOf(req);
         const proposed = {
           type: req.proposedType!,
           start: req.proposedStart!,
           end: req.proposedEnd!,
           timeEntryId: req.timeEntryId,
+          // "Keine Pause", approved: the record is the truth, nothing is assumed.
+          ...(declared ? { noBreak: !declared.taken } : {}),
         };
         await applyEntryChange(tx, {
           subjectUserId: req.userId,
@@ -583,7 +615,7 @@ export async function decideCorrection(args: {
         // "08:30–15:00, no break" has to remove a break still sitting inside
         // that shift, otherwise the approved times and the stored breaks say
         // different things.
-        const decl = breakDeclarationOf(req);
+        const decl = declared;
         if (decl) {
           assertBreakWithinWork(decl, proposed);
           await applyBreakDeclaration(tx, {
@@ -601,6 +633,7 @@ export async function decideCorrection(args: {
         action: approve ? "correction.approve" : "correction.reject",
         targetType: "CorrectionRequest",
         targetId: req.id,
+        ...(selfDecided ? { newValue: { selfDecided } } : {}),
         reason: decisionNote ?? req.reason,
       });
     });
@@ -731,6 +764,7 @@ export async function adminCorrectEntry(args: {
   actorId: string;
   reason: string;
 }): Promise<void> {
+  await assertNotOwnDecision(args.actorId, args.subjectUserId, (m) => new CorrectionError(m));
   try {
     await prisma.$transaction(async (tx) => {
       await applyEntryChange(tx, args);
@@ -753,13 +787,60 @@ export async function getPendingCorrectionCount(): Promise<number> {
   return prisma.correctionRequest.count({ where: { status: "PENDING" } });
 }
 
+/** The record a request would change, as it stands now: the entry and its breaks. */
+export interface CurrentState {
+  type: EntryType;
+  start: Date;
+  end: Date | null;
+  /** Still the version the request was made against (else approval fails). */
+  stillCurrent: boolean;
+  noBreak: boolean;
+  breaks: { start: Date; end: Date | null }[];
+}
+
+async function currentStates(
+  rows: { timeEntryId: string | null; userId: string }[],
+): Promise<Map<string, CurrentState>> {
+  const ids = rows.map((r) => r.timeEntryId).filter((id): id is string => !!id);
+  const out = new Map<string, CurrentState>();
+  if (ids.length === 0) return out;
+  const entries = await prisma.timeEntry.findMany({ where: { id: { in: ids } } });
+  for (const e of entries) {
+    const breaks = await prisma.timeEntry.findMany({
+      where: {
+        userId: e.userId,
+        type: "BREAK",
+        status: "ACTIVE",
+        start: { lt: e.end ?? new Date() },
+        OR: [{ end: null }, { end: { gt: e.start } }],
+      },
+      orderBy: { start: "asc" },
+      select: { start: true, end: true },
+    });
+    out.set(e.id, {
+      type: e.type,
+      start: e.start,
+      end: e.end,
+      stillCurrent: e.status === "ACTIVE",
+      noBreak: e.noBreak,
+      breaks: e.type === "WORK" ? breaks : [],
+    });
+  }
+  return out;
+}
+
+/**
+ * Open requests, each with the record as it stands now — an approver has to
+ * see what is being replaced, not only the proposal.
+ */
 export async function getPendingCorrections() {
   const rows = await prisma.correctionRequest.findMany({
     where: { status: "PENDING" },
     orderBy: { createdAt: "asc" },
     include: { user: { select: { name: true, email: true } } },
   });
-  return rows;
+  const current = await currentStates(rows);
+  return rows.map((r) => ({ ...r, current: r.timeEntryId ? (current.get(r.timeEntryId) ?? null) : null }));
 }
 
 /** A user's own correction requests (newest first) for their history view. */

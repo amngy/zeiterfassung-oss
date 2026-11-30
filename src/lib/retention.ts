@@ -115,17 +115,27 @@ function wheres(s: Scope) {
 
 async function countAll(db: Prisma.TransactionClient | typeof prisma, s: Scope): Promise<RetentionCounts> {
   const w = wheres(s);
-  const [timeEntries, clockEvents, corrections, absences, vacationYears, auditEntries, deviceLabels] =
+  const [timeEntries, clockEvents, corrections, absences, vacationYears, leaveRows, reminderRows, auditEntries, deviceLabels] =
     await Promise.all([
       db.timeEntry.count({ where: w.timeEntry }),
       db.clockEvent.count({ where: w.clockEvent }),
       db.correctionRequest.count({ where: w.correction }),
       db.absence.count({ where: w.absence }),
       db.vacationYear.count({ where: w.vacationYear }),
+      db.leaveBooking.count({ where: w.vacationYear }),
+      db.leaveReminder.count({ where: w.vacationYear }),
       db.auditLog.count({ where: w.audit }),
       db.clockEvent.count({ where: w.deviceLabel }),
     ]);
-  return { timeEntries, clockEvents, corrections, absences, vacationYears, auditEntries, deviceLabels };
+  return {
+    timeEntries,
+    clockEvents,
+    corrections,
+    absences,
+    vacationYears: vacationYears + leaveRows + reminderRows,
+    auditEntries,
+    deviceLabels,
+  };
 }
 
 /** What a purge run now would delete and anonymise. Read-only. */
@@ -189,7 +199,11 @@ export async function purgeExpiredRecords(actorId: string, asOf: Date = new Date
     const timeEntries = (await tx.timeEntry.deleteMany({ where: w.timeEntry })).count;
     const corrections = (await tx.correctionRequest.deleteMany({ where: w.correction })).count;
     const absences = (await tx.absence.deleteMany({ where: w.absence })).count;
-    const vacationYears = (await tx.vacationYear.deleteMany({ where: w.vacationYear })).count;
+    // A year's leave account: its closing snapshot, bookings and notice.
+    const vacationYears =
+      (await tx.vacationYear.deleteMany({ where: w.vacationYear })).count +
+      (await tx.leaveBooking.deleteMany({ where: w.vacationYear })).count +
+      (await tx.leaveReminder.deleteMany({ where: w.vacationYear })).count;
     const auditEntries = (await tx.auditLog.deleteMany({ where: w.audit })).count;
     const deviceLabels = (
       await tx.clockEvent.updateMany({

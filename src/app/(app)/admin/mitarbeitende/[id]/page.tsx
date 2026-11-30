@@ -6,7 +6,17 @@ import { requireAdmin } from "@/lib/session";
 import { getUserDetail } from "@/lib/users";
 import { MAX_PIN_FAILURES, PIN_BLOCK_MINUTES } from "@/lib/kiosk-pin";
 import { getVacationAccount } from "@/lib/absences";
-import { berlinDayKey, formatClock, formatDayKey, formatDays, formatHm, formatSigned, type WeekdayHours } from "@/lib/time";
+import {
+  averageWorkingDaysPerWeek,
+  berlinDayKey,
+  formatClock,
+  formatDayKey,
+  formatDays,
+  formatHm,
+  formatSigned,
+  LEAVE_BOOKING_LABEL,
+  type WeekdayHours,
+} from "@/lib/time";
 import { getOvertimeAccount } from "@/lib/overtime";
 import { getAppSettings } from "@/lib/settings";
 import { OvertimeBookings } from "@/components/overtime-bookings";
@@ -22,6 +32,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { ProfileForm, ScheduleForm, ResetPasswordForm, KioskPinForm } from "../forms";
 import { toggleActiveAction, anonymizeUserAction, resetTwoFactorAction, removeKioskPinAction } from "../actions";
 import { BookOvertimeForm, ReverseBookingForm, StartOvertimeForm } from "../overtime-forms";
+import { EntitlementForm, LeaveBookingForm, LeaveReminderForm, ReverseLeaveBookingForm } from "../leave-forms";
 
 export const metadata: Metadata = { title: "Konto verwalten" };
 
@@ -62,6 +73,12 @@ export default async function AdminEmployeeDetailPage({
     getAppSettings(),
   ]);
   const limits = settings.overtimeLimits;
+  const workingDays = averageWorkingDaysPerWeek(
+    user.schedules.map((s) => ({ effectiveFrom: new Date(`${s.effectiveFrom}T00:00:00Z`), hours: s.hours })),
+    year,
+  );
+  const scaledDays = Math.round(((user.vacationDaysPerYear * workingDays) / 5) * 100) / 100;
+  const de = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
   return (
     <div className="space-y-6">
@@ -109,6 +126,10 @@ export default async function AdminEmployeeDetailPage({
               exemptFromTimeRecording: user.exemptFromTimeRecording,
               exemptFromAutoBreak: user.exemptFromAutoBreak,
             }}
+            todayKey={todayKey}
+            exemptionHistory={user.autoBreakExemptions.map(
+              (v) => `${v.effectiveFrom === "2000-01-01" ? "von Anfang an" : `ab ${formatDayKey(v.effectiveFrom)}`}: ${v.value ? "kein automatischer Pausenabzug" : "Pausenautomatik"}`,
+            )}
           />
         </CardContent>
       </Card>
@@ -123,7 +144,11 @@ export default async function AdminEmployeeDetailPage({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <ScheduleForm userId={user.id} todayKey={todayKey} />
+          <ScheduleForm
+            userId={user.id}
+            todayKey={todayKey}
+            current={user.schedules.find((x) => x.id === currentScheduleId)?.hours}
+          />
           {user.schedules.length > 0 && (
             <div className="overflow-x-auto rounded-xl border border-black/[0.06]">
               <table className="w-full text-sm">
@@ -139,7 +164,6 @@ export default async function AdminEmployeeDetailPage({
                     <th className="px-4 py-2 text-right font-medium">
                       <span className="inline-flex items-center gap-1">
                         Woche
-                        <InfoHint>{`Wochensoll in Stunden – die Summe der Wochentagsstunden dieser Zeile.`}</InfoHint>
                       </span>
                     </th>
                   </tr>
@@ -167,51 +191,86 @@ export default async function AdminEmployeeDetailPage({
         </CardContent>
       </Card>
 
-      {/* ── Vacation snapshot (entitlement is edited on the absence screen) ── */}
+      {/* ── Urlaubskonto: Anspruch, Buchungen, Hinweis ── */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Urlaubskonto {year}</CardTitle>
           <CardDescription>
-            Anspruch, Übertrag und Schwerbehindertenstatus werden unter{" "}
-            <Link href="/admin/abwesenheiten" className="text-teal hover:underline">
-              Abwesenheiten
-            </Link>{" "}
-            verwaltet.
+            Anspruch laut Vertrag, Übertrag und einmalige Buchungen, genommene Tage.{" "}
+            <Link href={`/admin/auswertung?personen=${user.id}#verlauf`} className="text-teal hover:underline">
+              Verlauf ansehen
+            </Link>
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <CardContent className="space-y-6">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {[
-              {
-                label: "Anspruch",
-                value: formatDays(account.entitlement.total),
-                info: `Jahresanspruch gesamt: Vertragsurlaub bzw. höherer gesetzlicher Mindestanspruch (z. B. JArbSchG), anteilig bei Ein-/Austritt (Zwölftelung), Zusatzurlaub bei Schwerbehinderung (§208 SGB IX) und Übertrag aus dem Vorjahr.`,
-              },
-              {
-                label: "Genommen",
-                value: formatDays(account.taken),
-                info: `Bereits genehmigte Urlaubstage in diesem Jahr (Arbeitstage). Noch offene Anträge sind hier nicht enthalten.`,
-              },
+              { label: `Anspruch ${year}`, value: formatDays(account.entitlement.annual) },
+              { label: "Übertrag", value: formatDays(account.carryOver) },
+              { label: "Buchungen", value: formatDays(account.otherBookings) },
+              { label: "Genommen", value: formatDays(account.taken) },
               {
                 label: "Verbleibend",
                 value: formatDays(account.remaining),
-                info: `Anspruch minus genommene Tage. Noch offene (nicht genehmigte) Anträge werden hier nicht abgezogen.`,
-              },
-              {
-                label: "Krank",
-                value: formatDays(account.sickDays),
-                info: `Erfasste Krankheitstage in diesem Jahr (Arbeitstage). Krankheit mindert den Urlaubsanspruch nicht (§9 BUrlG).`,
+                hint: account.planned > 0 ? `davon ${formatDays(account.planned)} beantragt` : undefined,
               },
             ].map((c) => (
               <div key={c.label} className="rounded-xl bg-surface px-4 py-3">
-                <dt className="flex items-center gap-1 text-xs text-muted">
-                  {c.label}
-                  <InfoHint>{c.info}</InfoHint>
-                </dt>
+                <dt className="text-xs text-muted">{c.label}</dt>
                 <dd className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink">{c.value}</dd>
+                {c.hint && <p className="text-[11px] text-muted">{c.hint}</p>}
               </div>
             ))}
           </dl>
+
+          {!user.anonymizedAt && (
+            <LeaveReminderForm
+              userId={user.id}
+              year={year}
+              givenOn={account.reminder ? formatDayKey(berlinDayKey(account.reminder.sentAt)).slice(4) : null}
+              pdfHref={`/api/admin/export/hinweis?user=${user.id}&jahr=${year}`}
+            />
+          )}
+
+          <div className="border-t border-black/[0.06] pt-5">
+            <EntitlementForm
+              userId={user.id}
+              vacationDaysPerYear={user.vacationDaysPerYear}
+              scaledHint={
+                workingDays > 0 && Math.abs(workingDays - 5) > 0.001
+                  ? `= ${de(scaledDays)} Tage bei ${de(workingDays)} Arbeitstagen/Woche (${year})`
+                  : "Vollzeit-Wert laut Vertrag"
+              }
+              isSchwerbehindert={user.isSchwerbehindert}
+              schwerbehindertFrom={user.schwerbehindertFrom}
+              schwerbehindertTo={user.schwerbehindertTo}
+            />
+          </div>
+
+          <div className="space-y-4 border-t border-black/[0.06] pt-5">
+            <h3 className="text-sm font-medium text-ink">Buchungen {year}</h3>
+            {account.bookings.length === 0 ? (
+              <p className="text-sm text-muted">Keine Buchungen in diesem Jahr.</p>
+            ) : (
+              <ul className="divide-y divide-black/[0.05] text-sm">
+                {account.bookings.map((b) => (
+                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                    <span>
+                      <span className="font-medium text-ink">{LEAVE_BOOKING_LABEL[b.kind]}</span>{" "}
+                      <span className="font-mono tabular-nums">{b.days > 0 ? "+" : ""}{formatDays(b.days)}</span>
+                      {b.reversesId && <Badge tone="neutral" className="ml-2">Storno</Badge>}
+                      {b.reversed && <Badge tone="neutral" className="ml-2">storniert</Badge>}
+                      {b.note && <span className="text-muted"> · {b.note}</span>}
+                    </span>
+                    {!b.reversesId && !b.reversed && !user.anonymizedAt && (
+                      <ReverseLeaveBookingForm userId={user.id} bookingId={b.id} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!user.anonymizedAt && <LeaveBookingForm userId={user.id} year={year} />}
+          </div>
         </CardContent>
       </Card>
 
@@ -285,7 +344,7 @@ export default async function AdminEmployeeDetailPage({
             >
               <FileJson className="h-4 w-4" /> Daten exportieren (Art. 15)
             </Link>
-            <InfoHint>{`Lädt alle zu dieser Person gespeicherten Daten als JSON herunter (DSGVO-Auskunft, Art. 15): Profil, Zeiten, Korrekturen, Abwesenheiten und Protokoll. Ohne Passwort-Hash.`}</InfoHint>
+            <InfoHint>{`Lädt alle zu dieser Person gespeicherten Daten als JSON herunter (DSGVO-Auskunft, Art. 15): Profil, Zeiten, Korrekturen, Abwesenheiten, Urlaubskonto und Protokoll. Ohne Passwort-Hash.`}</InfoHint>
             <Link
               href={`/admin/zeiten?user=${user.id}`}
               className="inline-flex items-center gap-2 rounded-xl border border-teal/30 bg-white px-4 py-2 text-sm font-medium text-teal hover:bg-surface"

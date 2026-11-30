@@ -32,8 +32,9 @@ verarbeitet werden insbesondere:
   Standort.
 - Abwesenheiten: Urlaub und Krankheitszeiten (inkl. Vorliegen einer AU-
   Bescheinigung als Ja/Nein-Kennzeichen — **keine Diagnosedaten**) sowie
-  Sonderurlaub, Fortbildung, Dienstreise, Freizeitausgleich, unbezahlter Urlaub,
-  Elternzeit, Mutterschutz und „Kind krank“ (§ 45 SGB V), jeweils nur Art und
+  Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde,
+  Freizeitausgleich, unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“
+  (§ 45 SGB V) und Pflege (PflegeZG), jeweils nur Art und
   Zeitraum.
 - Protokolldaten zu Änderungen (Wer, Wann, Was, Alt→Neu, Grund).
 
@@ -77,7 +78,7 @@ gesetzlichen Aufbewahrungsfristen gespeichert. Mehrere Fristen überlagern sich:
 Die in der Anwendung hinterlegte Aufbewahrungsfrist ist konfigurierbar
 (Voreinstellung: 4 Jahre, mindestens 2) und läuft ab dem Ende des
 Kalenderjahres, in dem ein Datensatz entstanden ist. Nach Ablauf werden Zeiten,
-Abwesenheiten, Anträge, Urlaubsjahre und Protokolleinträge **gelöscht**; Konten
+Abwesenheiten, Anträge, Urlaubskonten (Jahresabschlüsse, Buchungen, Hinweisschreiben) und Protokolleinträge **gelöscht**; Konten
 ausgeschiedener Beschäftigter werden **anonymisiert**. Die Löschung stößt die
 Verwaltung an (Verwaltung → Aufbewahrung), sie läuft nicht automatisch.
 

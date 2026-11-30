@@ -77,6 +77,8 @@ export interface Shift {
   running: boolean;
   /** An unresolved open entry (forgotten clock-out) — cannot be assessed. */
   anomaly: boolean;
+  /** It was confirmed that this shift had no break; nothing was deducted. */
+  noBreak: boolean;
 }
 
 interface Interval {
@@ -84,6 +86,7 @@ interface Interval {
   end: number;
   running: boolean;
   autoCompleted?: boolean;
+  noBreak?: boolean;
 }
 
 function mergeOverlapping(intervals: Interval[]): Interval[] {
@@ -97,6 +100,7 @@ function mergeOverlapping(intervals: Interval[]): Interval[] {
       last.end = Math.max(last.end, cur.end);
       last.running = last.running || cur.running;
       last.autoCompleted = last.autoCompleted || cur.autoCompleted;
+      last.noBreak = last.noBreak || cur.noBreak;
     } else {
       out.push({ ...cur });
     }
@@ -141,6 +145,7 @@ export function buildShifts(entries: EntryInput[], opts: CalcOptions): Shift[] {
       end,
       running: open,
       autoCompleted: e.autoCompleted,
+      noBreak: e.type === "WORK" && e.noBreak === true,
     });
   }
 
@@ -164,6 +169,9 @@ export function buildShifts(entries: EntryInput[], opts: CalcOptions): Shift[] {
     const start = group[0]!.start;
     const end = group[group.length - 1]!.end;
     const running = group.some((g) => g.running);
+    // Confirmed "no break" (approved correction or admin entry): the record is
+    // the truth, so nothing is assumed on top of it.
+    const noBreak = group.some((g) => g.noBreak);
 
     // Break blocks = explicit BREAK entries inside the shift, PLUS the unfilled
     // gaps between the shift's work intervals (time demonstrably not worked).
@@ -205,7 +213,7 @@ export function buildShifts(entries: EntryInput[], opts: CalcOptions): Shift[] {
     // part: the automatic deduction exists so paid time is not overstated, while
     // whether the recorded blocks were long enough to satisfy §4(1) stays a
     // compliance finding (BREAK_FRAGMENTED) rather than a second deduction.
-    const autoBreakMs = running
+    const autoBreakMs = running || noBreak
       ? 0
       : autoBreakDeductionMs(
           presenceMs - recordedBreakMs,
@@ -232,6 +240,7 @@ export function buildShifts(entries: EntryInput[], opts: CalcOptions): Shift[] {
       breaks: shiftBreaks,
       running,
       anomaly: false,
+      noBreak,
     };
   });
 
@@ -256,5 +265,6 @@ function anomalyShift(startMs: number): Shift {
     breaks: [],
     running: false,
     anomaly: true,
+    noBreak: false,
   };
 }

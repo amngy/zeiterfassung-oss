@@ -46,10 +46,9 @@ export async function submitCorrection(
 
   const parsed = correctionFormSchema.safeParse({
     timeEntryId: formData.get("timeEntryId") || undefined,
-    type: formData.get("type"),
     start: formData.get("start"),
     end: formData.get("end"),
-    hasBreak: formData.get("hasBreak") ?? "",
+    hasBreak: formData.get("hasBreak") ?? undefined,
     breakStart: formData.get("breakStart") ?? "",
     breakEnd: formData.get("breakEnd") ?? "",
     reason: formData.get("reason"),
@@ -58,13 +57,10 @@ export async function submitCorrection(
     return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   }
 
-  const { type, start, end, reason, timeEntryId, hasBreak, breakStart, breakEnd } =
-    parsed.data;
+  const { start, end, reason, timeEntryId, hasBreak, breakStart, breakEnd } = parsed.data;
 
-  // Only a work time carries a break statement; a BREAK correction is the break.
-  let breakDeclaration: BreakDeclaration | null = null;
-  if (type === "WORK" && hasBreak === "no") breakDeclaration = { taken: false };
-  if (type === "WORK" && hasBreak === "yes") {
+  let breakDeclaration: BreakDeclaration = { taken: false };
+  if (hasBreak === "yes") {
     try {
       breakDeclaration = {
         taken: true,
@@ -84,7 +80,7 @@ export async function submitCorrection(
       requestedById: user.id,
       isAdmin: user.role === "ADMIN",
       proposed: {
-        type,
+        type: "WORK",
         start: berlinInstant(start),
         end: berlinInstant(end),
         timeEntryId: timeEntryId ?? null,

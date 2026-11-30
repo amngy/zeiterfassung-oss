@@ -10,6 +10,7 @@
 import Holidays from "date-holidays";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
+import { recountApprovedVacations } from "@/lib/absences";
 import { berlinDayKey, parseDayKey, type HolidayEffect } from "@/lib/time";
 import type { AppSettings } from "@/lib/settings";
 
@@ -161,8 +162,15 @@ export async function getHolidaysInRange(
   // Deriving the statutory days here means a missing seed can no longer produce
   // silently wrong hours. Seeded rows still win: they are applied after these,
   // so a manual override or a deletion continues to take precedence.
+  // Only the region's own public holidays say a year was seeded — a single
+  // company day off in an unseeded year must not switch the fallback off and
+  // with it every public holiday of that year.
   const derived: HolidayInfo[] = [];
-  const seededYears = new Set(dated.map((h) => utcToDateKey(h.date).slice(0, 4)));
+  const seededYears = new Set(
+    dated
+      .filter((h) => h.type === "PUBLIC" && h.bundesland === region)
+      .map((h) => utcToDateKey(h.date).slice(0, 4)),
+  );
   for (let y = Number(fromKey.slice(0, 4)); y <= Number(toKey.slice(0, 4)); y++) {
     if (seededYears.has(String(y))) continue;
     for (const h of statutoryHolidaysFor(region, y)) {
@@ -195,7 +203,8 @@ export async function getHolidaysInRange(
   for (const h of recurring) {
     const stored = utcToDateKey(h.date); // "YYYY-MM-DD"
     const md = stored.slice(5); // "MM-DD"
-    for (let y = fromYear; y <= toYear; y++) {
+    // Recurring from the year it was added for, not back into the past.
+    for (let y = Math.max(fromYear, Number(stored.slice(0, 4))); y <= toYear; y++) {
       const dayKey = `${y}-${md}`;
       if (!isRealDate(dayKey)) continue; // e.g. 29 Feb in a non-leap year
       put(dayKey, h.name, h.type, h.fraction);
@@ -222,6 +231,41 @@ function isRealDate(dayKey: string): boolean {
 }
 
 // ── Admin management ──────────────────────────────────────────────────────────
+
+/**
+ * Make sure the public holidays of a region and year are on file, so the admin
+ * list shows them and single ones can be removed. Days are applied anyway
+ * (getHolidaysInRange derives unseeded years); this only fills the list.
+ * Does nothing once any public holiday of that region and year exists.
+ */
+export async function ensurePublicHolidays(region: string, year: number): Promise<void> {
+  const any = await prisma.holiday.findFirst({
+    where: {
+      type: "PUBLIC",
+      bundesland: region,
+      recurringAnnually: false,
+      date: { gte: dateKeyToUtc(`${year}-01-01`), lte: dateKeyToUtc(`${year}-12-31`) },
+    },
+    select: { id: true },
+  });
+  if (!any) {
+    try {
+      await seedPublicHolidays(region, year);
+    } catch (e) {
+      if (!(e instanceof HolidayError)) throw e;
+    }
+  }
+}
+
+/** Recount approved leave a holiday change touches (frozen day counts). */
+async function recountFor(dayKey: string, recurring: boolean, actorId: string, what: string): Promise<void> {
+  await recountApprovedVacations({
+    fromKey: dayKey,
+    toKey: recurring ? "9999-12-31" : dayKey,
+    actorId,
+    reason: what,
+  });
+}
 
 /** Raw holiday rows for admin display: dated rows in the year + all recurring. */
 export async function getHolidaysForYear(year: number) {
@@ -273,12 +317,13 @@ export async function addGiftedHoliday(args: {
     }
     throw e;
   }
+  await recountFor(dayKey, recurringAnnually, actorId, `Sonderfrei „${name}“ hinzugefügt`);
 }
 
 /** Admin removes a holiday (seeded or gifted). Audited. */
 export async function deleteHoliday(args: { id: string; actorId: string }): Promise<void> {
   const { id, actorId } = args;
-  await prisma.$transaction(async (tx) => {
+  const removed = await prisma.$transaction(async (tx) => {
     const row = await tx.holiday.findUnique({ where: { id } });
     if (!row) throw new HolidayError("Feiertag nicht gefunden.");
     await tx.holiday.delete({ where: { id } });
@@ -294,5 +339,7 @@ export async function deleteHoliday(args: { id: string; actorId: string }): Prom
         fraction: row.fraction,
       },
     });
+    return row;
   });
+  await recountFor(utcToDateKey(removed.date), removed.recurringAnnually, actorId, `Feiertag „${removed.name}“ entfernt`);
 }

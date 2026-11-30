@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SectionTabs, SETTINGS_TABS } from "@/components/layout/section-tabs";
 import { requireAdmin } from "@/lib/session";
 import { listTerminals } from "@/lib/terminals";
 import { berlinDayKey, formatClock, formatDayKey } from "@/lib/time";
@@ -21,8 +22,9 @@ export default async function AdminTerminalsPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-medium tracking-tight text-ink">Terminals</h1>
+      <header className="space-y-3">
+        <h1 className="text-2xl font-medium tracking-tight text-ink">Einstellungen</h1>
+        <SectionTabs tabs={SETTINGS_TABS} active="/admin/terminals" />
         <p className="text-sm text-muted">
           Ein Tablet am Eingang zeigt einen QR-Code, der alle 30 Sekunden wechselt. Mitarbeitende
           scannen ihn mit dem eigenen Handy und stempeln damit ein oder aus — die Stempelung wird

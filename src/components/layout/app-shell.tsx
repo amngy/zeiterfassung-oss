@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { navForRole, type RoleKey } from "@/components/layout/nav-config";
+import { isActiveNav, navForRole, type RoleKey } from "@/components/layout/nav-config";
 import { cn } from "@/lib/cn";
 
 interface AppShellProps {
@@ -81,9 +81,7 @@ export function AppShell({
         >
           <nav className="flex h-full flex-col gap-1 p-3">
             {nav.map((item) => {
-              const active =
-                current === item.href ||
-                current.startsWith(item.href + "/");
+              const active = isActiveNav(item, current);
               const Icon = item.icon;
               const badge = badges?.[item.href];
               return (

@@ -417,3 +417,60 @@ export async function monthlyReportPdf(report: MonthlyReport): Promise<Uint8Arra
 
   return doc.save();
 }
+
+export interface LeaveNotice {
+  companyName: string;
+  name: string;
+  year: number;
+  /** Leave not yet granted, as stated in the notice. */
+  days: number;
+  /** Of those, carried over from the previous year. */
+  carryOverDays: number;
+  /** "31.03." — when carried-over leave lapses. */
+  cutoffLabel: string;
+  /** "15.10.2026" */
+  dateLabel: string;
+}
+
+const daysDe = (n: number) => String(n).replace(".", ",");
+
+/**
+ * The statutory notice to take this year's leave (Mitwirkungsobliegenheit,
+ * BAG 9 AZR 541/15): concrete days, a request to take them in time, and what
+ * happens otherwise. Text form — hand it over or send it.
+ */
+export async function leaveNoticePdf(n: LeaveNotice): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(`Hinweis Resturlaub ${n.year} – ${n.name}`);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const c = new Cursor(doc, font, bold);
+
+  c.text(n.companyName, { bold: true, size: 14, color: TEAL });
+  c.move(18);
+  c.text(n.dateLabel, { color: MUTED });
+  c.move(34);
+  c.text(n.name, { size: 11 });
+  c.move(40);
+  c.text(`Ihr Resturlaub ${n.year} – bitte rechtzeitig nehmen`, { bold: true, size: 12 });
+  c.move(26);
+
+  const carry =
+    n.carryOverDays > 0
+      ? ` Davon stammen ${daysDe(n.carryOverDays)} Tage aus dem Vorjahr; sie müssen bis zum ${n.cutoffLabel}${n.year} genommen sein.`
+      : "";
+  const paragraphs = [
+    `Guten Tag ${n.name},`,
+    `nach unseren Unterlagen stehen Ihnen für das Urlaubsjahr ${n.year} noch ${daysDe(n.days)} Urlaubstage zu, die weder genommen noch genehmigt sind (Stand ${n.dateLabel}).${carry}`,
+    `Bitte beantragen Sie diesen Urlaub so rechtzeitig, dass Sie ihn bis zum 31.12.${n.year} nehmen können.`,
+    `Wichtig: Urlaub, den Sie bis dahin nicht beantragen und nehmen, verfällt mit Ablauf des 31.12.${n.year} (§ 7 Abs. 3 BUrlG). Wird er ausnahmsweise übertragen, weil dringende betriebliche oder in Ihrer Person liegende Gründe es erfordern, verfällt er mit Ablauf des ${n.cutoffLabel}${n.year + 1}.`,
+    `Bei Fragen zu Ihrem Urlaubsanspruch sprechen Sie uns gerne an.`,
+    `Mit freundlichen Grüßen`,
+    n.companyName,
+  ];
+  for (const para of paragraphs) {
+    c.paragraph(para, { size: 10.5, maxLines: 8 });
+    c.move(9);
+  }
+  return doc.save();
+}

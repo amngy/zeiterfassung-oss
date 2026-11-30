@@ -1,21 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireActiveUser } from "@/lib/session";
 import {
   AbsenceError,
   adminCancelAbsence,
   adminCreateAbsence,
   adminUpdateAbsence,
+  closeYear,
+  confirmSickNote,
   creditBackSick,
   decideAbsence,
-  sendCarryOverReminder,
-  setEntitlement,
 } from "@/lib/absences";
 import {
   absenceCancelSchema,
   absenceCorrectionSchema,
-  entitlementSchema,
   sickRecordSchema,
   vacationRequestSchema,
 } from "@/lib/validation/absence";
@@ -44,73 +44,60 @@ async function requireAdmin() {
   return admin;
 }
 
-/** Approve or reject a pending vacation request. */
+/** Run a one-click admin action; a refusal is shown on the page, never swallowed. */
+async function oneClick(run: () => Promise<unknown>, done?: string): Promise<void> {
+  let error: string | null = null;
+  try {
+    await run();
+  } catch (e) {
+    if (!(e instanceof AbsenceError)) throw e;
+    error = e.message;
+  }
+  refresh();
+  if (error) redirect(`/admin/abwesenheiten?fehler=${encodeURIComponent(error)}`);
+  if (done) redirect(`/admin/abwesenheiten?ok=${encodeURIComponent(done)}`);
+}
+
+/** Approve or reject a pending request. */
 export async function decideAbsenceAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
   const absenceId = String(formData.get("absenceId") ?? "");
   const decision = String(formData.get("decision") ?? "");
   if (!absenceId || (decision !== "approve" && decision !== "reject")) return;
-  try {
-    await decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve" });
-  } catch (e) {
-    if (!(e instanceof AbsenceError)) throw e;
-  }
-  refresh();
+  await oneClick(() => decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve" }));
 }
 
-/** §9 BUrlG credit-back of a certified sick spell during approved holiday. */
+/** §9 BUrlG credit-back for a sick spell recorded before the one-click AU. */
 export async function creditBackSickAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
   const sickId = String(formData.get("sickId") ?? "");
   if (!sickId) return;
-  try {
-    await creditBackSick({ sickId, actorId: admin.id });
-  } catch (e) {
-    if (!(e instanceof AbsenceError)) throw e;
+  await oneClick(() => creditBackSick({ sickId, actorId: admin.id }));
+}
+
+/** "AU liegt vor": records the note and credits leave days under §9 at once. */
+export async function confirmSickNoteAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const sickId = String(formData.get("sickId") ?? "");
+  if (!sickId) return;
+  let credited = false;
+  await oneClick(async () => {
+    ({ credited } = await confirmSickNote({ sickId, actorId: admin.id }));
+  });
+  if (credited) {
+    redirect(`/admin/abwesenheiten?ok=${encodeURIComponent("AU vermerkt — die Urlaubstage im Krankheitszeitraum wurden gutgeschrieben (§9 BUrlG).")}`);
   }
-  refresh();
 }
 
-/** Mark that the carry-over / take-your-leave reminder was sent. */
-export async function sendReminderAction(formData: FormData): Promise<void> {
+/** Jahresabschluss: freeze the year, carry the rest into the next one. */
+export async function closeYearAction(formData: FormData): Promise<void> {
   const admin = await requireAdmin();
-  const userId = String(formData.get("userId") ?? "");
-  if (!userId) return;
-  await sendCarryOverReminder({ userId, actorId: admin.id });
-  refresh();
-}
-
-/** Update an employee's entitlement / carry-over / disability status. */
-export async function updateEntitlementAction(
-  _prev: AdminAbsenceState | undefined,
-  formData: FormData,
-): Promise<AdminAbsenceState> {
-  const admin = await requireAdmin();
-  const parsed = entitlementSchema.safeParse({
-    userId: formData.get("userId"),
-    vacationDaysPerYear: formData.get("vacationDaysPerYear"),
-    vacationCarryOverDays: formData.get("vacationCarryOverDays"),
-    statutoryVacationDays: formData.get("statutoryVacationDays") || undefined,
-    additionalVacationDays: formData.get("additionalVacationDays") || undefined,
-    isSchwerbehindert: formData.get("isSchwerbehindert") === "on",
-    schwerbehindertFrom: formData.get("schwerbehindertFrom") || "",
-    schwerbehindertTo: formData.get("schwerbehindertTo") || "",
+  const year = Number(formData.get("year"));
+  let count = 0;
+  await oneClick(async () => {
+    count = await closeYear({ year, actorId: admin.id });
   });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
-
-  await setEntitlement({
-    userId: parsed.data.userId,
-    actorId: admin.id,
-    vacationDaysPerYear: parsed.data.vacationDaysPerYear,
-    vacationCarryOverDays: parsed.data.vacationCarryOverDays,
-    statutoryVacationDays: parsed.data.statutoryVacationDays,
-    additionalVacationDays: parsed.data.additionalVacationDays,
-    isSchwerbehindert: parsed.data.isSchwerbehindert,
-    schwerbehindertFrom: parsed.data.schwerbehindertFrom,
-    schwerbehindertTo: parsed.data.schwerbehindertTo,
-  });
-  refresh();
-  return { ok: true, message: "Urlaubsanspruch aktualisiert." };
+  redirect(`/admin/abwesenheiten?ok=${encodeURIComponent(`Jahresabschluss ${year}: ${count} Urlaubskonten abgeschlossen und übertragen.`)}`);
 }
 
 /** Record an absence of any kind directly for an employee (admin entry). */
@@ -137,9 +124,13 @@ export async function adminRecordAbsenceAction(
     note: formData.get("note") || undefined,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  const hoursRaw = String(formData.get("hours") ?? "").trim().replace(",", ".");
+  const hours = hoursRaw ? Number(hoursRaw) : null;
+  if (hours !== null && !Number.isFinite(hours)) return { error: "Stunden bitte als Zahl angeben, z. B. 2,5." };
 
   try {
     await adminCreateAbsence({
+      hours,
       userId,
       actorId: admin.id,
       type,

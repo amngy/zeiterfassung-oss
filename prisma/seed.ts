@@ -183,8 +183,10 @@ async function main(): Promise<void> {
     email: string;
     name: string;
     employmentStart: string;
+    /** Contractual leave at a 5-day week; the app scales it to the schedule. */
     vacationDaysPerYear: number;
-    vacationCarryOverDays?: number;
+    /** Carried over into the current year (booked as CARRY_OVER). */
+    carryOverDays?: number;
     isMinijob?: boolean;
     schedule: WeekdayHours;
   }> = [
@@ -194,7 +196,7 @@ async function main(): Promise<void> {
       name: "Anna Becker",
       employmentStart: "2022-03-01",
       vacationDaysPerYear: 28,
-      vacationCarryOverDays: 5,
+      carryOverDays: 5,
       schedule: { mon: 8, tue: 8, wed: 8, thu: 8, fri: 8, sat: 0, sun: 0 },
     },
     {
@@ -202,7 +204,7 @@ async function main(): Promise<void> {
       email: "bilal@firma.de",
       name: "Bilal Yıldız",
       employmentStart: "2021-06-15",
-      vacationDaysPerYear: 22, // ≈ 28 × 4/5
+      vacationDaysPerYear: 28, // at a 5-day week → 22,5 days on his 4-day week
       schedule: { mon: 10, tue: 10, wed: 10, thu: 10, fri: 0, sat: 0, sun: 0 },
     },
     {
@@ -210,7 +212,7 @@ async function main(): Promise<void> {
       email: "carla@firma.de",
       name: "Carla Meyer",
       employmentStart: "2025-09-01",
-      vacationDaysPerYear: 17, // ≈ 28 × 3/5
+      vacationDaysPerYear: 28, // at a 5-day week → 17 days on her 3-day week
       isMinijob: true,
       schedule: { mon: 0, tue: 6, wed: 6, thu: 6, fri: 0, sat: 0, sun: 0 },
     },
@@ -223,7 +225,6 @@ async function main(): Promise<void> {
       update: {
         name: e.name,
         vacationDaysPerYear: e.vacationDaysPerYear,
-        vacationCarryOverDays: e.vacationCarryOverDays ?? 0,
         isMinijob: e.isMinijob ?? false,
         employmentStart: new Date(e.employmentStart),
       },
@@ -233,12 +234,22 @@ async function main(): Promise<void> {
         role: "EMPLOYEE",
         passwordHash: demoPassword,
         vacationDaysPerYear: e.vacationDaysPerYear,
-        vacationCarryOverDays: e.vacationCarryOverDays ?? 0,
         isMinijob: e.isMinijob ?? false,
         employmentStart: new Date(e.employmentStart),
       },
     });
     byEmail.set(e.email, user.id);
+    if (e.carryOverDays) {
+      const year = new Date().getFullYear();
+      const has = await prisma.leaveBooking.findFirst({
+        where: { userId: user.id, year, kind: "CARRY_OVER" },
+      });
+      if (!has) {
+        await prisma.leaveBooking.create({
+          data: { userId: user.id, year, kind: "CARRY_OVER", days: e.carryOverDays, note: "Übertrag aus dem Vorjahr (Demo)" },
+        });
+      }
+    }
     await setSchedule(user.id, new Date(e.employmentStart), e.schedule);
   }
 
