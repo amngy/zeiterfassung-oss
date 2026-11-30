@@ -86,7 +86,7 @@ export interface MonthlyReport {
 }
 
 /** Marker put in a day's note column when that day has a forgotten clock-out. */
-export const OPEN_ENTRY_NOTE = "offener Eintrag — nicht abgeschlossen";
+export const OPEN_ENTRY_NOTE = "offener oder über 16 h langer Eintrag — nicht gezählt";
 
 /** Marker for a day whose break was (partly) booked by the Pausenautomatik. */
 export const AUTO_BREAK_NOTE = "Pause automatisch angesetzt";
@@ -104,7 +104,7 @@ export const AUTO_BREAK_WARNING =
 
 /** Document-level warning shown when any day in the period is affected. */
 export const OPEN_ENTRY_WARNING =
-  "Achtung: In diesem Monat gibt es mindestens einen offenen Eintrag (vermutlich vergessenes " +
+  "Achtung: In diesem Monat gibt es mindestens einen offenen oder über 16 Stunden langen Eintrag (vermutlich vergessenes " +
   "Ausstempeln). Die Arbeitszeit der betroffenen Tage ist NICHT in Ist und Saldo enthalten — " +
   "bitte über eine Korrektur richtigstellen und den Nachweis neu erzeugen.";
 

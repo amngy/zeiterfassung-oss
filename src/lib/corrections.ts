@@ -699,6 +699,14 @@ export async function resolveOpenEntry(args: {
   if (end.getTime() <= original.start.getTime()) {
     throw new CorrectionError("Das Ende muss nach dem Beginn liegen.");
   }
+  // A forgotten entry once got today's date as its end and counted 98 days of
+  // 24 h. No shift lasts this long; a longer span goes through an approved correction.
+  if (end.getTime() - original.start.getTime() > RESOLVE_OPEN_AFTER_MS) {
+    throw new CorrectionError(
+      "Ein Eintrag kann höchstens 16 Stunden dauern. Bitte das tatsächliche Ende angeben " +
+        "(meist am Tag des Beginns) oder einen Korrekturantrag stellen.",
+    );
+  }
   // Refuse a future end — a record may be completed, never predated forward.
   if (end.getTime() > asOf.getTime() + 60_000) {
     throw new CorrectionError("Das Ende darf nicht in der Zukunft liegen.");

@@ -31,11 +31,11 @@ export interface TrendPoint {
   absenceH: number;
   /** Contracted hours (Soll). */
   expectedH: number;
-  /** Ist + Abwesenheit − Soll, summed from week 1 to the end of this week. */
+  /** Ist + Abwesenheit − Soll, summed from the person's start to the end of this week. */
   balanceCumH: number;
   /** Absence days this week. */
   absenceDays: AbsenceSplit;
-  /** Absence days from week 1 to the end of this week. */
+  /** Absence days from the person's start to the end of this week. */
   absenceCumDays: number;
   /** The week runs past today: its weekly figures are incomplete. */
   partial: boolean;
@@ -45,8 +45,25 @@ const HOUR_MS = 3_600_000;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
+ * The first day a person's trend counts: the overtime account start if one is
+ * kept, otherwise the first recorded day — never before the employment start.
+ * Soll before that day would only be the months before the app was in use.
+ * Null when nothing has been recorded yet.
+ */
+export function trendStartKey(p: {
+  employmentStartKey: string | null;
+  overtimeAccountFromKey: string | null;
+  firstEntryKey: string | null;
+}): string | null {
+  const base = p.overtimeAccountFromKey ?? p.firstEntryKey;
+  if (!base) return null;
+  return p.employmentStartKey && p.employmentStartKey > base ? p.employmentStartKey : base;
+}
+
+/**
  * Fold day summaries into weekly points, aligned with `weeks`; a week that
- * has not begun is null. Absence days are counted the way the timesheet badges
+ * has not begun, or ends before `startKey` (where this person's figures start),
+ * is null, and days before `startKey` count nothing. Absence days are counted the way the timesheet badges
  * them: a contracted day that still owes hours, or a working day an unpaid
  * absence took out of the Soll. Hours-based absences (a doctor's visit) are not
  * days and only show in the hours.
@@ -55,12 +72,13 @@ export function weeklyTrendPoints(
   weeks: TrendWeek[],
   days: DaySummary[],
   todayKey: string,
+  startKey: string,
 ): (TrendPoint | null)[] {
-  const byDay = new Map(days.map((d) => [d.date, d]));
+  const byDay = new Map(days.filter((d) => d.date >= startKey).map((d) => [d.date, d]));
   let balanceCum = 0;
   let absenceCum = 0;
   return weeks.map((w): TrendPoint | null => {
-    if (w.from > todayKey) return null;
+    if (w.from > todayKey || w.to < startKey) return null;
     let worked = 0;
     let absence = 0;
     let expected = 0;

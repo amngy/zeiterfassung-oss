@@ -24,6 +24,11 @@ export interface OpenEntry {
   suggestedEndLocal: string;
 }
 
+/** Wall-clock "YYYY-MM-DDTHH:mm" plus 16 h, the latest end the server accepts (±1 h over a DST switch). */
+function plus16h(local: string): string {
+  return new Date(Date.parse(`${local}:00Z`) + 16 * 3_600_000).toISOString().slice(0, 16);
+}
+
 /**
  * Self-service resolution for a forgotten clock-out.
  *
@@ -101,12 +106,14 @@ export function OpenEntryForm({ entries }: { entries: OpenEntry[] }) {
               label="Tatsächliches Ende"
               htmlFor="open-end"
               required
-              info={`Deutsche Ortszeit. Muss nach dem Beginn und darf nicht in der Zukunft liegen. Der ursprüngliche Eintrag wird nicht gelöscht, sondern revisionssicher durch eine neue, abgeschlossene Version ersetzt.`}
+              info={`Deutsche Ortszeit. Muss nach dem Beginn, höchstens 16 Stunden danach und nicht in der Zukunft liegen. Der ursprüngliche Eintrag wird nicht gelöscht, sondern revisionssicher durch eine neue, abgeschlossene Version ersetzt.`}
             >
               <Input
                 id="open-end"
                 name="end"
                 type="datetime-local"
+                min={current?.startLocal}
+                max={current ? plus16h(current.startLocal) : undefined}
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
                 required

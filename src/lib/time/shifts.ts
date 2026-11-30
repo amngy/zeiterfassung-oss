@@ -118,7 +118,7 @@ function mergeOverlapping(intervals: Interval[]): Interval[] {
  * 12:30–17:00, with no explicit BREAK entry) behave like the single 8.5-hour day
  * it plainly is.
  *
- * Open entries beyond `maxOpenHours` are flagged as anomalies and their shift is
+ * Entries (open or closed) beyond `maxOpenHours` are flagged as anomalies and their shift is
  * marked unassessable rather than being credited with days of phantom work.
  */
 export function buildShifts(entries: EntryInput[], opts: CalcOptions): Shift[] {
@@ -135,7 +135,8 @@ export function buildShifts(entries: EntryInput[], opts: CalcOptions): Shift[] {
     const start = e.start.getTime();
     const open = e.end === null;
     const end = open ? asOf : e.end!.getTime();
-    if (open && end - start > maxOpenMs) {
+    // Open or closed: no shift runs this long, so it is a forgotten clock-out.
+    if (end - start > maxOpenMs) {
       anomalyStarts.push(start);
       continue;
     }

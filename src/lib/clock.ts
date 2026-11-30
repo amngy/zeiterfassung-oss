@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma, type ClockChannel, type ClockEventKind } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { RESOLVE_OPEN_AFTER_MS } from "@/lib/corrections";
 
 // ── Punches: clock in/out, break start/end ──────────────────────────────────
 //
@@ -124,21 +125,28 @@ function recordEvent(
   });
 }
 
+const STALE_MESSAGE =
+  "Der offene Eintrag läuft seit über 16 Stunden (vermutlich vergessenes Ausstempeln). " +
+  "Bitte das tatsächliche Ende über „Offenen Eintrag abschließen“ nachtragen.";
+
 /**
- * Complete the user's open entry of `type` at `at`. Returns the entry id, or
- * null when there is none. Only ever fills a null end (see the guards above).
+ * Complete the user's open entry of `type` at `at`. Returns the entry id, null
+ * when there is none, or "stale" when it has run past the 16-hour limit: punching
+ * then would book days of phantom time, so the real end must be stated instead.
+ * Only ever fills a null end (see the guards above).
  */
 async function closeOpen(
   tx: Prisma.TransactionClient,
   userId: string,
   type: "WORK" | "BREAK",
   at: Date,
-): Promise<string | null> {
+): Promise<string | null | "stale"> {
   const open = await tx.timeEntry.findFirst({
     where: { userId, status: "ACTIVE", type, end: null },
-    select: { id: true },
+    select: { id: true, start: true },
   });
   if (!open) return null;
+  if (at.getTime() - open.start.getTime() > RESOLVE_OPEN_AFTER_MS) return "stale";
   // The full predicate again, not just the id: an admin may supersede the row
   // between the read and this write (those paths do not take the clock lock),
   // and the UPDATE re-evaluates its WHERE after waiting for that row lock.
@@ -179,6 +187,7 @@ export function clockOut(userId: string, ctx: PunchContext): Promise<ClockResult
     const at = new Date();
     const entryId = await closeOpen(tx, userId, "WORK", at);
     if (!entryId) return fail("Sie sind nicht eingestempelt.");
+    if (entryId === "stale") return fail(STALE_MESSAGE);
     await recordEvent(tx, { userId, kind: "CLOCK_OUT", at, timeEntryId: entryId, ctx });
     return ok;
   });
@@ -216,6 +225,7 @@ export function endBreak(userId: string, ctx: PunchContext): Promise<ClockResult
     const at = new Date();
     const entryId = await closeOpen(tx, userId, "BREAK", at);
     if (!entryId) return fail("Es läuft keine Pause.");
+    if (entryId === "stale") return fail(STALE_MESSAGE);
     await recordEvent(tx, { userId, kind: "BREAK_END", at, timeEntryId: entryId, ctx });
     return ok;
   });

@@ -36,7 +36,8 @@ const METRICS: { key: Metric; label: string; description: string }[] = [
   {
     key: "saldo",
     label: "Saldo",
-    description: "Ist + Abwesenheit − Soll, aufsummiert ab KW 1 bis heute — steigt bei Mehrarbeit, fällt bei Minusstunden.",
+    description:
+      "Ist + Abwesenheit − Soll, aufsummiert ab Beginn des Arbeitszeitkontos bzw. dem ersten erfassten Tag bis heute — steigt bei Mehrarbeit, fällt bei Minusstunden.",
   },
   {
     key: "soll",
@@ -46,7 +47,8 @@ const METRICS: { key: Metric; label: string; description: string }[] = [
   {
     key: "abwesenheit",
     label: "Abwesenheit",
-    description: "Abwesenheitstage aufsummiert ab KW 1 (Urlaub, Krankheit, Sonstige); die Aufteilung zeigt der Tooltip.",
+    description:
+      "Abwesenheitstage aufsummiert ab dem ersten erfassten Tag (Urlaub, Krankheit, Sonstige); die Aufteilung zeigt der Tooltip.",
   },
 ];
 
@@ -209,6 +211,10 @@ export function TrendsSection({
   const values = rows.flatMap((r) => shown.map((s) => r[s.userId]).filter((v): v is number => v !== null));
   const must = metric === "soll" ? [0, 100] : [0];
   const scale = niceScale(values.length ? values : [0], must);
+  const yTick = (v: number) =>
+    metric === "soll" ? `${de(v, 0)} %` : metric === "abwesenheit" ? de(v) : `${v < 0 ? "−" : ""}${de(Math.abs(v))} h`;
+  // Wide enough for the longest label ("−1.000 h"), so Recharts never wraps it.
+  const yAxisWidth = Math.max(40, 12 + 6.6 * Math.max(...scale.ticks.map((t) => yTick(t).length)));
 
   // Month ticks: the first week whose Thursday (the ISO anchor) is in a new month.
   const monthOf = (w: TrendWeek) => {
@@ -362,10 +368,8 @@ export function TrendsSection({
                   tick={{ fontSize: 11, fill: MUTED }}
                   tickLine={false}
                   axisLine={false}
-                  width={48}
-                  tickFormatter={(v: number) =>
-                    metric === "soll" ? `${de(v, 0)} %` : metric === "abwesenheit" ? de(v) : `${v < 0 ? "−" : ""}${de(Math.abs(v))} h`
-                  }
+                  width={yAxisWidth}
+                  tickFormatter={yTick}
                 />
                 {metric === "saldo" && <ReferenceLine y={0} stroke={BASELINE} />}
                 {metric === "soll" && <ReferenceLine y={100} stroke={BASELINE} />}
