@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/db";
 import { getPeriodReport, getPeriodSummary } from "@/lib/timesheet";
 import { berlinDayKey, eachDayKey, isoWeeksOfYear, type ViolationCode } from "@/lib/time";
-import { weeklyTrendPoints, type TrendPoint, type TrendWeek } from "@/lib/time/trends";
+import { trendStartKey, weeklyTrendPoints, type TrendPoint, type TrendWeek } from "@/lib/time/trends";
 
 export interface EmployeeStat {
   userId: string;
@@ -137,13 +137,14 @@ export type { AbsenceSplit, TrendPoint, TrendWeek } from "@/lib/time/trends";
 export interface TrendSeries {
   userId: string;
   name: string;
-  /** Aligned with `weeks`; null for weeks that have not begun. */
+  /** Aligned with `weeks`; null for weeks that have not begun or lie before the person's start. */
   points: (TrendPoint | null)[];
 }
 
 /**
  * Week-by-week figures for the given people over the ISO weeks of `year`,
- * rated exactly like their own timesheets (getPeriodSummary).
+ * rated exactly like their own timesheets (getPeriodSummary), each counted
+ * from that person's start (trendStartKey).
  */
 export async function getWeeklyTrends(
   people: { id: string; name: string }[],
@@ -156,8 +157,23 @@ export async function getWeeklyTrends(
   const toKey = weeks[weeks.length - 1]!.to;
   const series = await Promise.all(
     people.map(async (p): Promise<TrendSeries> => {
+      const [user, first] = await Promise.all([
+        prisma.user.findUnique({ where: { id: p.id }, select: { employmentStart: true, overtimeAccountFrom: true } }),
+        prisma.timeEntry.findFirst({
+          where: { userId: p.id, status: "ACTIVE" },
+          orderBy: { start: "asc" },
+          select: { start: true },
+        }),
+      ]);
+      // @db.Date columns arrive as UTC midnight; entries are instants (Berlin day).
+      const startKey = trendStartKey({
+        employmentStartKey: user?.employmentStart ? user.employmentStart.toISOString().slice(0, 10) : null,
+        overtimeAccountFromKey: user?.overtimeAccountFrom ? user.overtimeAccountFrom.toISOString().slice(0, 10) : null,
+        firstEntryKey: first ? berlinDayKey(first.start) : null,
+      });
+      if (!startKey) return { userId: p.id, name: p.name, points: weeks.map(() => null) };
       const period = await getPeriodSummary(p.id, fromKey, toKey, asOf);
-      return { userId: p.id, name: p.name, points: weeklyTrendPoints(weeks, period.days, todayKey) };
+      return { userId: p.id, name: p.name, points: weeklyTrendPoints(weeks, period.days, todayKey, startKey) };
     }),
   );
   return { weeks, series };

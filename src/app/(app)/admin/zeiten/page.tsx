@@ -265,7 +265,7 @@ export default async function AdminTimesheetsPage({
             <div className="flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger">
               <Badge tone="danger">offen</Badge>
               <span>
-                In diesem Monat gibt es einen offenen Eintrag (vermutlich vergessenes Ausstempeln) —
+                In diesem Monat gibt es einen offenen oder über 16 Stunden langen Eintrag (vermutlich vergessenes Ausstempeln) —
                 bitte über eine Korrektur richtigstellen.
               </span>
             </div>

@@ -245,7 +245,7 @@ export default async function AdminStatsPage({
                     <td className="px-5 py-2.5">
                       <div className="flex items-center gap-1.5">
                         {e.violations > 0 ? <Badge tone="warning">{e.violations}</Badge> : <span className="text-muted">—</span>}
-                        {e.hasOpenAnomaly && <Badge tone="danger">Eintrag offen</Badge>}
+                        {e.hasOpenAnomaly && <Badge tone="danger">Eintrag prüfen</Badge>}
                       </div>
                     </td>
                   </tr>

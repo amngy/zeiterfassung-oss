@@ -218,3 +218,30 @@ describe("summarizePeriod", () => {
     expect(p.workedMs).toBe(0); // never counted as worked
   });
 });
+
+describe("summarizeDay — closed entries longer than 16 h", () => {
+  // A clock-in on 3 Jul, closed on 9 Oct with that day's date as its end.
+  const longEntry = [work(berlin("2026-07-03", "08:58"), berlin("2026-10-09", "07:30"))];
+  const now = berlin("2026-11-30", "12:00");
+
+  it("does not count 24 h on the days in between, and flags the start day", () => {
+    const between = summarizeDay("2026-09-11", longEntry, anna, { asOf: now });
+    expect(between.workedMs).toBe(0);
+    expect(between.segments).toEqual([]);
+    const startDay = summarizeDay("2026-07-03", longEntry, anna, { asOf: now });
+    expect(startDay.workedMs).toBe(0);
+    expect(startDay.hasOpenAnomaly).toBe(true);
+  });
+
+  it("warns for the months the entry spans, not for later ones", () => {
+    expect(summarizePeriod("2026-09-01", "2026-09-30", longEntry, anna, { asOf: now }).hasOpenAnomaly).toBe(true);
+    expect(summarizePeriod("2026-11-01", "2026-11-30", longEntry, anna, { asOf: now }).hasOpenAnomaly).toBe(false);
+  });
+
+  it("still counts a long but plausible night shift (15 h)", () => {
+    const night = [work(berlin("2026-06-15", "18:00"), berlin("2026-06-16", "09:00"))];
+    const d = summarizeDay("2026-06-15", night, anna, { asOf: AFTER });
+    expect(d.presenceMs).toBe(6 * H);
+    expect(d.hasOpenAnomaly).toBe(false);
+  });
+});

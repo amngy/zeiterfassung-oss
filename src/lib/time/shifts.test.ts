@@ -82,6 +82,13 @@ describe("buildShifts", () => {
     expect(shifts[0]!.breakMs / 60_000).toBe(30);
     expect(shifts[0]!.countableBreakMs).toBe(0);
   });
+
+  it("marks a CLOSED entry over 16 h as an anomaly, so it raises no daily ArbZG hints", () => {
+    const entries = [work("2026-06-03T08:58", "2026-06-20T07:30")];
+    const shifts = buildShifts(entries, OPTS);
+    expect(shifts.map((s) => s.anomaly)).toEqual([true]);
+    expect(codesFor(entries, "2026-06-01", "2026-06-30")).toEqual([]);
+  });
 });
 
 describe("§3 ArbZG — daily maximum across midnight", () => {

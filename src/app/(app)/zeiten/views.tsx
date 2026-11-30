@@ -122,7 +122,7 @@ function spanLabel(day: DaySummary): string {
 }
 
 function DayStatusBadge({ day }: { day: DaySummary }) {
-  if (day.hasOpenAnomaly) return <Badge tone="danger">offen</Badge>;
+  if (day.hasOpenAnomaly) return <Badge tone="danger">prüfen</Badge>;
   if (day.isRunning) return <Badge tone="info">läuft</Badge>;
   // An approved absence explains an empty working day, so it is shown INSTEAD of
   // "kein Eintrag" — the day is accounted for and needs nothing from anybody.
@@ -147,7 +147,7 @@ export function OpenAnomalyBanner() {
     <div className="flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
-        In diesem Zeitraum gibt es einen <strong>offenen Eintrag</strong>{" "}
+        In diesem Zeitraum gibt es einen <strong>offenen oder über 16 Stunden langen Eintrag</strong>{" "}
         (vermutlich vergessenes Ausstempeln). Bitte über eine Korrektur
         richtigstellen.
       </span>
@@ -476,7 +476,7 @@ export function DayDetail({
         {day.hasOpenAnomaly && (
           <div className="mb-3 flex items-start gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>Offener Eintrag — bitte über eine Korrektur richtigstellen.</span>
+            <span>Offener oder über 16 Stunden langer Eintrag — nicht in Ist und Saldo enthalten, bitte über eine Korrektur richtigstellen.</span>
           </div>
         )}
 

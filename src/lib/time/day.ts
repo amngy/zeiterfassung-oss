@@ -39,6 +39,7 @@ interface ResolvedEntry {
  * Resolve each raw entry to a measurable interval, deciding how open entries
  * are treated:
  *  - closed entry              → its real [start, end)
+ *  - closed beyond the cap     → ANOMALY, NOT counted (keeps its real end)
  *  - open WORK within the cap  → runs up to `asOf` (the live entry)
  *  - open WORK beyond the cap  → ANOMALY, NOT counted (never guess an end time)
  *  - open BREAK without a live  → ANOMALY (a break only exists inside a work
@@ -72,12 +73,15 @@ function resolveEntries(
     const start = e.start.getTime();
     const startDayKey = berlinDayKey(e.start);
     if (e.end !== null) {
+      const end = e.end.getTime();
       return {
         type: e.type,
         start,
-        end: e.end.getTime(),
+        end,
         running: false,
-        anomaly: false,
+        // Closed far past the cap (a forgotten clock-out closed weeks later):
+        // flagged like an open one instead of counting 24 h on every day between.
+        anomaly: end - start > capMs,
         autoCompleted: e.autoCompleted === true,
         startDayKey,
         noBreak: e.noBreak === true,
@@ -289,13 +293,14 @@ export function summarizePeriod(
   const expectedToDateMs = sumToDate((d) => d.expectedMs);
   const absenceToDateMs = sumToDate((d) => d.absenceMs);
 
-  // An unresolved open entry (anomaly) belongs to its start day, but its open
-  // span [start, asOf] may stretch into this period even when it started before
-  // the visible range — surface it so the period banner warns regardless.
+  // An anomaly belongs to its start day, but its span — [start, asOf] while open,
+  // [start, end] once closed — may stretch into this period even when it started
+  // before the visible range — surface it so the period banner warns regardless.
   const rangeStartMs = berlinDayRange(fromKey).start.getTime();
   const rangeEndMs = berlinDayRange(toKey).end.getTime();
   const anomalyOverlapsRange = resolved.some(
-    (r) => r.anomaly && r.start < rangeEndMs && asOfMs > rangeStartMs,
+    // Open anomalies carry end === start; a closed one keeps its real end.
+    (r) => r.anomaly && r.start < rangeEndMs && (r.end > r.start ? r.end : asOfMs) > rangeStartMs,
   );
 
   return {
