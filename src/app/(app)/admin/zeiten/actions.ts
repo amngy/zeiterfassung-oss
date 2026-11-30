@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { fromZonedTime, formatInTimeZone } from "date-fns-tz";
 import { requireActiveUser } from "@/lib/session";
+import { prisma } from "@/lib/db";
 import { BUSINESS_TZ } from "@/lib/time";
 import { adminCorrectEntry, adminRemoveEntry, CorrectionError } from "@/lib/corrections";
 
@@ -57,11 +58,15 @@ export async function adminCorrectEntryAction(
 
   const entryId = String(formData.get("entryId") ?? "").trim();
   const subjectUserId = String(formData.get("subjectUserId") ?? "").trim();
-  const type = String(formData.get("type") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
 
   if (!entryId || !subjectUserId) return { error: "Kein Eintrag ausgewählt." };
-  if (type !== "WORK" && type !== "BREAK") return { error: "Ungültige Art." };
+  // The kind of an entry is what it is; only its times (and, for a work time,
+  // whether it had a break) can be corrected.
+  const entry = await prisma.timeEntry.findUnique({ where: { id: entryId }, select: { type: true } });
+  if (!entry) return { error: "Der Eintrag existiert nicht." };
+  const type = entry.type;
+  const noBreak = type === "WORK" ? formData.get("noBreak") === "on" : undefined;
   if (reason.length < 3) {
     return { entryId, error: "Bitte einen nachvollziehbaren Grund angeben (mind. 3 Zeichen)." };
   }
@@ -76,7 +81,7 @@ export async function adminCorrectEntryAction(
 
     await adminCorrectEntry({
       subjectUserId,
-      proposed: { type, start, end, timeEntryId: entryId },
+      proposed: { type, start, end, timeEntryId: entryId, noBreak },
       actorId: admin.id,
       reason,
     });

@@ -21,14 +21,7 @@
     "prisma:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "db:cleanup-demo": "tsx prisma/cleanup-demo.ts",
-    "db:reset-audit": "tsx prisma/reset-audit.ts",
-    "db:reset-timesheet": "tsx prisma/reset-timesheet.ts",
     "db:reset-two-factor": "tsx prisma/reset-two-factor.ts",
-    "db:recount-vacation": "tsx prisma/recount-vacation.ts",
-    "db:check-integrity": "tsx prisma/check-integrity.ts",
-    "db:check-midnight": "tsx prisma/check-midnight-starts.ts",
-    "db:split-vacation": "tsx prisma/split-vacation-entitlement.ts",
     "_DANGER_db:reset": "echo 'Refusing to run: this DROPS THE ENTIRE DATABASE. It sat one tab-completion away from db:seed in a production shell. If you really mean it, run npx prisma migrate reset --force yourself and check DATABASE_URL first.' && exit 1"
   },
   "prisma": {
@@ -60,7 +53,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.6.1",
-    "eslint": "^10.12.0",
+    "eslint": "^10.16.0",
     "eslint-config-next": "^16.2.9",
     "postcss": "^8.5.29",
     "prisma": "^6.19.3",

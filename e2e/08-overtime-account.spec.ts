@@ -28,7 +28,7 @@ test("admin keeps an overtime account: opening balance, payout, reversal, export
   // A payout of four hours takes exactly that off.
   await page.getByLabel("Stunden", { exact: true }).fill("4:00");
   await page.locator("#ot-note").fill("Auszahlung mit der Abrechnung");
-  await page.getByRole("button", { name: "Buchen" }).click();
+  await page.getByRole("button", { name: "Buchen", exact: true }).click();
   const payout = page.locator("tr", { hasText: "Auszahlung mit der Abrechnung" });
   await expect(payout).toContainText("−4:00 h");
   await expect.poll(() => balance(page)).toBe(opened - 240);

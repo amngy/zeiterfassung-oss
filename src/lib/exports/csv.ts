@@ -151,7 +151,7 @@ export function monthlyReportCsv(report: MonthlyReport): string {
     lines.push("");
     lines.push(row(["ArbZG-Hinweise"]));
     for (const v of report.violations) {
-      lines.push(row([formatDayKey(v.date), v.severity === "BLOCK" ? "Verstoß" : "Hinweis", v.message]));
+      lines.push(row([formatDayKey(v.date), v.message]));
     }
   }
 

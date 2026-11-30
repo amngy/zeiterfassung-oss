@@ -3,17 +3,12 @@ import {
   Clock3,
   CalendarDays,
   CalendarCheck,
-  CalendarPlus,
   Users,
   FileText,
   Settings,
-  ShieldCheck,
   ClipboardList,
   ClipboardCheck,
-  ScrollText,
-  Archive,
   UserCircle,
-  QrCode,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,6 +18,8 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Other pages that belong to this entry (shown as tabs there). */
+  also?: string[];
 }
 
 /** Navigation every signed-in user sees (their own data). */
@@ -33,21 +30,29 @@ export const EMPLOYEE_NAV: NavItem[] = [
   { href: "/konto", label: "Mein Konto", icon: UserCircle },
 ];
 
-/** Admin-only sections, appended after the personal section. */
+/**
+ * Admin-only sections, appended after the personal section. Rarely used pages
+ * sit as tabs under an entry instead of crowding the menu.
+ */
 export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/mitarbeitende", label: "Mitarbeitende", icon: Users },
-  { href: "/admin/zeiten", label: "Alle Zeiten", icon: ClipboardList },
-  { href: "/admin/nachtragen", label: "Zeiten nachtragen", icon: CalendarPlus },
+  { href: "/admin/zeiten", label: "Alle Zeiten", icon: ClipboardList, also: ["/admin/nachtragen"] },
   { href: "/admin/korrekturen", label: "Korrekturen", icon: ClipboardCheck },
   { href: "/admin/abwesenheiten", label: "Abwesenheiten", icon: CalendarCheck },
-  { href: "/admin/terminals", label: "Terminals", icon: QrCode },
-  { href: "/admin/feiertage", label: "Feiertage", icon: ShieldCheck },
-  { href: "/admin/protokoll", label: "Protokoll", icon: ScrollText },
-  { href: "/admin/aufbewahrung", label: "Aufbewahrung", icon: Archive },
   { href: "/admin/auswertung", label: "Auswertungen", icon: FileText },
-  { href: "/admin/einstellungen", label: "Einstellungen", icon: Settings },
+  {
+    href: "/admin/einstellungen",
+    label: "Einstellungen",
+    icon: Settings,
+    also: ["/admin/feiertage", "/admin/terminals", "/admin/protokoll", "/admin/aufbewahrung"],
+  },
 ];
 
 export function navForRole(role: RoleKey): NavItem[] {
   return role === "ADMIN" ? [...EMPLOYEE_NAV, ...ADMIN_NAV] : EMPLOYEE_NAV;
+}
+
+/** Whether `path` belongs to a menu entry (its page, sub-pages or tab pages). */
+export function isActiveNav(item: NavItem, path: string): boolean {
+  return [item.href, ...(item.also ?? [])].some((h) => path === h || path.startsWith(h + "/"));
 }

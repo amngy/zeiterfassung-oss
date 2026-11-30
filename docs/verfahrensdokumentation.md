@@ -23,6 +23,14 @@ Manipulationssicherheit** ausgelegt.
 Zugriff ist serverseitig rollenbasiert abgesichert; bei jedem schreibenden
 Vorgang wird das Konto erneut gegen die Datenbank geprüft.
 
+**Vier-Augen-Prinzip bei eigenen Anträgen.** Über eigene Korrektur- und
+Abwesenheitsanträge entscheidet eine Administratorin nicht selbst, solange es
+mindestens eine weitere aktive Administration (mit eingerichteter
+Zwei-Faktor-Anmeldung) gibt; das gilt auch für das direkte Eintragen eigener
+Abwesenheiten. Ist sie die einzige, ist die Entscheidung möglich — sonst bliebe
+der Antrag liegen —, und das Protokoll kennzeichnet sie als „eigener Antrag,
+keine zweite Verwaltung“.
+
 ## 3. Erfassung (Vollständigkeit, Tagesaktualität)
 
 Zeiten werden als **Arbeits-** und **Pausenintervalle** mit absoluten Zeitstempeln
@@ -67,9 +75,20 @@ System deshalb eine Pause an:
   aber erst, wenn die zugehörige Arbeitssitzung beendet ist oder als vergessenes
   Ausstempeln gilt. Solange die Sitzung läuft, bleibt die Pause unangetastet.
 - **Keine Pause erfasst:** Überschreitet die Arbeitszeit die Pausenschwelle des
-  Regelprofils (§4 ArbZG), wird die fehlende Pausenzeit abgezogen. Der Abzug
-  unterschreitet nie das gesetzliche Minimum und wird je **Schicht** ermittelt,
-  damit auch eine über Mitternacht laufende Schicht erfasst wird.
+  Regelprofils (§4 ArbZG), wird die fehlende Pausenzeit abgezogen — **gleitend**:
+  höchstens so viel, wie die Schwelle überschritten ist. Nach §2 Abs. 1 ArbZG
+  ist Arbeitszeit die Zeit *ohne* Pausen; ein Abzug, der den Tag unter die
+  Schwelle drückt, ab der die Pause geschuldet ist, hätte in §4 keine Grundlage.
+  Beispiele: 6:05 h → 6:00 h, ab 6:30 h volle 30 Minuten; 9:40 h → 9:00 h, ab
+  9:45 h volle 45 Minuten. Der Abzug wird je **Schicht** ermittelt, damit auch
+  eine über Mitternacht laufende Schicht erfasst wird. Ein automatischer Abzug
+  beweist nicht, dass eine Pause genommen wurde (BAG 12.02.2025 – 5 AZR 51/24),
+  und nimmt deshalb nicht mehr, als §4 trägt.
+- **Ausdrücklich ohne Pause:** Ist für eine Schicht bestätigt, dass ohne Pause
+  gearbeitet wurde (genehmigte Korrektur mit der Angabe „keine Pause gemacht“
+  oder Eintrag der Administration ohne Pause), wird für diese Schicht **nichts**
+  abgezogen: Die tatsächlich geleistete Zeit ist aufzuzeichnen (§16 Abs. 2
+  ArbZG). Der Verstoß gegen §4 bleibt als Hinweis sichtbar.
 
 Maßgeblich für die Revisionssicherheit: **Die erfassten Stempelzeiten werden dadurch
 nicht verändert.** Es wird kein Datensatz angelegt, geändert oder geschlossen; der
@@ -80,6 +99,14 @@ Pausenautomatik ist damit eine Absicherung gegen zu hohe Zeitgutschriften, **kei
 Ersatz für die nach §16(2) ArbZG geforderte Aufzeichnung der tatsächlichen Zeiten**.
 Sie ist abschaltbar; ohne sie wird ausschließlich erfasste Pausenzeit abgezogen.
 
+Einstellungen, die bestimmen, wie Zeiten **bewertet** werden — Pausenautomatik,
+Regelprofil, Jugend-Regelprofil und die Ausnahme einzelner Konten vom
+Pausenabzug —, sind **ab einem Datum wirksam** („gilt ab“). Eine Änderung wirkt
+ab dem gewählten Tag; frühere Tage behalten die Regeln, mit denen sie bewertet
+wurden, sodass ausgewertete und abgerechnete Monate sich nicht nachträglich
+verändern. Eine noch nicht wirksame Änderung kann zurückgenommen werden. Jede
+Fassung wird mit „gilt ab“ protokolliert.
+
 Einzelne Konten können zusätzlich **vom automatischen Abzug ausgenommen** werden
 (Profil → „Kein automatischer Pausenabzug"). Vorgesehen ist das für Verträge mit
 höchstens sechs Stunden Tagessoll: Für die geschuldete Arbeitszeit ist dort keine
@@ -87,8 +114,9 @@ Pause vorgeschrieben, ein gelegentliches Überschreiten der Schwelle würde aber
 vollen Abzug auslösen. Die Ausnahme betrifft ausschließlich den Abzug bei **fehlender**
 Pausenbuchung. Eine begonnene und nie beendete Pause wird weiterhin angesetzt (sie
 hat tatsächlich stattgefunden), und der §4-Hinweis bleibt bestehen: Wer tatsächlich
-über sechs Stunden arbeitet, benötigt eine Pause und muss sie nachtragen. Das Setzen
-und Entfernen der Ausnahme wird protokolliert.
+über sechs Stunden arbeitet, benötigt eine Pause und muss sie nachtragen. Die
+Ausnahme gilt ab einem Datum (siehe oben); Setzen und Entfernen werden
+protokolliert.
 
 ## 4. Unveränderbarkeit und Korrekturen (Revisionssicherheit)
 
@@ -99,14 +127,20 @@ und Entfernen der Ausnahme wird protokolliert.
 - Korrekturen laufen über ein **Antrags-/Genehmigungsverfahren**. Ob
   Eigenkorrekturen erlaubt sind und ob sie genehmigt werden müssen, ist
   konfigurierbar (Voreinstellung: Genehmigung erforderlich).
-- Beantragen Beschäftigte die Korrektur einer **Arbeitszeit**, müssen sie
+- Beschäftigte beantragen Korrekturen immer als **Arbeitszeit** (Beginn und
+  Ende); eine Pause wird nicht als eigener Zeitraum „gebucht“. Sie müssen
   zwingend angeben, **ob in dieser Zeit eine Pause gemacht wurde** — und wenn
   ja, wann. Eine korrigierte Schicht ohne Aussage zur Pause wäre kein
   vollständiger Nachweis: die Prüfung nach §4 ArbZG würde das Fehlen sonst als
   „keine Pause" auslegen, ohne dass das jemand erklärt hat. Die Angabe wird am
-  Antrag gespeichert, der genehmigenden Stelle angezeigt und mit der Genehmigung
-  in die erfassten Pausen übernommen; zuvor erfasste Pausen innerhalb der
-  korrigierten Schicht werden dabei als ersetzt markiert (nicht gelöscht).
+  Antrag gespeichert und der genehmigenden Stelle zusammen mit dem bisherigen
+  Stand angezeigt (vorher → nachher, jeweils mit den Pausen). Mit der
+  Genehmigung wird sie übernommen: angegebene Pausen
+  als erfasste Pausen, „keine Pause gemacht“ als Kennzeichen der Schicht (dann
+  kein automatischer Abzug, siehe 3.1); zuvor erfasste Pausen innerhalb der
+  korrigierten Schicht werden als ersetzt markiert (nicht gelöscht). Die Art
+  eines bestehenden Eintrags (Arbeit/Pause) lässt sich über einen Antrag nicht
+  ändern.
 - Die **Administration kann einen Zeitwert zusätzlich unmittelbar richtigstellen**
   („Alle Zeiten" → „Einzelne Zeiten korrigieren"), also ohne Antrag der betroffenen
   Person und unabhängig von der Rückwirkungssperre, die für Beschäftigte gilt. Das
@@ -145,13 +179,13 @@ durchgehende Arbeitszeit von 18:00 bis 06:00 Uhr wird als eine Schicht von zwöl
 Stunden bewertet und dem Tag ihres Beginns zugerechnet. §5 wird zwischen
 aufeinanderfolgenden Schichten gemessen, also auch innerhalb eines Kalendertages.
 
-Die Schwellen liegen im **Regelprofil** (Daten, nicht Code), damit die erwartete
-ArbZG-Reform 2026 ohne Code-Änderung abgebildet werden kann.
+Die Schwellen liegen im **Regelprofil** (Daten, nicht Code) und gelten ab einem
+Datum (siehe 3.1). Eine geplante Reform des ArbZG (wöchentliche statt tägliche
+Höchstarbeitszeit) ist nicht abgebildet, solange sie nicht beschlossen ist.
 
 **Wirkung der Prüfungen.** Die Prüfungen sind dokumentierend, nicht
-verhindernd: Sie kennzeichnen Sachverhalte als „Hinweis" bzw. — je nach
-Regelprofil — als „Verstoß" und weisen sie in der Anwendung und in den Exporten
-aus. Eine Erfassung wird dadurch **nicht** blockiert. Das ist bewusst so
+verhindernd: Sie kennzeichnen Sachverhalte als „Hinweis" und weisen sie in der
+Anwendung und in den Exporten aus. Eine Erfassung wird dadurch **nicht** blockiert. Das ist bewusst so
 gestaltet: Nach §16 Abs. 2 ArbZG ist die tatsächlich geleistete Arbeitszeit
 aufzuzeichnen. Eine Software, die das Speichern regelwidriger Zeiten verweigert,
 erzeugt eine Unter­erfassung und damit einen weiteren Verstoß. Die Einhaltung der
@@ -159,10 +193,9 @@ Höchstarbeitszeiten ist eine organisatorische Aufgabe des Arbeitgebers; die
 Anwendung macht Abweichungen sichtbar und nachweisbar.
 
 **Nicht automatisiert überwacht** wird der Ausgleichszeitraum nach §3 S. 2 ArbZG
-über den vollen Zeitraum von sechs Kalendermonaten bzw. 24 Wochen hinweg: Die
-Anwendung berechnet den Durchschnitt über den jeweils ausgewerteten Zeitraum
-(`checkAveraging`), eine durchgehende Überwachung des gesetzlichen
-Ausgleichszeitraums erfolgt organisatorisch.
+(Durchschnitt von 8 Stunden werktäglich über sechs Kalendermonate bzw. 24
+Wochen): Er erfolgt organisatorisch. Die Auswertungen zeigen dafür den
+Wochenverlauf je Person (Ist, Saldo, Ist im Verhältnis zum Soll, Abwesenheit).
 
 Für Konten mit dem Kennzeichen **Minijob** überwacht die Anwendung die
 Aufzeichnungsfrist nach §17 Abs. 1 MiLoG: Beginn, Ende und Dauer müssen bis zum
@@ -179,17 +212,56 @@ Kennzeichen erfasst.
 
 Urlaubsanträge durchlaufen eine Genehmigung; die Anzahl verbrauchter Arbeitstage
 wird mit derselben Logik wie die Sollzeit berechnet (Feiertage/Teilzeit/halbe
-Tage einheitlich). Krankheit wird getrennt geführt und mindert den Urlaub nicht;
-§ 9 BUrlG (Krankheit im Urlaub) wird über eine geprüfte Gutschrift abgebildet.
+Tage einheitlich). Ein Urlaub über den Jahreswechsel belastet jedes Jahr nur mit
+seinen eigenen Tagen. Krankheit wird getrennt geführt und mindert den Urlaub
+nicht. **§ 9 BUrlG** (Krankheit im Urlaub): Sobald die Arbeitsunfähigkeits­
+bescheinigung vermerkt ist („AU liegt vor“, ein Klick), werden die
+überschneidenden Urlaubstage automatisch gutgeschrieben; ohne AU nicht.
+
+**Nachträgliche Anträge.** Urlaub und andere Abwesenheiten für vergangene Tage
+können mit Pflicht-Begründung beantragt werden; sie sind als „nachträglich“
+gekennzeichnet und werden wie jeder Antrag genehmigt oder abgelehnt (zur
+Rückwirkung von Urlaub vgl. BAG 9 AZR 535/05 — die Entscheidung trifft die
+Administration). Übersteigt ein Antrag das verfügbare Urlaubskonto, wird
+gewarnt; gesperrt wird nicht.
+
+**Urlaubskonto je Jahr.** Der Jahresurlaub wird am Personenprofil **so
+eingetragen, wie er im Vertrag steht, bezogen auf eine 5-Tage-Woche**; die
+Anwendung rechnet ihn auf die tatsächlich vereinbarten Arbeitstage um (z. B. 30
+Tage → 24 Tage bei einer 4-Tage-Woche), bei einem Wechsel des
+Arbeitszeitmodells im Jahr anteilig je Zeitraum (BAG 9 AZR 53/14). Gesetzlicher
+Mindesturlaub (§3 BUrlG), Zusatzurlaub bei Schwerbehinderung (§208 SGB IX),
+Jugendliche (§19 JArbSchG) und Zwölftelung bei Ein- und Austritt (§5 BUrlG)
+werden berücksichtigt. Alles, was ein einzelnes Jahr darüber hinaus verändert,
+ist eine **Buchung** für dieses Jahr mit Pflicht-Begründung: Übertrag aus dem
+Vorjahr, zusätzliche Tage (z. B. Kulanz), Kürzung (z. B. Elternzeit, §17 BEEG),
+Abgeltung bei Austritt (§7 Abs. 4 BUrlG), Verfall und Korrektur. Buchungen
+werden nicht geändert oder gelöscht, sondern durch eine Gegenbuchung storniert.
+
+**Hinweispflicht und Verfall.** Urlaub verfällt nur, wenn die Person
+rechtzeitig, konkret und für das jeweilige Jahr auf ihren Resturlaub und den
+Verfall hingewiesen wurde (EuGH C-684/16; BAG 9 AZR 541/15). Die Anwendung
+erzeugt dafür je Person und Jahr ein **Hinweisschreiben (PDF)** mit den offenen
+Tagen und dem Stichtag und vermerkt, wann es erteilt wurde. Der
+**Jahresabschluss** (ab dem 1. Januar, unter Abwesenheiten) friert den
+Anspruch des Vorjahres ein und bucht den Rest als Übertrag; verfallen lässt
+er nichts. Ein Verfall wird nach dem Stichtag je Person gebucht — und nur
+dort, wo der Hinweis dokumentiert ist. Ein erneuter Jahresabschluss ersetzt den
+zuvor gebuchten Übertrag per Gegenbuchung.
 
 Neben Urlaub und Krankheit gibt es weitere Abwesenheitsarten, die wie Urlaub
 beantragt und genehmigt werden; nur Urlaub belastet das Urlaubskonto:
 
 | Art | Wirkung im Zeitkonto |
 |---|---|
-| Sonderurlaub, Fortbildung, Dienstreise | Gutschrift wie Urlaub (Sollzeit wird ausgeglichen) |
+| Sonderurlaub (§616 BGB), Fortbildung, Dienstreise, Bildungsurlaub (z. B. AWbG NRW), Ehrenamt / Behörde | Gutschrift wie Urlaub (Sollzeit wird ausgeglichen) |
 | Freizeitausgleich | keine Gutschrift — das Tagessoll wird aus dem Überstundensaldo genommen |
-| unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“ (§ 45 SGB V) | die Sollzeit entfällt anteilig (wie an einem Feiertag); keine Gutschrift, keine Minusstunden |
+| unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“ (§ 45 SGB V), Pflege (§2 PflegeZG) | die Sollzeit entfällt anteilig (wie an einem Feiertag); keine Gutschrift, keine Minusstunden |
+
+Sonderurlaub, Ehrenamt / Behörde und Fortbildung können auch **stundenweise**
+an einem Tag eingetragen werden (z. B. ein unaufschiebbarer Arzt- oder
+Behördentermin, §616 BGB); gutgeschrieben werden dann diese Stunden, höchstens
+bis zum Tagessoll.
 
 Überschneiden sich zwei Abwesenheiten, entscheidet Elternzeit/Mutterschutz/
 unbezahlter Urlaub vor Krankheit und Krankheit vor allen übrigen Arten.
@@ -285,11 +357,14 @@ Verarbeitungsverzeichnis). Die Frist (Einstellungen, mindestens 2 Jahre) läuft
 ab dem Ende des Kalenderjahres. Unter Verwaltung → Aufbewahrung zeigt die
 Anwendung, wie viele Datensätze vor dem Stichtag liegen, und löscht sie nach
 Bestätigung (Eingabe „LÖSCHEN“) in einem Vorgang: Zeiteinträge samt
-Stempelereignissen, Korrekturanträge, Abwesenheiten, Urlaubsjahre und
+Stempelereignissen, Korrekturanträge, Abwesenheiten, Urlaubskonten der Jahre vor
+dem Stichtag (Jahresabschlüsse, Buchungen, Hinweisschreiben) und
 Protokolleinträge. Deaktivierte Konten mit Austrittsdatum vor dem Stichtag
-werden anonymisiert. Unabhängig davon wird der Gerätetyp von Stempelungen nach
+werden anonymisiert. Lohnrelevante Unterlagen haben eigene, längere Fristen
+(Lohnkonto 6 Jahre, §41 EStG; Buchungsbelege 8 Jahre, §147 AO seit 2025) —
+maßgeblich sind die Exporte in der Lohnbuchhaltung. Unabhängig davon wird der Gerätetyp von Stempelungen nach
 einer eigenen, kürzeren Frist entfernt (Einstellungen → Stempeln,
-Voreinstellung 3 Monate); Zeitpunkt und Erfassungsweg bleiben. Arbeitszeitmodelle und Feiertage bleiben. Der Vorgang wird
+Voreinstellung 3 Monate); Zeitpunkt und Erfassungsweg bleiben. Arbeitszeitmodelle, Feiertage und die datierten Fassungen der Einstellungen bleiben. Der Vorgang wird
 mit Stichtag und Anzahl je Art protokolliert, ohne Inhalte. In älteren
 Sicherungen bleiben gelöschte Daten bis zu deren Rotation erhalten. Datensparsamkeit (keine Biometrie, kein Standort,
 keine Gerätekennung), HTTPS, argon2id-Hashing, Login-Sperre, Sicherheits-Header.

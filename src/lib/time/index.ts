@@ -16,6 +16,8 @@ export * from "./day";
 export * from "./format";
 export * from "./compliance";
 export * from "./shifts";
+export * from "./versions";
+export * from "./leave-bookings";
 
 // Selective, because `requiredBreakMinutes` lives here but is re-exported by
 // ./compliance, which has always been its published home.

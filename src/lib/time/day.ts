@@ -31,6 +31,7 @@ interface ResolvedEntry {
   autoCompleted: boolean;
   /** Berlin day the entry started on (where an anomaly must be resolved). */
   startDayKey: string;
+  noBreak: boolean;
   entryId?: string;
 }
 
@@ -79,6 +80,7 @@ function resolveEntries(
         anomaly: false,
         autoCompleted: e.autoCompleted === true,
         startDayKey,
+        noBreak: e.noBreak === true,
         entryId: e.id,
       };
     }
@@ -96,6 +98,7 @@ function resolveEntries(
       anomaly,
       autoCompleted: false,
       startDayKey,
+      noBreak: e.noBreak === true,
       entryId: e.id,
     };
   });
@@ -167,6 +170,7 @@ function summarizeResolvedDay(
       entryEnd: new Date(r.end),
       running: runningHere,
       ...(r.autoCompleted ? { autoCompleted: true } : {}),
+      ...(r.noBreak ? { noBreak: true } : {}),
       entryId: r.entryId,
     });
   }
@@ -210,9 +214,14 @@ function summarizeResolvedDay(
   //   · a day somebody was sent home ill part-way through is topped up by the
   //     hours they missed, and hours worked ON a day off still show as overtime.
   // Freizeitausgleich credits nothing: the Soll stays and comes out of overtime.
+  // An hours-based absence (doctor, authority) tops up by its hours instead of
+  // a share of the day — again never past the Soll.
   const absenceMs =
     treatment === "CREDIT"
-      ? Math.max(0, Math.min(expectedMs * absence!.fraction, expectedMs - workedMs))
+      ? Math.max(
+          0,
+          Math.min(absence!.hoursMs ?? expectedMs * absence!.fraction, expectedMs - workedMs),
+        )
       : 0;
 
   const schedule = scheduleForDay(schedules, dayKey);

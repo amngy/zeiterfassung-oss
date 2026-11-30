@@ -85,6 +85,21 @@ export function weekRangeOf(dayKey: string): { from: string; to: string } {
   return { from, to: addDaysToKey(from, 6) };
 }
 
+/**
+ * The ISO weeks of an ISO week-numbering year, Monday to Sunday. Week 1 is the
+ * week with the 4th of January, so it can start in late December and the last
+ * week (52 or 53) can end in early January.
+ */
+export function isoWeeksOfYear(year: number): { week: number; from: string; to: string }[] {
+  const first = weekRangeOf(`${year}-01-04`).from;
+  const next = weekRangeOf(`${year + 1}-01-04`).from;
+  const out: { week: number; from: string; to: string }[] = [];
+  for (let from = first; from < next; from = addDaysToKey(from, 7)) {
+    out.push({ week: out.length + 1, from, to: addDaysToKey(from, 6) });
+  }
+  return out;
+}
+
 /** Calendar-month range containing the given day, as day keys. */
 export function monthRangeOf(dayKey: string): { from: string; to: string } {
   const [y, m] = parseDayKey(dayKey);

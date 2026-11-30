@@ -124,21 +124,12 @@ export const giftedHolidaySchema = z.object({
 
 export type GiftedHolidayInput = z.infer<typeof giftedHolidaySchema>;
 
-/** Admin seeds the legal Feiertage for a region + year. */
-export const seedHolidaysSchema = z.object({
-  bundesland: z.string().trim().regex(/^[A-Z]{2}$/, "Bundesland-Kürzel, z. B. NW"),
-  year: z.coerce.number().int().min(2000).max(2100),
-});
-
-/** Admin edits an employee's vacation entitlement / carry-over / disability status. */
+/** Admin edits an employee's contractual leave and disability status. */
 export const entitlementSchema = z
   .object({
     userId: z.string().min(1),
+    // Days at a 5-day week; the app scales them to the person's schedule.
     vacationDaysPerYear: z.coerce.number().min(0).max(365),
-    // Split entitlement. Empty string → undefined → leave the stored value alone.
-    statutoryVacationDays: z.coerce.number().min(0).max(365).optional(),
-    additionalVacationDays: z.coerce.number().min(0).max(365).optional(),
-    vacationCarryOverDays: z.coerce.number().min(0).max(365),
     isSchwerbehindert: z.boolean().default(false),
     schwerbehindertFrom: dayKey.optional().or(z.literal("").transform(() => undefined)),
     schwerbehindertTo: dayKey.optional().or(z.literal("").transform(() => undefined)),

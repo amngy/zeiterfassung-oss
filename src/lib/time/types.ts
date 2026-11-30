@@ -45,6 +45,11 @@ export interface EntryInput {
    * TimeEntry is still open and still needs a correction.
    */
   autoCompleted?: boolean;
+  /**
+   * WORK only: it was confirmed that this shift had no break. The
+   * Pausenautomatik deducts nothing for the shift; §4 is reported instead.
+   */
+  noBreak?: boolean;
 }
 
 /** How a public/gifted holiday reduces a day's expected hours. */
@@ -61,7 +66,10 @@ export type AbsenceKind =
   | "UNPAID_LEAVE"
   | "PARENTAL_LEAVE"
   | "MATERNITY_PROTECTION"
-  | "CHILD_SICK";
+  | "CHILD_SICK"
+  | "CARE_LEAVE"
+  | "EDUCATION_LEAVE"
+  | "CIVIC_DUTY";
 
 /**
  * An approved absence covering (part of) one calendar day.
@@ -76,6 +84,12 @@ export type AbsenceKind =
 export interface AbsenceEffect {
   kind: AbsenceKind;
   fraction: number;
+  /**
+   * Paid hours on this day instead of a share of it (§616 BGB: unavoidable
+   * doctor or authority visit; goodwill). The day is topped up by at most this
+   * much. `fraction` is 0 for such an effect.
+   */
+  hoursMs?: number;
 }
 
 /**
@@ -123,6 +137,8 @@ export interface DaySegment {
   running: boolean;
   /** A never-ended break that the Pausenautomatik closed at a fixed length. */
   autoCompleted?: boolean;
+  /** WORK: confirmed that this shift had no break. */
+  noBreak?: boolean;
   entryId?: string;
 }
 

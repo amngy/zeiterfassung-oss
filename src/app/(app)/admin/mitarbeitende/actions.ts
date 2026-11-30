@@ -15,6 +15,15 @@ import { anonymizeUser } from "@/lib/dsgvo";
 import { TwoFactorError, resetTwoFactor } from "@/lib/two-factor";
 import { issueKioskPin, KioskPinError, removeKioskPin } from "@/lib/kiosk-pin";
 import { bookOvertime, OvertimeError, reverseOvertimeBooking, startOvertimeAccount } from "@/lib/overtime";
+import {
+  AbsenceError,
+  bookLeave,
+  recordLeaveReminder,
+  reverseLeaveBooking,
+  setEntitlement,
+} from "@/lib/absences";
+import { MANUAL_LEAVE_KINDS, type LeaveBookingKind } from "@/lib/time";
+import { entitlementSchema } from "@/lib/validation/absence";
 import { MANUAL_OVERTIME_KINDS, parseHoursInput, type ManualOvertimeKind } from "@/lib/time";
 import {
   createUserSchema,
@@ -108,6 +117,7 @@ export async function updateUserAction(
     isMinijob: formData.get("isMinijob") === "on",
     exemptFromTimeRecording: formData.get("exemptFromTimeRecording") === "on",
     exemptFromAutoBreak: formData.get("exemptFromAutoBreak") === "on",
+    exemptFromAutoBreakFrom: formData.get("exemptFromAutoBreakFrom") || "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
 
@@ -327,4 +337,83 @@ export async function reverseOvertimeAction(_prev: FormState, formData: FormData
     },
     "Storniert.",
   );
+}
+
+// ── Urlaubskonto: Vertrag, Buchungen, Hinweis ───────────────────────────────
+
+/** Contractual leave (days at a 5-day week) and Schwerbehinderung. */
+export async function updateEntitlementAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const parsed = entitlementSchema.safeParse({
+    userId: formData.get("userId"),
+    vacationDaysPerYear: formData.get("vacationDaysPerYear"),
+    isSchwerbehindert: formData.get("isSchwerbehindert") === "on",
+    schwerbehindertFrom: formData.get("schwerbehindertFrom") || "",
+    schwerbehindertTo: formData.get("schwerbehindertTo") || "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  await setEntitlement({ ...parsed.data, actorId: admin.id });
+  refresh(parsed.data.userId);
+  revalidatePath("/abwesenheit");
+  revalidatePath("/admin/abwesenheiten");
+  return { ok: true, message: "Urlaubsanspruch gespeichert." };
+}
+
+async function leaveAction(userId: string, run: () => Promise<unknown>, message: string): Promise<FormState> {
+  try {
+    await run();
+  } catch (e) {
+    if (e instanceof AbsenceError) return { error: e.message };
+    throw e;
+  }
+  refresh(userId);
+  revalidatePath("/abwesenheit");
+  revalidatePath("/admin/abwesenheiten");
+  return { ok: true, message };
+}
+
+/** Book days onto one year's leave account (extra days, reduction, payout, …). */
+export async function bookLeaveAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const kind = String(formData.get("kind") ?? "") as LeaveBookingKind;
+  if (!(MANUAL_LEAVE_KINDS as readonly string[]).includes(kind)) return { error: "Bitte die Art wählen." };
+  const days = Number(String(formData.get("days") ?? "").replace(",", "."));
+  if (!Number.isFinite(days)) return { error: "Tage bitte als Zahl angeben, z. B. 2 oder 0,5." };
+  return leaveAction(
+    userId,
+    () =>
+      bookLeave({
+        userId,
+        year: Number(formData.get("year")),
+        kind,
+        days,
+        note: String(formData.get("note") ?? ""),
+        actorId: admin.id,
+      }),
+    "Gebucht.",
+  );
+}
+
+export async function reverseLeaveBookingAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  return leaveAction(
+    userId,
+    () =>
+      reverseLeaveBooking({
+        bookingId: String(formData.get("bookingId") ?? ""),
+        note: String(formData.get("note") ?? ""),
+        actorId: admin.id,
+      }),
+    "Storniert.",
+  );
+}
+
+/** Give (record) this year's take-your-leave notice; the letter is a PDF. */
+export async function recordLeaveReminderAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const year = Number(formData.get("year"));
+  return leaveAction(userId, () => recordLeaveReminder({ userId, year, actorId: admin.id }), "Hinweis vermerkt.");
 }

@@ -4,6 +4,7 @@ import {
   berlinDayKey,
   berlinDayRange,
   eachDayKey,
+  isoWeeksOfYear,
   monthRangeOf,
   weekdayOfKey,
   weekRangeOf,
@@ -78,5 +79,17 @@ describe("weekRangeOf / monthRangeOf", () => {
     expect(monthRangeOf("2026-02-10")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
     // February in a leap year.
     expect(monthRangeOf("2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  });
+});
+
+describe("isoWeeksOfYear", () => {
+  it("starts with the week of 4 January and runs Monday to Sunday", () => {
+    const w2026 = isoWeeksOfYear(2026);
+    expect(w2026).toHaveLength(53); // 2026 starts on a Thursday
+    expect(w2026[0]).toEqual({ week: 1, from: "2025-12-29", to: "2026-01-04" });
+    expect(w2026[52]).toEqual({ week: 53, from: "2026-12-28", to: "2027-01-03" });
+    const w2027 = isoWeeksOfYear(2027);
+    expect(w2027).toHaveLength(52);
+    expect(w2027[0]?.from).toBe("2027-01-04");
   });
 });

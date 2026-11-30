@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { BRAND } from "@/config/brand";
 import { prisma } from "@/lib/db";
+import { berlinDayKey, versionOn, type Versioned } from "@/lib/time";
 import type { OvertimeLimits } from "@/lib/time/overtime";
 
 // Accept either the root client or a transaction client, so a group of settings
@@ -8,21 +9,22 @@ import type { OvertimeLimits } from "@/lib/time/overtime";
 type Db = PrismaClient | Prisma.TransactionClient;
 
 /**
- * Configurable working-time rule profile. Kept as data (not hard-coded) so the
- * expected 2026 ArbZG reform — e.g. a switch from a daily to a weekly cap — can
- * be handled by an admin changing settings, without code changes.
+ * Configurable working-time rule profile — the thresholds the checks and the
+ * Pausenautomatik use. Date-effective (see SettingVersion): a change applies
+ * from the day it is given for, and earlier days keep their rules.
  */
 export interface RuleProfile {
-  capMode: "DAILY" | "WEEKLY";
   maxHoursPerDay: number; // ArbZG §3: 8h, extendable to 10h
-  standardHoursPerDay: number; // averaging target (8h)
-  maxHoursPerWeek: number; // weekly-cap mode / reform (≈48h)
   break1AfterHours: number; // > 6h worked …
   break1Minutes: number; // … requires ≥ 30 min
   break2AfterHours: number; // > 9h worked …
   break2Minutes: number; // … requires ≥ 45 min
   minRestHours: number; // ArbZG §5: ≥ 11h rest between days
-  blockOnViolation: boolean; // false = warn only; true = hard-block
+}
+
+/** The JArbSchG profile, which also has a hard weekly cap (§8: 40 h). */
+export interface MinorRuleProfile extends RuleProfile {
+  maxHoursPerWeek: number;
 }
 
 /**
@@ -74,8 +76,7 @@ export interface PunchPolicy {
 export interface CorrectionPolicy {
   allowSelfCreate: boolean; // employees may record their own entries
   selfCorrectionRequiresApproval: boolean; // default: true
-  lockAfterDays: number; // 0 = disabled; entries lock N days after their date
-  autoLockOnMonthExport: boolean; // lock a month once exported/approved
+  lockAfterDays: number; // 0 = disabled; employees' corrections lock N days after the entry
 }
 
 export interface AppSettings {
@@ -86,8 +87,9 @@ export interface AppSettings {
   carryOverCutoffDay: number; // 1–31 (e.g. 31)
   retentionYears: number; // record retention (operator confirms with advisor)
   auRequiredFromDay: number; // AU/eAU required from day N of sickness
+  /** In force today; earlier days may have other versions (getRatingVersions). */
   ruleProfile: RuleProfile;
-  minorRuleProfile: RuleProfile; // JArbSchG (stricter, for under-18s)
+  minorRuleProfile: MinorRuleProfile; // JArbSchG (stricter, for under-18s)
   breakPolicy: BreakPolicy; // Pausenautomatik
   correctionPolicy: CorrectionPolicy;
   punchPolicy: PunchPolicy;
@@ -105,28 +107,21 @@ export const DEFAULT_SETTINGS: AppSettings = {
   retentionYears: 4, // ArbZG/MiLoG ≥2y, social-insurance audits ≈4y → 4 is safer
   auRequiredFromDay: 4, // EFZG §5 default; employer may require earlier
   ruleProfile: {
-    capMode: "DAILY",
     maxHoursPerDay: 10,
-    standardHoursPerDay: 8,
-    maxHoursPerWeek: 48,
     break1AfterHours: 6,
     break1Minutes: 30,
     break2AfterHours: 9,
     break2Minutes: 45,
     minRestHours: 11,
-    blockOnViolation: false,
   },
   minorRuleProfile: {
-    capMode: "DAILY",
     maxHoursPerDay: 8,
-    standardHoursPerDay: 8,
     maxHoursPerWeek: 40,
     break1AfterHours: 4.5,
     break1Minutes: 30,
     break2AfterHours: 6,
     break2Minutes: 60,
     minRestHours: 12,
-    blockOnViolation: false,
   },
   breakPolicy: {
     // On by default: leaving a legally mandatory break undeducted overstates
@@ -142,37 +137,160 @@ export const DEFAULT_SETTINGS: AppSettings = {
     allowSelfCreate: true,
     selfCorrectionRequiresApproval: true,
     lockAfterDays: 0,
-    autoLockOnMonthExport: true,
   },
   punchPolicy: { recordDeviceType: false, reviewRemoteOvertimeMinutes: 60, deviceLabelMonths: 3 },
   overtimeLimits: { capHours: 0, floorHours: 0 },
 };
 
-type SettingKey = keyof AppSettings;
+/** The settings that RATE recorded time; they are date-effective. */
+export const RATING_KEYS = ["breakPolicy", "ruleProfile", "minorRuleProfile"] as const;
+export type RatingKey = (typeof RATING_KEYS)[number];
+type SettingKey = Exclude<keyof AppSettings, RatingKey>;
+
+export interface RatingSettings {
+  breakPolicy: BreakPolicy;
+  ruleProfile: RuleProfile;
+  minorRuleProfile: MinorRuleProfile;
+}
+
+/** Every version of each rating setting, oldest first. */
+export type RatingVersions = { [K in RatingKey]: Versioned<RatingSettings[K]>[] };
+
+/** Only the fields a setting has, laid over its defaults (drops removed ones). */
+function shapeLike<T extends object>(defaults: T, value: unknown): T {
+  const out = structuredClone(defaults);
+  if (isPlainObject(value)) {
+    for (const k of Object.keys(defaults) as (keyof T)[]) {
+      if (k in value) out[k] = (value as Record<string, unknown>)[k as string] as T[keyof T];
+    }
+  }
+  return out;
+}
+
+function dayKeyOf(date: Date): string {
+  return berlinDayKey(date, "UTC");
+}
+
+/** Load all versions of the rating settings (a handful of rows). */
+export async function getRatingVersions(db: Db = prisma): Promise<RatingVersions> {
+  const rows = await db.settingVersion.findMany({ orderBy: { effectiveFrom: "asc" } });
+  const out: RatingVersions = { breakPolicy: [], ruleProfile: [], minorRuleProfile: [] };
+  for (const row of rows) {
+    if (!(RATING_KEYS as readonly string[]).includes(row.key)) continue;
+    const key = row.key as RatingKey;
+    (out[key] as Versioned<unknown>[]).push({
+      effectiveFrom: dayKeyOf(row.effectiveFrom),
+      value: shapeLike(DEFAULT_SETTINGS[key] as object, row.value),
+    });
+  }
+  return out;
+}
+
+/** The rating settings in force on a day; before the first version, the defaults. */
+export function ratingOn(versions: RatingVersions, dayKey: string): RatingSettings {
+  return {
+    breakPolicy: versionOn(versions.breakPolicy, dayKey) ?? DEFAULT_SETTINGS.breakPolicy,
+    ruleProfile: versionOn(versions.ruleProfile, dayKey) ?? DEFAULT_SETTINGS.ruleProfile,
+    minorRuleProfile: versionOn(versions.minorRuleProfile, dayKey) ?? DEFAULT_SETTINGS.minorRuleProfile,
+  };
+}
 
 /**
  * Load all settings, overlaying any DB overrides (one row per top-level key)
- * onto the defaults. Each row's `value` holds the JSON for that key.
+ * onto the defaults. The rating settings are the versions in force TODAY.
  */
 export async function getAppSettings(): Promise<AppSettings> {
-  const rows = await prisma.setting.findMany();
+  const [rows, versions] = await Promise.all([prisma.setting.findMany(), getRatingVersions()]);
   const result: AppSettings = structuredClone(DEFAULT_SETTINGS);
   const mutable = result as unknown as Record<string, unknown>;
   for (const row of rows) {
-    // Rows for keys no longer in AppSettings (e.g. the removed "rounding")
-    // are ignored.
-    if (row.key in result) {
-      // Trust seeded/admin-written shapes, but lay object values over their
-      // defaults so a field added in a later release is never undefined on an
-      // installation whose row predates it.
-      const fallback = mutable[row.key];
-      mutable[row.key] =
-        isPlainObject(fallback) && isPlainObject(row.value)
-          ? { ...fallback, ...row.value }
-          : row.value;
-    }
+    // Rows for keys no longer in AppSettings (e.g. the removed "rounding") and
+    // for the versioned rating keys are ignored.
+    if (!(row.key in result) || (RATING_KEYS as readonly string[]).includes(row.key)) continue;
+    const fallback = mutable[row.key];
+    mutable[row.key] = isPlainObject(fallback) ? shapeLike(fallback, row.value) : row.value;
   }
+  Object.assign(result, ratingOn(versions, berlinDayKey(new Date())));
   return result;
+}
+
+/**
+ * Store a rating setting from `effectiveFrom` on. A version for the same day is
+ * replaced; earlier days keep the version that was in force for them.
+ */
+export async function saveRatingVersion<K extends RatingKey>(
+  key: K,
+  value: RatingSettings[K],
+  effectiveFrom: string,
+  actorId: string,
+  db: Db = prisma,
+): Promise<void> {
+  const day = new Date(`${effectiveFrom}T00:00:00.000Z`);
+  await db.settingVersion.upsert({
+    where: { key_effectiveFrom: { key, effectiveFrom: day } },
+    create: { key, effectiveFrom: day, value: value as object, createdById: actorId },
+    update: { value: value as object, createdById: actorId },
+  });
+}
+
+/** Withdraw a version that has not taken effect yet. */
+export async function deleteFutureRatingVersion(
+  key: RatingKey,
+  effectiveFrom: string,
+  db: Db = prisma,
+): Promise<boolean> {
+  if (effectiveFrom <= berlinDayKey(new Date())) return false;
+  const res = await db.settingVersion.deleteMany({
+    where: { key, effectiveFrom: new Date(`${effectiveFrom}T00:00:00.000Z`) },
+  });
+  return res.count > 0;
+}
+
+/** A person's exemption from the Pausenautomatik's §4 top-up, as versions. */
+export async function getAutoBreakExemptions(
+  userId: string,
+  db: Db = prisma,
+): Promise<Versioned<boolean>[]> {
+  const rows = await db.userSettingVersion.findMany({
+    where: { userId, key: "exemptFromAutoBreak" },
+    orderBy: { effectiveFrom: "asc" },
+  });
+  return rows.map((r) => ({ effectiveFrom: dayKeyOf(r.effectiveFrom), value: r.value === true }));
+}
+
+/** Whether the exemption is in force today, for many people at once (lists). */
+export async function autoBreakExemptToday(userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const today = berlinDayKey(new Date());
+  const rows = await prisma.userSettingVersion.findMany({
+    where: { userId: { in: userIds }, key: "exemptFromAutoBreak" },
+    orderBy: { effectiveFrom: "asc" },
+  });
+  const byUser = new Map<string, Versioned<boolean>[]>();
+  for (const r of rows) {
+    const list = byUser.get(r.userId) ?? [];
+    list.push({ effectiveFrom: dayKeyOf(r.effectiveFrom), value: r.value === true });
+    byUser.set(r.userId, list);
+  }
+  const out = new Set<string>();
+  for (const [id, list] of byUser) if (versionOn(list, today)) out.add(id);
+  return out;
+}
+
+/** Store the exemption from `effectiveFrom` on (replaces a same-day version). */
+export async function setAutoBreakExemption(
+  userId: string,
+  exempt: boolean,
+  effectiveFrom: string,
+  actorId: string,
+  db: Db = prisma,
+): Promise<void> {
+  const day = new Date(`${effectiveFrom}T00:00:00.000Z`);
+  await db.userSettingVersion.upsert({
+    where: { userId_key_effectiveFrom: { userId, key: "exemptFromAutoBreak", effectiveFrom: day } },
+    create: { userId, key: "exemptFromAutoBreak", effectiveFrom: day, value: exempt, createdById: actorId },
+    update: { value: exempt, createdById: actorId },
+  });
 }
 
 /**

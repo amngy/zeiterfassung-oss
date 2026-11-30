@@ -20,32 +20,39 @@ export const generalSettingsSchema = z.object({
   auRequiredFromDay: num(1, 14).pipe(z.number().int()),
 });
 
+const dayKey = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein Datum angeben");
+
+/** The day a change of a rating setting takes effect (date-effective). */
+export const effectiveFromSchema = dayKey;
+
 /**
- * A working-time rule profile (ArbZG). Kept as data so the pending 2026 reform
- * (e.g. daily→weekly cap) needs no code change. Refinements keep the two break
- * thresholds and the standard/maximum daily hours internally consistent.
+ * A working-time rule profile (ArbZG). The two break thresholds must be in
+ * order; everything else is a plain threshold.
  */
+const ruleFields = {
+  maxHoursPerDay: num(1, 24),
+  break1AfterHours: num(0, 24),
+  break1Minutes: num(0, 240).pipe(z.number().int()),
+  break2AfterHours: num(0, 24),
+  break2Minutes: num(0, 240).pipe(z.number().int()),
+  minRestHours: num(0, 24),
+};
+const breakOrder = {
+  check: (v: { break1AfterHours: number; break2AfterHours: number }) => v.break1AfterHours <= v.break2AfterHours,
+  message: "Die zweite Pausenschwelle muss über der ersten liegen",
+};
+
 export const ruleProfileSchema = z
-  .object({
-    capMode: z.enum(["DAILY", "WEEKLY"]),
-    maxHoursPerDay: num(1, 24),
-    standardHoursPerDay: num(1, 24),
-    maxHoursPerWeek: num(1, 80),
-    break1AfterHours: num(0, 24),
-    break1Minutes: num(0, 240).pipe(z.number().int()),
-    break2AfterHours: num(0, 24),
-    break2Minutes: num(0, 240).pipe(z.number().int()),
-    minRestHours: num(0, 24),
-    blockOnViolation: z.boolean().default(false),
-  })
-  .refine((v) => v.standardHoursPerDay <= v.maxHoursPerDay, {
-    message: "Standardstunden dürfen das Tagesmaximum nicht überschreiten",
-    path: ["standardHoursPerDay"],
-  })
-  .refine((v) => v.break1AfterHours <= v.break2AfterHours, {
-    message: "Die zweite Pausenschwelle muss über der ersten liegen",
-    path: ["break2AfterHours"],
-  });
+  .object(ruleFields)
+  .refine(breakOrder.check, { message: breakOrder.message, path: ["break2AfterHours"] });
+
+/** The JArbSchG profile also has a hard weekly cap (§8: 40 h). */
+export const minorRuleProfileSchema = z
+  .object({ ...ruleFields, maxHoursPerWeek: num(1, 80) })
+  .refine(breakOrder.check, { message: breakOrder.message, path: ["break2AfterHours"] });
 
 /**
  * Pausenautomatik: the break booked when the record does not contain a usable
@@ -59,12 +66,11 @@ export const breakPolicySchema = z.object({
   unfinishedBreakMinutes: num(0, 240).pipe(z.number().int()),
 });
 
-/** Governance: self-correction rights and period locking. */
+/** Governance: self-correction rights and the period lock for employees. */
 export const correctionPolicySchema = z.object({
   allowSelfCreate: z.boolean().default(false),
   selfCorrectionRequiresApproval: z.boolean().default(true),
   lockAfterDays: num(0, 3650).pipe(z.number().int()),
-  autoLockOnMonthExport: z.boolean().default(false),
 });
 
 /** What a punch records about its device. */

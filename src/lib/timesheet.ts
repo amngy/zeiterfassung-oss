@@ -5,7 +5,7 @@
 // is what lets the calculation logic be unit-tested without a database.
 
 import { prisma } from "@/lib/db";
-import { getAppSettings } from "@/lib/settings";
+import { getAppSettings, getAutoBreakExemptions, getRatingVersions, ratingOn } from "@/lib/settings";
 import { absenceEffectsForRange } from "@/lib/absences";
 import { holidayMapForRange, resolveRegion } from "@/lib/holidays";
 import {
@@ -18,11 +18,11 @@ import {
   parseDayKey,
   summarizeDay,
   summarizePeriod,
+  versionOn,
   weekRangeOf,
   type AbsenceEffect,
   type ArbZgRules,
   type AutoBreakPolicy,
-  type AutoBreakSource,
   type DaySummary,
   type EntryInput,
   type HolidayEffect,
@@ -40,9 +40,8 @@ function addDays(d: Date, n: number): Date {
 }
 
 /**
- * True if the person is under 18 on `asOf` (drives the stricter JArbSchG
- * profile). Compared on Berlin calendar days: birthDate is a @db.Date (UTC
- * midnight), so its UTC parts are the calendar date, and the transition to
+ * The employee's 18th birthday as a Berlin day key. birthDate is a @db.Date
+ * (UTC midnight), so its UTC parts are the calendar date, and the transition to
  * adulthood happens at the start of the 18th birthday in Berlin local time.
  */
 function eighteenthBirthdayKey(birthDate: Date): string {
@@ -53,82 +52,71 @@ function eighteenthBirthdayKey(birthDate: Date): string {
 }
 
 interface RuleContext {
-  rules: ArbZgRules;
-  /** Stricter JArbSchG profile, applied per DAY before the 18th birthday. */
-  minorRules: ArbZgRules;
-  /** The employee's 18th birthday as a day key, or undefined if never a minor. */
-  minorUntilKey?: string;
+  /**
+   * The rules in force on a day. Two things decide it per DAY: the rule profile
+   * is date-effective (a change applies from its date, the past keeps its
+   * rules), and a person who turns 18 is judged by JArbSchG before the birthday.
+   */
+  rulesFor: (dayKey: string) => ArbZgRules;
+  /** Pausenautomatik per day: the policy, the §4 tiers and the exemption in force. */
+  autoBreak: (dayKey: string) => AutoBreakPolicy;
   holidays: Map<string, HolidayEffect>;
-  /** Pausenautomatik, resolved per day so a minor's days use the JArbSchG tiers. */
-  autoBreak: AutoBreakSource;
-  /** Approved holiday / sick days in the range, credited against their Soll. */
+  /** Approved absences in the range, credited against their Soll. */
   absences: Map<string, AbsenceEffect>;
 }
 
-/**
- * The Pausenautomatik as the pure calc layer wants it: a resolver, because the
- * §4 tiers it tops up to come from the profile in force on that DAY — a minor
- * needs their break after 4½ hours, not after 6.
- */
-function autoBreakFor(
-  policy: { enabled: boolean; fixedMinutes: number; unfinishedBreakMinutes: number },
-  rules: ArbZgRules,
-  minorRules: ArbZgRules,
-  minorUntilKey?: string,
-  /** This employee is exempt from the §4 top-up (see User.exemptFromAutoBreak). */
-  exemptFromAutoBreak = false,
-): AutoBreakSource {
-  const build = (r: ArbZgRules): AutoBreakPolicy => ({
-    enabled: policy.enabled,
-    fixedMinutes: policy.fixedMinutes,
-    unfinishedBreakMinutes: policy.unfinishedBreakMinutes,
-    deductMissingBreak: !exemptFromAutoBreak,
-    rules: r,
-  });
-  const adult = build(rules);
-  if (!minorUntilKey) return adult;
-  const minor = build(minorRules);
-  return (dayKey: string) => (dayKey < minorUntilKey ? minor : adult);
+/** Memoise a per-day resolver — it is asked once per day and per shift. */
+function perDay<T>(fn: (dayKey: string) => T): (dayKey: string) => T {
+  const cache = new Map<string, T>();
+  return (dayKey) => {
+    let v = cache.get(dayKey);
+    if (v === undefined) {
+      v = fn(dayKey);
+      cache.set(dayKey, v);
+    }
+    return v;
+  };
 }
 
 /**
- * The ArbZG rule profile that applies to a user, plus the holiday map used by
- * the calc layer for expected-hours (paid holidays) and §9 (Sunday/holiday work)
- * checks. Minors fall under the stricter profile. The holiday map is resolved for
- * the employee's region (own override, else the company default) over [from, to].
+ * Everything the calc layer needs to rate one person's time over [from, to]:
+ * the date-effective rules and break policy, the person's own exemption from
+ * the automatic break (also date-effective), holidays of their region and their
+ * approved absences.
  */
-async function loadRuleContext(
-  userId: string,
-  asOf: Date,
-  fromKey: string,
-  toKey: string,
-): Promise<RuleContext> {
-  const [settings, user, absences] = await Promise.all([
+async function loadRuleContext(userId: string, fromKey: string, toKey: string): Promise<RuleContext> {
+  const [settings, versions, exemptions, user, absences] = await Promise.all([
     getAppSettings(),
+    getRatingVersions(),
+    getAutoBreakExemptions(userId),
     prisma.user.findUnique({
       where: { id: userId },
-      select: { birthDate: true, bundesland: true, exemptFromAutoBreak: true },
+      select: { birthDate: true, bundesland: true },
     }),
     absenceEffectsForRange(userId, fromKey, toKey),
   ]);
   const region = resolveRegion(user?.bundesland, settings);
-  // The 18th-birthday day key, so each DAY can be judged under the profile that
-  // was actually in force on it. Choosing one profile from `asOf` meant a person
-  // turning 18 retroactively lost every JArbSchG breach in earlier months.
   const minorUntilKey = user?.birthDate ? eighteenthBirthdayKey(user.birthDate) : undefined;
+
+  const rulesFor = perDay((dayKey: string): ArbZgRules => {
+    const r = ratingOn(versions, dayKey);
+    return minorUntilKey && dayKey < minorUntilKey ? r.minorRuleProfile : r.ruleProfile;
+  });
+  const autoBreak = perDay((dayKey: string): AutoBreakPolicy => {
+    const { breakPolicy } = ratingOn(versions, dayKey);
+    return {
+      enabled: breakPolicy.enabled,
+      fixedMinutes: breakPolicy.fixedMinutes,
+      unfinishedBreakMinutes: breakPolicy.unfinishedBreakMinutes,
+      deductMissingBreak: !(versionOn(exemptions, dayKey) ?? false),
+      rules: rulesFor(dayKey),
+    };
+  });
+
   return {
-    // `rules` is the adult profile; days before minorUntilKey use minorRules.
-    rules: settings.ruleProfile,
-    minorRules: settings.minorRuleProfile,
-    minorUntilKey,
+    rulesFor,
+    autoBreak,
     holidays: await holidayMapForRange(region, fromKey, toKey),
-    autoBreak: autoBreakFor(
-      settings.breakPolicy,
-      settings.ruleProfile,
-      settings.minorRuleProfile,
-      minorUntilKey,
-      user?.exemptFromAutoBreak ?? false,
-    ),
     absences,
   };
 }
@@ -166,7 +154,7 @@ async function loadEntries(
       OR: [{ end: null }, { end: { gt: startInstant } }],
     },
     orderBy: { start: "asc" },
-    select: { id: true, type: true, start: true, end: true },
+    select: { id: true, type: true, start: true, end: true, noBreak: true },
   });
   return rows;
 }
@@ -176,7 +164,7 @@ async function loadOpenEntries(userId: string): Promise<EntryInput[]> {
   const rows = await prisma.timeEntry.findMany({
     where: { userId, status: "ACTIVE", end: null },
     orderBy: { start: "asc" },
-    select: { id: true, type: true, start: true, end: true },
+    select: { id: true, type: true, start: true, end: true, noBreak: true },
   });
   return rows;
 }
@@ -197,7 +185,7 @@ export async function getTodayView(userId: string, asOf: Date): Promise<TodayVie
     loadSchedules(userId),
     loadEntries(userId, start, end),
     loadOpenEntries(userId),
-    loadRuleContext(userId, asOf, todayKey, todayKey),
+    loadRuleContext(userId, todayKey, todayKey),
   ]);
 
   // Merge open entries that started before today into the day set (deduped),
@@ -217,11 +205,7 @@ export async function getTodayView(userId: string, asOf: Date): Promise<TodayVie
     todayKey,
     live: liveStatus(openEntries, asOf),
     day,
-    violations: checkDay(
-      day,
-      ctx.minorUntilKey && todayKey < ctx.minorUntilKey ? ctx.minorRules : ctx.rules,
-      ctx.holidays,
-    ),
+    violations: checkDay(day, ctx.rulesFor(todayKey), ctx.holidays),
   };
 }
 
@@ -236,7 +220,7 @@ export async function getMonthViolationCount(
   const [schedules, entries, ctx] = await Promise.all([
     loadSchedules(userId),
     loadEntries(userId, start, end),
-    loadRuleContext(userId, asOf, from, to),
+    loadRuleContext(userId, from, to),
   ]);
   const period = summarizePeriod(from, to, entries, schedules, {
     asOf,
@@ -247,7 +231,7 @@ export async function getMonthViolationCount(
   // Shift-based: load a day of margin so a shift that began the previous
   // evening is complete and the first rest gap is measured against something.
   const marginEntries = await loadEntries(userId, addDays(start, -1), end);
-  return checkPeriod(period, ctx.rules, ctx.holidays, {
+  return checkPeriod(period, ctx.rulesFor, ctx.holidays, {
     entries: marginEntries,
     calcOpts: {
       asOf,
@@ -255,8 +239,6 @@ export async function getMonthViolationCount(
       autoBreak: ctx.autoBreak,
       absences: ctx.absences,
     },
-    minorRules: ctx.minorRules,
-    minorUntilKey: ctx.minorUntilKey,
   }).length;
 }
 
@@ -310,7 +292,7 @@ export async function getPeriodSummary(
   const [schedules, entries, ctx] = await Promise.all([
     loadSchedules(userId),
     loadEntries(userId, berlinDayRange(fromKey).start, berlinDayRange(toKey).end),
-    loadRuleContext(userId, asOf, fromKey, toKey),
+    loadRuleContext(userId, fromKey, toKey),
   ]);
   return summarizePeriod(fromKey, toKey, entries, schedules, {
     asOf,
@@ -337,7 +319,7 @@ export async function getTimesheet(
     // One day earlier, so a shift starting the previous evening is whole and
     // the period's first rest gap is measured against a real predecessor.
     loadEntries(userId, addDays(start, -1), end),
-    loadRuleContext(userId, asOf, range.from, range.to),
+    loadRuleContext(userId, range.from, range.to),
   ]);
 
   const period = summarizePeriod(range.from, range.to, entries, schedules, {
@@ -352,7 +334,7 @@ export async function getTimesheet(
     anchorKey,
     range,
     period,
-    violations: checkPeriod(period, ctx.rules, ctx.holidays, {
+    violations: checkPeriod(period, ctx.rulesFor, ctx.holidays, {
       entries: marginEntries,
       calcOpts: {
         asOf,
@@ -360,10 +342,35 @@ export async function getTimesheet(
         autoBreak: ctx.autoBreak,
         absences: ctx.absences,
       },
-      minorRules: ctx.minorRules,
-      minorUntilKey: ctx.minorUntilKey,
     }),
     prevAnchor: shiftAnchor(view, anchorKey, -1),
     nextAnchor: shiftAnchor(view, anchorKey, 1),
+  };
+}
+
+/**
+ * A period and its ArbZG findings, rated exactly like the person's own
+ * timesheet — for the statistics, so the admin's figures can never differ from
+ * what the employee and the exports show.
+ */
+export async function getPeriodReport(
+  userId: string,
+  fromKey: string,
+  toKey: string,
+  asOf: Date,
+): Promise<{ period: PeriodSummary; violations: Violation[] }> {
+  const { start } = berlinDayRange(fromKey);
+  const { end } = berlinDayRange(toKey);
+  const [schedules, entries, marginEntries, ctx] = await Promise.all([
+    loadSchedules(userId),
+    loadEntries(userId, start, end),
+    loadEntries(userId, addDays(start, -1), end),
+    loadRuleContext(userId, fromKey, toKey),
+  ]);
+  const calcOpts = { asOf, holidays: ctx.holidays, autoBreak: ctx.autoBreak, absences: ctx.absences };
+  const period = summarizePeriod(fromKey, toKey, entries, schedules, calcOpts);
+  return {
+    period,
+    violations: checkPeriod(period, ctx.rulesFor, ctx.holidays, { entries: marginEntries, calcOpts }),
   };
 }

@@ -10,7 +10,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { berlinDayKey, weeklyTargetHours, type WeekdayHours } from "@/lib/time";
+import { autoBreakExemptToday, getAutoBreakExemptions, setAutoBreakExemption } from "@/lib/settings";
+import { recountApprovedVacations } from "@/lib/absences";
+import { berlinDayKey, versionOn, weeklyTargetHours, type Versioned, type WeekdayHours } from "@/lib/time";
 
 /** Thrown for expected, user-facing guard violations (turned into messages). */
 export class UserError extends Error {}
@@ -56,12 +58,13 @@ export async function listUsersWithDetails(): Promise<UserListRow[]> {
     orderBy: [{ active: "desc" }, { name: "asc" }],
     select: {
       id: true, name: true, email: true, role: true, active: true,
-      isMinijob: true, exemptFromTimeRecording: true, exemptFromAutoBreak: true,
+      isMinijob: true, exemptFromTimeRecording: true,
       bundesland: true,
       vacationDaysPerYear: true,
       schedules: { orderBy: { effectiveFrom: "asc" } },
     },
   });
+  const exempt = await autoBreakExemptToday(users.map((u) => u.id));
   return users.map((u) => {
     // The schedule in effect today: greatest effectiveFrom that is ≤ today.
     const effective = [...u.schedules]
@@ -70,7 +73,7 @@ export async function listUsersWithDetails(): Promise<UserListRow[]> {
     return {
       id: u.id, name: u.name, email: u.email, role: u.role, active: u.active,
       isMinijob: u.isMinijob, exemptFromTimeRecording: u.exemptFromTimeRecording,
-      exemptFromAutoBreak: u.exemptFromAutoBreak,
+      exemptFromAutoBreak: exempt.has(u.id),
       bundesland: u.bundesland,
       weeklyHours: effective ? weeklyTargetHours(scheduleToHours(effective)) : 0,
       vacationDaysPerYear: u.vacationDaysPerYear,
@@ -90,9 +93,15 @@ export interface UserDetail {
   employmentEnd: string;
   isMinijob: boolean;
   exemptFromTimeRecording: boolean;
+  /** Exempt from the automatic break today. */
   exemptFromAutoBreak: boolean;
+  /** Every change of the exemption, oldest first. */
+  autoBreakExemptions: Versioned<boolean>[];
+  /** Contractual leave at a 5-day week. */
   vacationDaysPerYear: number;
-  vacationCarryOverDays: number;
+  isSchwerbehindert: boolean;
+  schwerbehindertFrom: string;
+  schwerbehindertTo: string;
   anonymizedAt: Date | null;
   twoFactorEnabled: boolean;
   /** A terminal PIN is set (#11); when PIN punching is blocked after wrong PINs. */
@@ -114,6 +123,7 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
     include: { schedules: { orderBy: { effectiveFrom: "desc" } } },
   });
   if (!u) return null;
+  const exemptions = await getAutoBreakExemptions(u.id);
   return {
     id: u.id, name: u.name, email: u.email, role: u.role, active: u.active,
     bundesland: u.bundesland ?? "",
@@ -122,9 +132,12 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
     employmentEnd: utcToKey(u.employmentEnd),
     isMinijob: u.isMinijob,
     exemptFromTimeRecording: u.exemptFromTimeRecording,
-    exemptFromAutoBreak: u.exemptFromAutoBreak,
+    exemptFromAutoBreak: versionOn(exemptions, berlinDayKey(new Date())) ?? false,
+    autoBreakExemptions: exemptions,
     vacationDaysPerYear: u.vacationDaysPerYear,
-    vacationCarryOverDays: u.vacationCarryOverDays,
+    isSchwerbehindert: u.isSchwerbehindert,
+    schwerbehindertFrom: utcToKey(u.schwerbehindertFrom),
+    schwerbehindertTo: utcToKey(u.schwerbehindertTo),
     anonymizedAt: u.anonymizedAt,
     twoFactorEnabled: !!u.totpEnabledAt,
     kioskPinSet: !!u.kioskPinHash,
@@ -179,10 +192,12 @@ export async function createUser(args: CreateUserArgs): Promise<string> {
           employmentEnd: args.employmentEnd ? dateKeyToUtc(args.employmentEnd) : null,
           isMinijob: args.isMinijob,
           exemptFromTimeRecording: args.exemptFromTimeRecording,
-          exemptFromAutoBreak: args.exemptFromAutoBreak,
           vacationDaysPerYear: args.vacationDaysPerYear,
         },
       });
+      if (args.exemptFromAutoBreak) {
+        await setAutoBreakExemption(user.id, true, effectiveFromKey, args.actorId, tx);
+      }
       await tx.workSchedule.create({
         data: {
           userId: user.id,
@@ -225,6 +240,8 @@ export interface UpdateUserArgs {
   isMinijob: boolean;
   exemptFromTimeRecording: boolean;
   exemptFromAutoBreak: boolean;
+  /** Day a CHANGED exemption takes effect (date-effective, default today). */
+  exemptFromAutoBreakFrom?: string;
 }
 
 /** Update an account's identity / region / status flags (not its schedule or entitlement). */
@@ -243,10 +260,13 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
         select: {
           name: true, email: true, role: true, active: true, bundesland: true,
           birthDate: true, employmentStart: true, employmentEnd: true,
-          isMinijob: true, exemptFromTimeRecording: true, exemptFromAutoBreak: true,
+          isMinijob: true, exemptFromTimeRecording: true,
         },
       });
       if (!before) throw new UserError("Konto nicht gefunden.");
+      const exemptions = await getAutoBreakExemptions(args.userId, tx);
+      const today = berlinDayKey(new Date());
+      const exemptBefore = versionOn(exemptions, today) ?? false;
 
       // Don't allow demoting the last remaining active admin to EMPLOYEE.
       if (before.role === "ADMIN" && args.role === "EMPLOYEE") {
@@ -265,9 +285,14 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
           employmentEnd: args.employmentEnd ? dateKeyToUtc(args.employmentEnd) : null,
           isMinijob: args.isMinijob,
           exemptFromTimeRecording: args.exemptFromTimeRecording,
-          exemptFromAutoBreak: args.exemptFromAutoBreak,
         },
       });
+      // The exemption changes how hours are rated, so it is date-effective:
+      // a change applies from its day, earlier days keep the old rating.
+      const exemptFrom = args.exemptFromAutoBreakFrom || today;
+      if (args.exemptFromAutoBreak !== exemptBefore || args.exemptFromAutoBreakFrom) {
+        await setAutoBreakExemption(args.userId, args.exemptFromAutoBreak, exemptFrom, args.actorId, tx);
+      }
       await writeAudit(tx, {
         actorUserId: args.actorId,
         action: "user.update",
@@ -278,7 +303,7 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
           bundesland: before.bundesland,
           isMinijob: before.isMinijob,
           exemptFromTimeRecording: before.exemptFromTimeRecording,
-          exemptFromAutoBreak: before.exemptFromAutoBreak,
+          exemptFromAutoBreak: exemptBefore,
         },
         newValue: {
           name: args.name, email: args.email, role: args.role,
@@ -286,6 +311,7 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
           isMinijob: args.isMinijob,
           exemptFromTimeRecording: args.exemptFromTimeRecording,
           exemptFromAutoBreak: args.exemptFromAutoBreak,
+          ...(args.exemptFromAutoBreak !== exemptBefore ? { exemptFromAutoBreakFrom: exemptFrom } : {}),
         },
       });
     });
@@ -332,6 +358,16 @@ export async function setUserSchedule(args: {
       action: existing ? "user.schedule.update" : "user.schedule.add",
       targetType: "User",
       targetId: userId,
+      oldValue: existing
+        ? {
+            effectiveFrom,
+            hours: {
+              mon: existing.hoursMon, tue: existing.hoursTue, wed: existing.hoursWed,
+              thu: existing.hoursThu, fri: existing.hoursFri, sat: existing.hoursSat,
+              sun: existing.hoursSun,
+            },
+          }
+        : undefined,
       newValue: {
         effectiveFrom,
         hours: {
@@ -342,6 +378,16 @@ export async function setUserSchedule(args: {
       },
       reason: note ?? null,
     });
+  });
+
+  // Leave already approved from this day on was counted on the old working
+  // days; count it again on the new ones.
+  await recountApprovedVacations({
+    userId,
+    fromKey: effectiveFrom,
+    toKey: "9999-12-31",
+    actorId,
+    reason: `Arbeitszeit ab ${effectiveFrom} geändert`,
   });
 }
 

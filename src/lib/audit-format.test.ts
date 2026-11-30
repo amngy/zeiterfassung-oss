@@ -147,6 +147,68 @@ describe("summarizeDetail", () => {
     expect(summarizeDetail("user.password.reset", null, null)).toEqual({});
     expect(summarizeDetail("correction.approve", null, null)).toEqual({});
   });
+
+  it("marks a no-break shift and a decision the only admin made on their own request", () => {
+    expect(
+      summarizeDetail("timeentry.correct", null, {
+        type: "WORK",
+        start: "2026-06-16T06:00:00.000Z",
+        end: "2026-06-16T12:00:00.000Z",
+        noBreak: true,
+      }),
+    ).toEqual({ from: undefined, to: "Arbeit 16.06.2026 08:00–14:00 · ohne Pause" });
+    expect(
+      summarizeDetail("absence.approve", { status: "PENDING" }, { status: "APPROVED", selfDecided: true }),
+    ).toEqual({ from: "beantragt", to: "genehmigt (eigener Antrag, keine zweite Verwaltung)" });
+    expect(summarizeDetail("correction.approve", null, { selfDecided: true }).text).toContain("eigener Antrag");
+  });
+
+  it("describes leave bookings, notices and the year-end close", () => {
+    expect(summarizeDetail("leave.book", null, { year: 2026, kind: "BONUS", days: 2 })).toEqual({
+      text: "2026 · Zusätzliche Tage · +2 Tage",
+    });
+    expect(summarizeDetail("leave.reverse", { kind: "PAYOUT", days: -1.5 }, null)).toEqual({
+      from: "Abgeltung (Auszahlung) · −1,5 Tage",
+      to: "storniert",
+    });
+    expect(summarizeDetail("leave.reminder", null, { year: 2026, days: 12 })).toEqual({
+      text: "für 2026 · 12 Tage offen",
+    });
+    expect(
+      summarizeDetail(
+        "vacation.rollover",
+        { year: 2026 },
+        { year: 2027, carryOver: 3, reminderDocumented: false },
+      ),
+    ).toEqual({
+      text: "2026 abgeschlossen · 3 Tage nach 2027 übertragen · ohne dokumentierten Urlaubshinweis",
+    });
+  });
+
+  it("shows hours for hourly absences and from when settings apply", () => {
+    expect(
+      summarizeDetail("absence.admin.create", null, {
+        type: "CIVIC_DUTY",
+        from: "2026-06-16",
+        to: "2026-06-16",
+        days: 0,
+        hours: 2.5,
+      }).text,
+    ).toBe("Ehrenamt / Behörde · 16.06.2026 · 2,5 h");
+    expect(summarizeDetail("settings.breakPolicy", null, { enabled: true, effectiveFrom: "2026-12-01" })).toEqual({
+      text: "Gilt ab 01.12.2026",
+    });
+    expect(summarizeDetail("settings.ruleProfile", null, { withdrawn: "2027-01-01" })).toEqual({
+      text: "Geplante Änderung ab 01.01.2027 zurückgenommen",
+    });
+    expect(
+      summarizeDetail(
+        "user.update",
+        { name: "A", exemptFromAutoBreak: false },
+        { name: "A", exemptFromAutoBreak: true, exemptFromAutoBreakFrom: "2026-12-01" },
+      ),
+    ).toEqual({ text: "Ohne automatischen Pausenabzug: Nein → Ja ab 01.12.2026" });
+  });
 });
 
 describe("toAuditRowView", () => {

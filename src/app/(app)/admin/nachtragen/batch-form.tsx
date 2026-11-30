@@ -84,7 +84,6 @@ export function BatchForm({
                 label="Mitarbeiter:in"
                 htmlFor="b-user"
                 required
-                info={`Die Person, für die nachgetragen wird. Der Nachtrag wird mit Ihrer Kennung als erfassende Person protokolliert.`}
               >
                 <Select id="b-user" name="userId" required>
                   {employees.map((e) => (
@@ -137,7 +136,6 @@ export function BatchForm({
                   label="Pause von"
                   htmlFor="b-bstart"
                   required={withBreak}
-                  info={`Wird als eigener Pausen-Eintrag erfasst und von der Arbeitszeit abgezogen.`}
                 >
                   <Input
                     id="b-bstart"
@@ -172,19 +170,16 @@ export function BatchForm({
                 name="onlyContractedDays"
                 label="Nur vertragliche Arbeitstage"
                 defaultChecked
-                info="Überspringt Tage, an denen laut Arbeitszeitmodell keine Sollzeit besteht (z. B. Wochenenden, Teilzeit-freie Tage)."
               />
               <Toggle
                 name="skipHolidays"
                 label="Feiertage überspringen"
                 defaultChecked
-                info="Ganze gesetzliche und firmenfreie Feiertage werden nicht nachgetragen."
               />
               <Toggle
                 name="skipAbsences"
                 label="Abwesenheiten überspringen"
                 defaultChecked
-                info="Tage mit genehmigtem Urlaub oder erfasster Krankheit werden nicht nachgetragen."
               />
             </fieldset>
 
@@ -370,7 +365,7 @@ function Toggle({
 }: {
   name: string;
   label: string;
-  info: string;
+  info?: string;
   defaultChecked?: boolean;
 }) {
   return (
@@ -383,7 +378,7 @@ function Toggle({
       />
       <span className="inline-flex items-center gap-1">
         {label}
-        <InfoHint>{info}</InfoHint>
+        {info && <InfoHint>{info}</InfoHint>}
       </span>
     </label>
   );

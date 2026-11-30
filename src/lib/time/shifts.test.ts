@@ -7,16 +7,12 @@ import type { EntryInput, ScheduleInput } from "./types";
 // Every case here was reported as FULLY COMPLIANT by the old day-clipped checks.
 
 const RULES: ArbZgRules = {
-  capMode: "DAILY",
   maxHoursPerDay: 10,
-  standardHoursPerDay: 8,
-  maxHoursPerWeek: 48,
   break1AfterHours: 6,
   break1Minutes: 30,
   break2AfterHours: 9,
   break2Minutes: 45,
   minRestHours: 11,
-  blockOnViolation: false,
 };
 
 const SCHEDULE: ScheduleInput[] = [

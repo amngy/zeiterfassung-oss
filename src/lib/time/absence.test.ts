@@ -297,3 +297,35 @@ describe("absence kinds (#21) — how each books a day", () => {
     expect(map.get("2026-07-21")?.kind).toBe("SICK");
   });
 });
+
+describe("hours-based absence (§616 BGB: doctor, authority)", () => {
+  const anna = fullTimeSchedule();
+  const asOf = berlin("2026-07-01", "00:00");
+
+  it("tops the day up by the hours, not by a share of it", () => {
+    const absences = absenceDayMap([
+      { kind: "SPECIAL_LEAVE", fromKey: "2026-06-15", toKey: "2026-06-15", hours: 2 },
+    ]);
+    const entries = [work(berlin("2026-06-15", "08:00"), berlin("2026-06-15", "14:00"))];
+    const d = summarizeDay("2026-06-15", entries, anna, { asOf, absences });
+    expect(d.absenceMs).toBe(2 * 3_600_000);
+    expect(d.balanceMs).toBe(0); // 6 h worked + 2 h credited = 8 h Soll
+  });
+
+  it("never credits past the Soll", () => {
+    const absences = absenceDayMap([
+      { kind: "CIVIC_DUTY", fromKey: "2026-06-15", toKey: "2026-06-15", hours: 3 },
+    ]);
+    const entries = [work(berlin("2026-06-15", "08:00"), berlin("2026-06-15", "15:00"))];
+    const d = summarizeDay("2026-06-15", entries, anna, { asOf, absences });
+    expect(d.absenceMs).toBe(1 * 3_600_000);
+  });
+
+  it("gives way to a day-based absence on the same day", () => {
+    const map = absenceDayMap([
+      { kind: "SPECIAL_LEAVE", fromKey: "2026-06-15", toKey: "2026-06-15", hours: 2 },
+      { kind: "VACATION", fromKey: "2026-06-15", toKey: "2026-06-15" },
+    ]);
+    expect(map.get("2026-06-15")).toEqual({ kind: "VACATION", fraction: 1 });
+  });
+});

@@ -22,9 +22,6 @@ export const authConfig = {
       const isLoggedIn = !!auth?.user;
       const isAdmin = auth?.user?.role === "ADMIN";
 
-      // The design preview is a public, data-free demo page.
-      if (path.startsWith("/design")) return true;
-
       if (path.startsWith("/login")) {
         if (isLoggedIn) {
           return Response.redirect(new URL("/dashboard", nextUrl));

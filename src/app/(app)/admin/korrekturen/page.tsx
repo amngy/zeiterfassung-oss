@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { requireAdmin } from "@/lib/session";
+import { OWN_DECISION_MESSAGE, otherActingAdmins } from "@/lib/four-eyes";
 import { getPendingCorrections } from "@/lib/corrections";
 import { getAppSettings } from "@/lib/settings";
 import { findRemoteReviewFlags } from "@/lib/punch-review";
 import { findMinijobRecordingIssues } from "@/lib/minijob-deadline";
-import { prisma } from "@/lib/db";
 import {
   addDaysToKey,
   berlinDayKey,
@@ -35,15 +35,19 @@ function proposed(start: Date | null, end: Date | null): string {
   return `${formatDayKey(berlinDayKey(start))}, ${formatClock(start)}–${formatClock(end)}`;
 }
 
+function span(start: Date, end: Date | null): string {
+  return `${formatClock(start)}–${end ? formatClock(end) : "offen"}`;
+}
+
 export default async function AdminCorrectionsPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  const othersCanDecide = (await otherActingAdmins(admin.id)) > 0;
   const todayKey = berlinDayKey(new Date());
-  const [pending, settings, flags, minijobAccounts, recording] = await Promise.all([
+  const [pending, settings, flags, recording] = await Promise.all([
     getPendingCorrections(),
     getAppSettings(),
     // Two months back: old enough to catch a month-end review, short enough to stay cheap.
     findRemoteReviewFlags({ fromKey: addDaysToKey(todayKey, -61), toKey: todayKey }),
-    prisma.user.count({ where: { isMinijob: true, active: true } }),
     findMinijobRecordingIssues({ fromKey: addDaysToKey(todayKey, -61), toKey: todayKey }),
   ]);
   const threshold = settings.punchPolicy.reviewRemoteOvertimeMinutes;
@@ -62,7 +66,7 @@ export default async function AdminCorrectionsPage() {
         </p>
       </header>
 
-      {threshold > 0 && (
+      {threshold > 0 && openFlags.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-1.5 text-base">
@@ -72,10 +76,7 @@ export default async function AdminCorrectionsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {openFlags.length === 0 ? (
-              <p className="text-sm text-muted">Nichts zu prüfen.</p>
-            ) : (
-              <ul className="space-y-2">
+            <ul className="space-y-2">
                 {openFlags.map((f) => (
                   <li
                     key={f.eventId}
@@ -108,13 +109,12 @@ export default async function AdminCorrectionsPage() {
                     </div>
                   </li>
                 ))}
-              </ul>
-            )}
+            </ul>
           </CardContent>
         </Card>
       )}
 
-      {(minijobAccounts > 0 || recording.length > 0) && (
+      {recording.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-1.5 text-base">
@@ -128,10 +128,7 @@ export default async function AdminCorrectionsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {recording.length === 0 ? (
-              <p className="text-sm text-muted">Alle Minijob-Zeiten sind fristgerecht erfasst.</p>
-            ) : (
-              <ul className="space-y-2">
+            <ul className="space-y-2">
                 {recording.map((r) => (
                   <li
                     key={r.entryId}
@@ -154,8 +151,7 @@ export default async function AdminCorrectionsPage() {
                     </Link>
                   </li>
                 ))}
-              </ul>
-            )}
+            </ul>
           </CardContent>
         </Card>
       )}
@@ -180,29 +176,43 @@ export default async function AdminCorrectionsPage() {
                 <CardDescription>{r.user.email}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-1 text-sm">
-                <p>
-                  <span className="text-muted">Vorgeschlagen: </span>
-                  <span className="font-medium text-ink">
-                    {r.proposedType === "BREAK" ? "Pause" : "Arbeit"} ·{" "}
-                    {proposed(r.proposedStart, r.proposedEnd)}
-                  </span>
-                </p>
-                {r.proposedType === "WORK" && (
+                {r.current && (
                   <p>
-                    <span className="text-muted">Pause: </span>
-                    {r.breakDeclared === null ? (
-                      <span className="text-muted">keine Angabe</span>
-                    ) : r.breakDeclared ? (
-                      <span className="font-medium text-ink">
-                        ja · {proposed(r.proposedBreakStart, r.proposedBreakEnd)}
-                      </span>
-                    ) : (
-                      <span className="font-medium text-ink">
-                        nein — laut Angabe wurde keine Pause gemacht
-                      </span>
+                    <span className="text-muted">Bisher: </span>
+                    <span className="text-ink">
+                      {r.current.type === "BREAK" ? "Pause" : "Arbeit"} ·{" "}
+                      {formatDayKey(berlinDayKey(r.current.start))}, {span(r.current.start, r.current.end)}
+                      {r.current.type === "WORK" &&
+                        ` · Pause: ${
+                          r.current.noBreak
+                            ? "keine (bestätigt)"
+                            : r.current.breaks.length === 0
+                              ? "keine erfasst"
+                              : r.current.breaks.map((b) => span(b.start, b.end)).join(", ")
+                        }`}
+                    </span>
+                    {!r.current.stillCurrent && (
+                      <Badge tone="danger" className="ml-2">inzwischen geändert</Badge>
                     )}
                   </p>
                 )}
+                <p>
+                  <span className="text-muted">{r.current ? "Neu: " : "Nachtrag: "}</span>
+                  <span className="font-medium text-ink">
+                    {r.proposedType === "BREAK" ? "Pause" : "Arbeit"} ·{" "}
+                    {proposed(r.proposedStart, r.proposedEnd)}
+                    {r.proposedType === "WORK" &&
+                      ` · Pause: ${
+                        r.breakDeclared === null
+                          ? "keine Angabe"
+                          : r.breakDeclared
+                            ? r.proposedBreakStart && r.proposedBreakEnd
+                              ? span(r.proposedBreakStart, r.proposedBreakEnd)
+                              : "ja"
+                            : "keine"
+                      }`}
+                  </span>
+                </p>
                 <p>
                   <span className="text-muted">Grund: </span>
                   <span className="text-ink">{r.reason}</span>
@@ -211,7 +221,11 @@ export default async function AdminCorrectionsPage() {
                   Eingereicht am {formatDayKey(berlinDayKey(r.createdAt))} um{" "}
                   {formatClock(r.createdAt)}
                 </p>
-                <CorrectionDecision correctionId={r.id} />
+                {r.userId === admin.id && othersCanDecide ? (
+                  <p className="mt-3 text-xs text-muted">{OWN_DECISION_MESSAGE}</p>
+                ) : (
+                  <CorrectionDecision correctionId={r.id} />
+                )}
               </CardContent>
             </Card>
           ))}

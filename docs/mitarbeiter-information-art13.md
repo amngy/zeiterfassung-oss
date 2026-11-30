@@ -21,9 +21,17 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
   Arbeitszeitmodell (Wochentage und Stunden), Bundesland (für Feiertage).
 - **Sondermerkmale**, soweit für gesetzliche Ansprüche erforderlich: Geburtsdatum
   (Jugendarbeitsschutz), Schwerbehinderung (Zusatzurlaub), Minijob-Status.
-- **Arbeitszeiten:** Beginn, Ende, Pausen, Korrekturen samt Begründung;
-  [nur falls genutzt:] Buchungen im Arbeitszeitkonto (Anfangssaldo, Auszahlung,
-  Verfall, Korrektur) samt Begründung.
+- **Arbeitszeiten:** Beginn, Ende, Pausen, Korrekturen samt Begründung und Ihrer
+  Angabe, ob und wann Sie eine Pause gemacht haben; [nur falls genutzt:]
+  Buchungen im Arbeitszeitkonto (Anfangssaldo, Auszahlung, Verfall, Korrektur)
+  samt Begründung.
+- **Pausenautomatik** [nur falls aktiviert]: Ist an einem Tag weniger Pause
+  erfasst, als § 4 ArbZG verlangt, wird bei der Berechnung eine Pause angesetzt —
+  höchstens so viel, dass die Arbeitszeit nicht unter die Schwelle fällt, ab der
+  die Pause Pflicht ist (z. B. 6:05 Std. → 6:00 Std.). Ihre erfassten Zeiten
+  werden dabei **nicht** verändert; der Tag zeigt einen Hinweis. Haben Sie
+  tatsächlich ohne Pause gearbeitet, geben Sie das in einer Korrektur an: Nach
+  Genehmigung wird für diese Schicht nichts abgezogen.
 - **Erfassungsweg je Stempelung:** wie ein Beginn oder Ende erfasst wurde
   (z. B. „Browser“, „QR-Code“ oder PIN am Terminal, dann mit dessen Bezeichnung wie
   „Eingang“). [Nur falls aktiviert:] zusätzlich der grob erkannte
@@ -40,19 +48,37 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
 - **Abwesenheiten:** Urlaub und Krankheitstage. Bei Krankheit wird lediglich
   vermerkt, **ob** eine AU-Bescheinigung vorliegt — **keine** Diagnosen oder
   Gesundheitsdetails. Außerdem, soweit beantragt oder eingetragen:
-  Sonderurlaub, Fortbildung, Dienstreise, Freizeitausgleich, unbezahlter Urlaub,
-  Elternzeit, Mutterschutz und „Kind krank“ — jeweils nur Art und Zeitraum, ohne
-  Angaben zum Kind oder zu Befunden.
+  Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde,
+  Freizeitausgleich, unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“
+  und Pflege — jeweils nur Art, Zeitraum (ggf. Stunden) und Ihre Notiz, ohne
+  Angaben zum Kind, zur gepflegten Person oder zu Befunden. Anträge für
+  zurückliegende Tage werden als „nachträglich“ gekennzeichnet und brauchen eine
+  Begründung.
+- **Urlaubskonto je Jahr:** Ihr Anspruch, Buchungen wie Übertrag, zusätzliche
+  Tage, Kürzung, Abgeltung oder Verfall (jeweils mit Begründung) und der
+  Zeitpunkt, zu dem wir Sie auf Ihren Resturlaub und dessen Verfall hingewiesen
+  haben (Hinweisschreiben).
+- **Auswertungen:** Die Verwaltung sieht Ihre Zeiten auch zusammengefasst je
+  Monat und je Woche: gearbeitete Stunden, Saldo, Verhältnis zur Sollzeit und
+  die Zahl der Abwesenheitstage (Urlaub, Krankheit, Sonstige). Das dient der
+  Einhaltung der Arbeitszeitgrenzen und der Führung von Zeit- und Urlaubskonto.
+  Krankheitstage werden gezählt, damit die Fristen der Entgeltfortzahlung (§ 3
+  EFZG) und das betriebliche Eingliederungsmanagement (§ 167 Abs. 2 SGB IX)
+  eingehalten werden können.
 
 Es erfolgt **keine** biometrische Erfassung, **keine** Standortverfolgung und
 **keine** Leistungsbewertung. Der Gerätetyp wird nicht zu Profilen ausgewertet.
+[Falls ein Betriebsrat besteht:] Erfassung und Auswertungen sind in der
+Betriebsvereinbarung vom [Datum] geregelt (§ 87 Abs. 1 Nr. 6 BetrVG).
 
 ## Wozu und auf welcher Rechtsgrundlage?
 
 Zweck ist die ordnungsgemäße Erfassung und Abrechnung der Arbeitszeit sowie die
 Urlaubs- und Abwesenheitsverwaltung. Rechtsgrundlagen sind § 26 Abs. 1 BDSG
 i. V. m. Art. 6 Abs. 1 lit. b/f DSGVO sowie Art. 6 Abs. 1 lit. c DSGVO (gesetzliche
-Aufzeichnungspflichten nach ArbZG und MiLoG). Die Verarbeitung erfolgt **nicht**
+Aufzeichnungspflichten nach ArbZG und MiLoG). Für die Angabe, dass Sie
+arbeitsunfähig waren (ein Gesundheitsdatum), gilt zusätzlich Art. 9 Abs. 2
+lit. b DSGVO i. V. m. § 26 Abs. 3 BDSG. Die Verarbeitung erfolgt **nicht**
 auf Grundlage Ihrer Einwilligung.
 
 ## Wer hat Zugriff?
@@ -66,7 +92,8 @@ Lohnabrechnung erforderlich ist.
 
 So lange, wie gesetzliche Aufbewahrungsfristen es verlangen (Arbeitszeitnachweise
 ≥ 2 Jahre; sozialversicherungs-/lohnsteuerrechtlich teils länger), gerechnet ab
-Ende des Kalenderjahres. Danach werden die Daten gelöscht; das Konto
+Ende des Kalenderjahres. Danach werden die Daten gelöscht — auch das
+Urlaubskonto der betroffenen Jahre; das Konto
 ausgeschiedener Beschäftigter wird anonymisiert. Der Gerätetyp einer Stempelung wird
 schon nach [3] Monaten entfernt.
 

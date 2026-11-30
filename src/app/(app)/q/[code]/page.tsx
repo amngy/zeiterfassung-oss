@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ABSENCE_LABEL } from "@/lib/time/absence-kinds";
 import Link from "next/link";
 import { QrCode } from "lucide-react";
 import { requireUser } from "@/lib/session";
@@ -53,7 +54,7 @@ export default async function QrPunchPage({ params }: { params: Promise<{ code: 
         expectedMs={today.day.expectedMs}
         absenceMs={today.day.absenceMs}
         absenceLabel={
-          today.day.absence ? (today.day.absence.kind === "SICK" ? "Krank" : "Urlaub") : null
+          today.day.absence ? ABSENCE_LABEL[today.day.absence.kind] : null
         }
         renderAtISO={asOf.toISOString()}
         dayEndsAtISO={berlinDayRange(berlinDayKey(asOf)).end.toISOString()}

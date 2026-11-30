@@ -105,11 +105,15 @@ export function resolveAutoBreak(
  * `workedMs` is the working time AS RECORDED — presence minus the breaks that
  * were actually booked — and `recordedBreakMs` is that booked break time.
  *
- * The band is resolved against the working time that REMAINS once the break is
- * out of it, because that is the figure §4 attaches to. Taking the 45-minute
- * band off a 9:10 day would otherwise deduct a quarter of an hour more than the
- * law asks for: the day is only 8:25 long once a break has been subtracted, and
- * 8:25 requires 30 minutes, not 45.
+ * SLIDING, never past the threshold. §4 ArbZG attaches the break to working
+ * time, and §2(1) defines working time WITHOUT the breaks. So a deduction that
+ * takes the day below the threshold that made the break owed has no basis in
+ * §4: 6:05 h minus 30 min is 5:35 h, and 5:35 h needs no break at all. The
+ * deduction therefore stops at the threshold — 6:05 → 6:00, 6:20 → 6:00, from
+ * 6:30 the full 30 min; likewise 9:40 → 9:00 and from 9:45 the full 45 min.
+ * Without that, staying five minutes longer cost 25 minutes of credited time.
+ * An automatic deduction is no proof that a break was taken (BAG 12.02.2025,
+ * 5 AZR 51/24, Rn. 15), so it takes no more than §4 can justify.
  *
  * Returns 0 whenever no break is owed, so a four-hour shift is never touched.
  */
@@ -121,17 +125,21 @@ export function autoBreakDeductionMs(
   if (!policy?.enabled || workedMs <= 0) return 0;
   if (policy.deductMissingBreak === false) return 0;
   const r = policy.rules;
-  if (workedMs / HOUR_MS <= r.break1AfterHours) return 0;
+  const first = r.break1AfterHours * HOUR_MS;
+  const second = r.break2AfterHours * HOUR_MS;
+  if (workedMs <= first) return 0;
 
   // The company's fixed break is a FLOOR on the statutory one, never a ceiling.
-  const target = (statutoryMinutes: number) =>
-    Math.max(statutoryMinutes, policy.fixedMinutes) * MIN_MS;
+  const missing = (statutoryMinutes: number) =>
+    Math.max(0, Math.max(statutoryMinutes, policy.fixedMinutes) * MIN_MS - recordedBreakMs);
 
-  const lower = Math.max(0, target(r.break1Minutes) - recordedBreakMs);
-  if ((workedMs - lower) / HOUR_MS <= r.break2AfterHours) {
-    return Math.min(lower, workedMs);
-  }
-  return Math.min(Math.max(0, target(r.break2Minutes) - recordedBreakMs), workedMs);
+  const tier1 = Math.min(missing(r.break1Minutes), workedMs - first);
+  if (workedMs - tier1 <= second) return tier1;
+
+  // Still over the second threshold after the first tier: top up towards the
+  // second tier, again only down to that threshold.
+  const tier2 = Math.min(Math.max(missing(r.break2Minutes), tier1), workedMs - second);
+  return Math.min(tier2, workedMs);
 }
 
 /**

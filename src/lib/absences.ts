@@ -9,19 +9,23 @@
 // Working-day counts are computed with the SAME expectedHours logic as overtime,
 // so a holiday or part-time day is interpreted identically everywhere.
 
-import type { Prisma } from "@prisma/client";
+import type { LeaveBookingKind, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getAppSettings } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import { holidayMapForRange, resolveRegion } from "@/lib/holidays";
+import { assertNotOwnDecision } from "@/lib/four-eyes";
 import {
   absenceDayMap,
+  averageWorkingDaysPerWeek,
   berlinDayKey,
   computeEntitlement,
   countVacationDays,
   scheduleForDay,
   ABSENCE_LABEL,
+  HOURLY_KINDS,
   REQUESTABLE_KINDS,
+  signedLeaveDays,
   type AbsenceEffect,
   type AbsenceKind,
   type AbsenceSpan,
@@ -94,22 +98,85 @@ export async function workingDaysForRange(
 
 // ── Vacation account ──────────────────────────────────────────────────────────
 
+export interface LeaveBookingView {
+  id: string;
+  kind: LeaveBookingKind;
+  days: number;
+  note: string | null;
+  createdAt: Date;
+  /** This booking is itself a counter booking for that one. */
+  reversesId: string | null;
+  /** A counter booking already cancels this one. */
+  reversed: boolean;
+}
+
 export interface VacationAccount {
   year: number;
+  /** Settled by the Jahresabschluss: the entitlement is the stored snapshot. */
+  closed: boolean;
   entitlement: EntitlementBreakdown;
+  /** Carried into this year (net of CARRY_OVER bookings). */
+  carryOver: number;
+  /** All other bookings this year, net (extra days, reductions, payout, …). */
+  otherBookings: number;
+  bookings: LeaveBookingView[];
   /** Approved vacation working-days taken this year. */
   taken: number;
   /** Pending (not yet approved) vacation working-days. */
   planned: number;
-  /** total − taken (what's left, ignoring still-pending requests). */
+  /** annual + carry-over + other bookings − taken (pending not deducted). */
   remaining: number;
-  /** total − taken − planned (safely requestable). */
+  /** remaining − planned (what can still safely be requested). */
   available: number;
   /** Approved sick working-days this year (never affects the balance). */
   sickDays: number;
   /** Approved "Kind krank" working-days this year (§ 45 SGB V; shown, not enforced). */
   childSickDays: number;
-  carryOverReminderSentAt: Date | null;
+  /** Approved Bildungsurlaub days this year (NRW: 5 a year from 10 employees). */
+  educationLeaveDays: number;
+  /** Approved care days this year (§2 PflegeZG: up to 10 a year). */
+  careLeaveDays: number;
+  /** The take-your-leave notice for THIS year, if one was given. */
+  reminder: { sentAt: Date; days: number | null } | null;
+}
+
+function yearKeys(year: number): { from: string; to: string } {
+  return { from: `${year}-01-01`, to: `${year}-12-31` };
+}
+
+/**
+ * The part of an absence that falls into `year`, in working days. A spell
+ * across New Year used to be charged in full to BOTH years; only the days of
+ * the year count, with the half-day edges that lie inside it.
+ */
+async function daysInYear(
+  a: {
+    userId: string;
+    type: AbsenceKind;
+    status: string;
+    startDate: Date;
+    endDate: Date;
+    halfDayStart: boolean;
+    halfDayEnd: boolean;
+    workingDaysCount: number;
+  },
+  year: number,
+  creditedSick: () => Promise<CreditedSickSpan[]>,
+): Promise<number> {
+  const y = yearKeys(year);
+  const fromKey = utcToDateKey(a.startDate);
+  const toKey = utcToDateKey(a.endDate);
+  if (fromKey >= y.from && toKey <= y.to) return a.workingDaysCount;
+  const part = {
+    fromKey: maxKey(fromKey, y.from),
+    toKey: minKey(toKey, y.to),
+    halfDayStart: a.halfDayStart && fromKey >= y.from,
+    halfDayEnd: a.halfDayEnd && toKey <= y.to,
+  };
+  if (a.type === "VACATION" && a.status === "APPROVED") {
+    return vacationChargeAfterCredits(a.userId, part, await creditedSick());
+  }
+  return workingDaysForRange(a.userId, part.fromKey, part.toKey, part);
 }
 
 /** Vacation account for one user in a calendar year. */
@@ -117,22 +184,19 @@ export async function getVacationAccount(
   userId: string,
   year: number,
 ): Promise<VacationAccount> {
-  // A stored per-year account wins over the User's current-year fields. Without
-  // this, opening 2026 after the calendar rolled into 2027 showed 2027's
-  // entitlement — every historical leave account was retroactively wrong.
-  const stored = await prisma.vacationYear.findUnique({
-    where: { userId_year: { userId, year } },
-  });
-
-  const [user, schedules, settings] = await Promise.all([
+  const y = yearKeys(year);
+  const [snapshot, reminder, bookingRows, user, schedules, settings] = await Promise.all([
+    prisma.vacationYear.findUnique({ where: { userId_year: { userId, year } } }),
+    prisma.leaveReminder.findUnique({ where: { userId_year: { userId, year } } }),
+    prisma.leaveBooking.findMany({
+      where: { userId, year },
+      orderBy: { createdAt: "asc" },
+      include: { reversedBy: { select: { id: true } } },
+    }),
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
         vacationDaysPerYear: true,
-        statutoryVacationDays: true,
-        additionalVacationDays: true,
-        vacationCarryOverDays: true,
-        carryOverReminderSentAt: true,
         birthDate: true,
         isSchwerbehindert: true,
         schwerbehindertFrom: true,
@@ -145,25 +209,29 @@ export async function getVacationAccount(
     getAppSettings(),
   ]);
 
-  // Schedule representative of the year (its first day; fall back to the earliest
-  // schedule when employment began mid-year). Drives the working-week pro-rating.
-  const yearSchedule =
-    scheduleForDay(schedules, `${year}-01-01`) ?? schedules[0] ?? null;
+  const bookings: LeaveBookingView[] = bookingRows.map((b) => ({
+    id: b.id,
+    kind: b.kind,
+    days: b.days,
+    note: b.note,
+    createdAt: b.createdAt,
+    reversesId: b.reversesId,
+    reversed: !!b.reversedBy,
+  }));
+  const carryOver = round2(bookings.filter((b) => b.kind === "CARRY_OVER").reduce((s, b) => s + b.days, 0));
+  const otherBookings = round2(bookings.filter((b) => b.kind !== "CARRY_OVER").reduce((s, b) => s + b.days, 0));
 
-  const entitlement = computeEntitlement({
+  // The contract states days at a 5-day week; scale them to the days actually
+  // worked, averaged over the year's schedule periods (BAG 9 AZR 53/14).
+  const workingDays = averageWorkingDaysPerWeek(schedules, year);
+  const yearSchedule = scheduleForDay(schedules, y.from, true);
+  const computed = computeEntitlement({
     year,
-    // Precedence: the stored per-year account, then the employee's split
-    // fields, then the legacy lumped figure split on read (which reproduces the
-    // pre-split total exactly, so untouched rows never move).
-    statutoryDays: stored?.statutoryDays ?? user.statutoryVacationDays,
-    additionalDays: stored?.additionalDays ?? user.additionalVacationDays,
-    contractualDays: user.vacationDaysPerYear,
-    carryOverDays: stored?.carryOverDays ?? user.vacationCarryOverDays,
-    carryOverCutoff: {
-      month: settings.carryOverCutoffMonth,
-      day: settings.carryOverCutoffDay,
-    },
-    carryOverReminderSentAt: stored?.reminderSentAt ?? user.carryOverReminderSentAt,
+    contractualDays: (user.vacationDaysPerYear * workingDays) / 5,
+    workingDaysPerWeek: workingDays,
+    carryOverDays: carryOver,
+    carryOverCutoff: { month: settings.carryOverCutoffMonth, day: settings.carryOverCutoffDay },
+    carryOverReminderSentAt: reminder?.sentAt ?? null,
     asOf: new Date(),
     hoursByWeekday:
       yearSchedule?.hours ?? { mon: 0, tue: 0, wed: 0, thu: 0, fri: 0, sat: 0, sun: 0 },
@@ -175,45 +243,82 @@ export async function getVacationAccount(
     ageAtYearStart: ageOnJan1(user.birthDate, year),
   });
 
-  const yearStart = dateKeyToUtc(`${year}-01-01`);
-  const yearEnd = dateKeyToUtc(`${year}-12-31`);
+  // A closed year keeps the entitlement it was settled with.
+  const closed = !!snapshot?.closedAt;
+  const entitlement: EntitlementBreakdown = closed
+    ? (() => {
+        const annual = round2(snapshot!.statutoryDays + snapshot!.additionalDays + snapshot!.disabilityBonusDays);
+        return {
+          ...computed,
+          statutory: snapshot!.statutoryDays,
+          additional: snapshot!.additionalDays,
+          proRated: round2(snapshot!.statutoryDays + snapshot!.additionalDays),
+          schwerbehindertBonus: snapshot!.disabilityBonusDays,
+          annual,
+          total: round2(annual + carryOver),
+        };
+      })()
+    : computed;
+
   const absences = await prisma.absence.findMany({
     where: {
       userId,
       status: { in: ["PENDING", "APPROVED"] },
       // Overlaps the year (an absence may straddle a year boundary).
-      startDate: { lte: yearEnd },
-      endDate: { gte: yearStart },
+      startDate: { lte: dateKeyToUtc(y.to) },
+      endDate: { gte: dateKeyToUtc(y.from) },
     },
-    select: { type: true, status: true, workingDaysCount: true },
+    select: {
+      userId: true,
+      type: true,
+      status: true,
+      startDate: true,
+      endDate: true,
+      halfDayStart: true,
+      halfDayEnd: true,
+      workingDaysCount: true,
+    },
   });
+
+  let credited: Promise<CreditedSickSpan[]> | null = null;
+  const creditedSick = () => (credited ??= loadCreditedSickSpans(userId));
 
   let taken = 0;
   let planned = 0;
   let sickDays = 0;
   let childSickDays = 0;
+  let educationLeaveDays = 0;
+  let careLeaveDays = 0;
   for (const a of absences) {
+    const days = await daysInYear(a, year, creditedSick);
     if (a.type === "VACATION") {
-      if (a.status === "APPROVED") taken += a.workingDaysCount;
-      else planned += a.workingDaysCount;
-    } else if (a.type === "SICK" && a.status === "APPROVED") {
-      sickDays += a.workingDaysCount;
-    } else if (a.type === "CHILD_SICK" && a.status === "APPROVED") {
-      childSickDays += a.workingDaysCount;
+      if (a.status === "APPROVED") taken += days;
+      else planned += days;
+    } else if (a.status === "APPROVED") {
+      if (a.type === "SICK") sickDays += days;
+      else if (a.type === "CHILD_SICK") childSickDays += days;
+      else if (a.type === "EDUCATION_LEAVE") educationLeaveDays += days;
+      else if (a.type === "CARE_LEAVE") careLeaveDays += days;
     }
   }
 
-  const remaining = round2(entitlement.total - taken);
+  const remaining = round2(entitlement.annual + carryOver + otherBookings - taken);
   return {
     year,
+    closed,
     entitlement,
+    carryOver,
+    otherBookings,
+    bookings,
     taken: round2(taken),
     planned: round2(planned),
     remaining,
     available: round2(remaining - planned),
     sickDays: round2(sickDays),
     childSickDays: round2(childSickDays),
-    carryOverReminderSentAt: user.carryOverReminderSentAt,
+    educationLeaveDays: round2(educationLeaveDays),
+    careLeaveDays: round2(careLeaveDays),
+    reminder: reminder ? { sentAt: reminder.sentAt, days: reminder.days } : null,
   };
 }
 
@@ -269,8 +374,39 @@ function assertSaneRange(fromKey: string, toKey: string): void {
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
 /**
+ * Validate a paid-hours request (§616 BGB and the like): one working day, a
+ * kind that can be taken in hours, a sensible number of hours. Null when the
+ * absence is day-based.
+ */
+async function normaliseHours(
+  userId: string,
+  type: AbsenceKind,
+  fromKey: string,
+  toKey: string,
+  hours: number | null | undefined,
+): Promise<number | null> {
+  if (hours == null || hours === 0) return null;
+  if (!HOURLY_KINDS.includes(type)) {
+    throw new AbsenceError(`${ABSENCE_LABEL[type]} wird in ganzen oder halben Tagen erfasst, nicht in Stunden.`);
+  }
+  if (fromKey !== toKey) throw new AbsenceError("Stunden gelten für genau einen Tag.");
+  if (!(hours > 0 && hours <= 12)) throw new AbsenceError("Bitte zwischen 0,25 und 12 Stunden angeben.");
+  if ((await workingDaysForRange(userId, fromKey, toKey)) <= 0) {
+    throw new AbsenceError("An diesem Tag ist keine Arbeitszeit vorgesehen.");
+  }
+  return Math.round(hours * 4) / 4;
+}
+
+/**
  * Employee (or admin on their behalf) requests leave or another requestable
  * absence (Sonderurlaub, Fortbildung, …). Stays PENDING until decided.
+ *
+ * Leave is granted for the future (§7 BUrlG). A day that has already passed
+ * can still be booked by agreement — the request then has to say why, and the
+ * approver sees it marked as „nachträglich“.
+ *
+ * Returns the days it consumes and, for leave, what is left to request
+ * afterwards (negative = it exceeds the balance; the approver decides).
  */
 export async function createAbsenceRequest(args: {
   type: AbsenceKind;
@@ -280,14 +416,24 @@ export async function createAbsenceRequest(args: {
   toKey: string;
   halfDayStart: boolean;
   halfDayEnd: boolean;
+  hours?: number | null;
   note?: string;
-}): Promise<void> {
-  const { type, userId, requestedById, fromKey, toKey, halfDayStart, halfDayEnd, note } = args;
+}): Promise<{ days: number; available: number | null }> {
+  const { type, userId, requestedById, fromKey, toKey, note } = args;
   if (!REQUESTABLE_KINDS.includes(type)) throw new AbsenceError("Diese Abwesenheit wird nicht beantragt.");
   assertSaneRange(fromKey, toKey);
 
-  const days = await workingDaysForRange(userId, fromKey, toKey, { halfDayStart, halfDayEnd });
-  if (days <= 0) {
+  if (fromKey < berlinDayKey(new Date()) && (note ?? "").trim().length < 3) {
+    throw new AbsenceError(
+      "Für zurückliegende Tage bitte unter „Anmerkung“ kurz begründen, warum nachträglich beantragt wird.",
+    );
+  }
+
+  const hours = await normaliseHours(userId, type, fromKey, toKey, args.hours);
+  const halfDayStart = hours ? false : args.halfDayStart;
+  const halfDayEnd = hours ? false : args.halfDayEnd;
+  const days = hours ? 0 : await workingDaysForRange(userId, fromKey, toKey, { halfDayStart, halfDayEnd });
+  if (!hours && days <= 0) {
     throw new AbsenceError(
       "In diesem Zeitraum liegen keine Arbeitstage (nur Wochenende/Feiertage).",
     );
@@ -305,6 +451,7 @@ export async function createAbsenceRequest(args: {
         endDate: dateKeyToUtc(toKey),
         halfDayStart,
         halfDayEnd,
+        hours,
         workingDaysCount: days,
         status: "PENDING",
         note: note ?? null,
@@ -316,10 +463,16 @@ export async function createAbsenceRequest(args: {
       action: type === "VACATION" ? "absence.vacation.request" : "absence.request",
       targetType: "Absence",
       targetId: created.id,
-      newValue: { type, from: fromKey, to: toKey, days, halfDayStart, halfDayEnd },
+      newValue: { type, from: fromKey, to: toKey, days, hours, halfDayStart, halfDayEnd },
       reason: note ?? null,
     });
   });
+
+  const available =
+    type === "VACATION"
+      ? (await getVacationAccount(userId, Number(fromKey.slice(0, 4)))).available
+      : null;
+  return { days, available };
 }
 
 /** Record sick leave. A recorded fact → APPROVED immediately; never deducts vacation. */
@@ -392,11 +545,12 @@ export async function decideAbsence(args: {
   const absence = await prisma.absence.findUnique({ where: { id: absenceId } });
   if (!absence) throw new AbsenceError("Antrag nicht gefunden.");
   if (absence.status !== "PENDING") throw new AbsenceError("Antrag wurde bereits entschieden.");
+  const { selfDecided } = await assertNotOwnDecision(decidedById, absence.userId, (m) => new AbsenceError(m));
 
   // Recompute the consumed days at decision time so a schedule/holiday change
   // since the request is reflected in the approved figure.
   let days = absence.workingDaysCount;
-  if (approve) {
+  if (approve && absence.hours == null) {
     days = await workingDaysForRange(
       absence.userId,
       utcToDateKey(absence.startDate),
@@ -423,7 +577,7 @@ export async function decideAbsence(args: {
       targetType: "Absence",
       targetId: absenceId,
       oldValue: { status: absence.status, days: absence.workingDaysCount },
-      newValue: { status: approve ? "APPROVED" : "REJECTED", days },
+      newValue: { status: approve ? "APPROVED" : "REJECTED", days, ...(selfDecided ? { selfDecided } : {}) },
     });
   });
 }
@@ -539,7 +693,9 @@ export async function creditBackSick(args: {
 
 /**
  * Admin records an absence directly for an employee. The admin's entry is the
- * decision, so it is created APPROVED (vacation booked, or sick recorded).
+ * decision, so it is created APPROVED (vacation booked, or sick recorded). A
+ * sick spell with the AU on file that falls into approved leave is credited
+ * back at once (§9 BUrlG).
  */
 export async function adminCreateAbsence(args: {
   userId: string;
@@ -549,23 +705,27 @@ export async function adminCreateAbsence(args: {
   toKey: string;
   halfDayStart?: boolean;
   halfDayEnd?: boolean;
+  hours?: number | null;
   sickNoteOnFile?: boolean;
   note?: string;
 }): Promise<void> {
   const { userId, actorId, type, fromKey, toKey } = args;
   assertSaneRange(fromKey, toKey);
+  const { selfDecided } = await assertNotOwnDecision(actorId, userId, (m) => new AbsenceError(m));
   if (await findOverlap(userId, type, fromKey, toKey)) {
     throw new AbsenceError(overlapMessage(type));
   }
-  const halfDayStart = type !== "SICK" ? !!args.halfDayStart : false;
-  const halfDayEnd = type !== "SICK" ? !!args.halfDayEnd : false;
-  const days = await workingDaysForRange(userId, fromKey, toKey, { halfDayStart, halfDayEnd });
-  if (type !== "SICK" && days <= 0) {
+  const hours = await normaliseHours(userId, type, fromKey, toKey, args.hours);
+  const halfDayStart = type !== "SICK" && !hours ? !!args.halfDayStart : false;
+  const halfDayEnd = type !== "SICK" && !hours ? !!args.halfDayEnd : false;
+  const days = hours ? 0 : await workingDaysForRange(userId, fromKey, toKey, { halfDayStart, halfDayEnd });
+  if (type !== "SICK" && !hours && days <= 0) {
     throw new AbsenceError("In diesem Zeitraum liegen keine Arbeitstage.");
   }
+  const sickNoteOnFile = type === "SICK" ? !!args.sickNoteOnFile : false;
 
-  await prisma.$transaction(async (tx) => {
-    const created = await tx.absence.create({
+  const created = await prisma.$transaction(async (tx) => {
+    const row = await tx.absence.create({
       data: {
         userId,
         type,
@@ -573,9 +733,10 @@ export async function adminCreateAbsence(args: {
         endDate: dateKeyToUtc(toKey),
         halfDayStart,
         halfDayEnd,
+        hours,
         workingDaysCount: days,
         status: "APPROVED",
-        sickNoteOnFile: type === "SICK" ? !!args.sickNoteOnFile : false,
+        sickNoteOnFile,
         note: args.note ?? null,
         createdById: actorId,
         decidedById: actorId,
@@ -591,23 +752,69 @@ export async function adminCreateAbsence(args: {
             ? "absence.admin.sick"
             : "absence.admin.create",
       targetType: "Absence",
-      targetId: created.id,
-      newValue: { for: userId, type, from: fromKey, to: toKey, days },
+      targetId: row.id,
+      newValue: { for: userId, type, from: fromKey, to: toKey, days, hours, ...(selfDecided ? { selfDecided } : {}) },
       reason: args.note ?? null,
     });
+    return row;
   });
+
+  if (sickNoteOnFile) await creditSickIfOverlapping(created.id, actorId);
 }
 
-/** Admin sets an employee's entitlement, carry-over and disability status. */
+/**
+ * §9 BUrlG: certified sick days inside approved leave do not count as leave.
+ * Credits them if the spell overlaps approved leave and was not credited yet;
+ * does nothing otherwise.
+ */
+async function creditSickIfOverlapping(sickId: string, actorId: string): Promise<boolean> {
+  try {
+    await creditBackSick({ sickId, actorId });
+    return true;
+  } catch (e) {
+    if (e instanceof AbsenceError) return false;
+    throw e;
+  }
+}
+
+/**
+ * "AU liegt vor" in one step: records that the doctor's note (eAU) is on file
+ * and, if the spell falls into approved leave, credits those days back at once
+ * — §9 BUrlG makes that credit mandatory, so there is nothing to decide.
+ */
+export async function confirmSickNote(args: { sickId: string; actorId: string }): Promise<{ credited: boolean }> {
+  const { sickId, actorId } = args;
+  const sick = await prisma.absence.findUnique({ where: { id: sickId } });
+  if (!sick || sick.type !== "SICK") throw new AbsenceError("Krankmeldung nicht gefunden.");
+  if (!sick.sickNoteOnFile) {
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.absence.updateMany({
+        where: { id: sickId, sickNoteOnFile: false },
+        data: { sickNoteOnFile: true },
+      });
+      if (claimed.count === 0) return;
+      await writeAudit(tx, {
+        actorUserId: actorId,
+        action: "absence.sicknote.confirm",
+        targetType: "Absence",
+        targetId: sickId,
+        oldValue: { sickNoteOnFile: false },
+        newValue: { sickNoteOnFile: true },
+      });
+    });
+  }
+  return { credited: sick.creditedBackFromVacation ? false : await creditSickIfOverlapping(sickId, actorId) };
+}
+
+/**
+ * Admin sets an employee's contractual leave (days at a 5-day week) and their
+ * Schwerbehinderung status. One-off days, reductions and carry-over are
+ * per-year bookings (bookLeave) — never edits of the contract value.
+ */
 export async function setEntitlement(args: {
   userId: string;
   actorId: string;
   vacationDaysPerYear: number;
-  vacationCarryOverDays: number;
-  /** Gesetzlicher Mindesturlaub (BUrlG §3). Undefined → leave as stored. */
-  statutoryVacationDays?: number;
-  /** Zusätzliche vertragliche Tage. Undefined → leave as stored. */
-  additionalVacationDays?: number;
   isSchwerbehindert: boolean;
   schwerbehindertFrom?: string;
   schwerbehindertTo?: string;
@@ -617,35 +824,22 @@ export async function setEntitlement(args: {
     where: { id: userId },
     select: {
       vacationDaysPerYear: true,
-      statutoryVacationDays: true,
-      additionalVacationDays: true,
-      vacationCarryOverDays: true,
       isSchwerbehindert: true,
       schwerbehindertFrom: true,
       schwerbehindertTo: true,
     },
   });
-
-  // Keep the legacy lumped field in step with the split so exports, older code
-  // paths and anything reading `vacationDaysPerYear` stay consistent.
-  const statutory = args.statutoryVacationDays ?? before.statutoryVacationDays ?? null;
-  const additional = args.additionalVacationDays ?? before.additionalVacationDays ?? null;
-  const lumped =
-    statutory != null || additional != null
-      ? (statutory ?? 0) + (additional ?? 0)
-      : args.vacationDaysPerYear;
+  const from = args.schwerbehindertFrom ? dateKeyToUtc(args.schwerbehindertFrom) : null;
+  const to = args.schwerbehindertTo ? dateKeyToUtc(args.schwerbehindertTo) : null;
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: userId },
       data: {
-        vacationDaysPerYear: lumped,
-        statutoryVacationDays: statutory,
-        additionalVacationDays: additional,
-        vacationCarryOverDays: args.vacationCarryOverDays,
+        vacationDaysPerYear: args.vacationDaysPerYear,
         isSchwerbehindert: args.isSchwerbehindert,
-        schwerbehindertFrom: args.schwerbehindertFrom ? dateKeyToUtc(args.schwerbehindertFrom) : null,
-        schwerbehindertTo: args.schwerbehindertTo ? dateKeyToUtc(args.schwerbehindertTo) : null,
+        schwerbehindertFrom: from,
+        schwerbehindertTo: to,
       },
     });
     await writeAudit(tx, {
@@ -655,39 +849,294 @@ export async function setEntitlement(args: {
       targetId: userId,
       oldValue: {
         vacationDaysPerYear: before.vacationDaysPerYear,
-        vacationCarryOverDays: before.vacationCarryOverDays,
         isSchwerbehindert: before.isSchwerbehindert,
+        schwerbehindertFrom: before.schwerbehindertFrom ? utcToDateKey(before.schwerbehindertFrom) : null,
+        schwerbehindertTo: before.schwerbehindertTo ? utcToDateKey(before.schwerbehindertTo) : null,
       },
       newValue: {
         vacationDaysPerYear: args.vacationDaysPerYear,
-        vacationCarryOverDays: args.vacationCarryOverDays,
         isSchwerbehindert: args.isSchwerbehindert,
+        schwerbehindertFrom: args.schwerbehindertFrom ?? null,
+        schwerbehindertTo: args.schwerbehindertTo ?? null,
       },
     });
   });
 }
 
 /**
- * Record that the statutory "take your leave" reminder (Hinweis-/Aufforderungs-
- * obliegenheit) was sent — required for unused leave to lapse (EuGH/BAG).
+ * Record the statutory "take your leave" notice for a year (Mitwirkungs-
+ * obliegenheit, BAG 9 AZR 541/15) with the days it states. Unused leave can
+ * only lapse if this was given, concretely and in time, for THAT year — so it
+ * is kept per year, and giving it again updates the year's record.
  */
-export async function sendCarryOverReminder(args: {
+export async function recordLeaveReminder(args: {
   userId: string;
+  year: number;
   actorId: string;
-}): Promise<void> {
-  const { userId, actorId } = args;
+}): Promise<VacationAccount> {
+  const { userId, year, actorId } = args;
+  const account = await getVacationAccount(userId, year);
   await prisma.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: userId },
-      data: { carryOverReminderSentAt: new Date() },
+    // The days not yet granted: approved leave (also later in the year) is
+    // granted; pending requests are not.
+    const data = {
+      days: account.remaining,
+      carryOverDays: account.carryOver,
+      sentAt: new Date(),
+      sentById: actorId,
+    };
+    await tx.leaveReminder.upsert({
+      where: { userId_year: { userId, year } },
+      create: { userId, year, ...data },
+      update: data,
     });
     await writeAudit(tx, {
       actorUserId: actorId,
-      action: "user.carryover.remind",
+      action: "leave.reminder",
       targetType: "User",
       targetId: userId,
+      newValue: { year, days: account.remaining, carryOverDays: account.carryOver },
     });
   });
+  return account;
+}
+
+// ── Leave bookings ───────────────────────────────────────────────────────────
+
+/** Book days onto a person's leave account for one year (audited). */
+export async function bookLeave(args: {
+  userId: string;
+  year: number;
+  kind: LeaveBookingKind;
+  days: number;
+  note: string;
+  actorId: string;
+}): Promise<void> {
+  const note = args.note.trim();
+  if (note.length < 3) throw new AbsenceError("Bitte kurz begründen (mind. 3 Zeichen).");
+  if (!(args.year >= 2000 && args.year <= 2100)) throw new AbsenceError("Ungültiges Jahr.");
+  const days = signedLeaveDays(args.kind, args.days);
+  if (days === 0) throw new AbsenceError("Bitte eine Anzahl Tage angeben (halbe Tage möglich).");
+  if (Math.abs(days) > 366) throw new AbsenceError("Das sind zu viele Tage.");
+  await assertNotOwnDecision(args.actorId, args.userId, (m) => new AbsenceError(m));
+  await prisma.$transaction(async (tx) => {
+    const created = await tx.leaveBooking.create({
+      data: { userId: args.userId, year: args.year, kind: args.kind, days, note, createdById: args.actorId },
+    });
+    await writeAudit(tx, {
+      actorUserId: args.actorId,
+      action: "leave.book",
+      targetType: "LeaveBooking",
+      targetId: created.id,
+      newValue: { for: args.userId, year: args.year, kind: args.kind, days },
+      reason: note,
+    });
+  });
+}
+
+/** Cancel a booking by a counter booking (bookings are never edited or deleted). */
+export async function reverseLeaveBooking(args: { bookingId: string; note: string; actorId: string }): Promise<void> {
+  const note = args.note.trim();
+  if (note.length < 3) throw new AbsenceError("Bitte kurz begründen (mind. 3 Zeichen).");
+  const existing = await prisma.leaveBooking.findUnique({ where: { id: args.bookingId }, select: { userId: true } });
+  if (!existing) throw new AbsenceError("Buchung nicht gefunden.");
+  await assertNotOwnDecision(args.actorId, existing.userId, (m) => new AbsenceError(m));
+  await prisma.$transaction(async (tx) => {
+    const b = await tx.leaveBooking.findUnique({ where: { id: args.bookingId }, include: { reversedBy: true } });
+    if (!b) throw new AbsenceError("Buchung nicht gefunden.");
+    if (b.reversesId) throw new AbsenceError("Eine Stornobuchung kann nicht storniert werden.");
+    if (b.reversedBy) throw new AbsenceError("Diese Buchung ist bereits storniert.");
+    const created = await tx.leaveBooking.create({
+      data: {
+        userId: b.userId,
+        year: b.year,
+        kind: b.kind,
+        days: -b.days,
+        note,
+        createdById: args.actorId,
+        reversesId: b.id,
+      },
+    });
+    await writeAudit(tx, {
+      actorUserId: args.actorId,
+      action: "leave.reverse",
+      targetType: "LeaveBooking",
+      targetId: created.id,
+      oldValue: { kind: b.kind, days: b.days },
+      newValue: { for: b.userId, year: b.year, days: -b.days, reverses: b.id },
+      reason: note,
+    });
+  });
+}
+
+// ── Jahresabschluss ──────────────────────────────────────────────────────────
+
+export interface YearEndRow {
+  userId: string;
+  name: string;
+  annual: number;
+  carryIn: number;
+  otherBookings: number;
+  taken: number;
+  remaining: number;
+  /** What goes into next year (never below 0). */
+  carryOut: number;
+  reminderGiven: boolean;
+  closed: boolean;
+}
+
+/** What closing `year` would carry into the next one, per active person. */
+export async function previewYearEnd(year: number): Promise<YearEndRow[]> {
+  const users = await prisma.user.findMany({
+    where: { active: true, anonymizedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  const rows: YearEndRow[] = [];
+  for (const u of users) {
+    const a = await getVacationAccount(u.id, year);
+    rows.push({
+      userId: u.id,
+      name: u.name,
+      annual: a.entitlement.annual,
+      carryIn: a.carryOver,
+      otherBookings: a.otherBookings,
+      taken: a.taken,
+      remaining: a.remaining,
+      carryOut: Math.max(0, a.remaining),
+      reminderGiven: !!a.reminder,
+      closed: a.closed,
+    });
+  }
+  return rows;
+}
+
+const closingNote = (year: number) => `Jahresabschluss ${year}`;
+
+/**
+ * Close a year once it has ended: freeze its entitlement (so later contract or
+ * schedule edits cannot rewrite it) and carry the remaining days into the next
+ * year as a booking. Nothing is forfeited here: statutory leave only lapses if
+ * the employee was told in time (EuGH C-684/16, BAG 9 AZR 541/15) — forfeiture
+ * is a per-person booking after the cutoff. Running it again replaces the
+ * carry-over it booked before (by a counter booking), so late changes to the
+ * year can be settled.
+ */
+export async function closeYear(args: { year: number; actorId: string }): Promise<number> {
+  const { year, actorId } = args;
+  if (berlinDayKey(new Date()) <= `${year}-12-31`) {
+    throw new AbsenceError(`Der Jahresabschluss ${year} ist ab dem 1. Januar ${year + 1} möglich.`);
+  }
+  const rows = await previewYearEnd(year);
+  let closed = 0;
+  for (const row of rows) {
+    const a = await getVacationAccount(row.userId, year);
+    const e = a.entitlement;
+    await prisma.$transaction(async (tx) => {
+      await tx.vacationYear.upsert({
+        where: { userId_year: { userId: row.userId, year } },
+        create: {
+          userId: row.userId,
+          year,
+          statutoryDays: e.statutory,
+          additionalDays: e.additional,
+          disabilityBonusDays: e.schwerbehindertBonus,
+          teilurlaubReason: e.teilurlaub,
+          closedAt: new Date(),
+          createdById: actorId,
+        },
+        update: { closedAt: new Date() },
+      });
+
+      // Replace the carry-over an earlier closing of this year booked.
+      const earlier = await tx.leaveBooking.findMany({
+        where: {
+          userId: row.userId,
+          year: year + 1,
+          kind: "CARRY_OVER",
+          note: closingNote(year),
+          reversesId: null,
+          reversedBy: null,
+        },
+      });
+      for (const b of earlier) {
+        await tx.leaveBooking.create({
+          data: {
+            userId: row.userId,
+            year: year + 1,
+            kind: "CARRY_OVER",
+            days: -b.days,
+            note: `${closingNote(year)} (ersetzt)`,
+            createdById: actorId,
+            reversesId: b.id,
+          },
+        });
+      }
+      if (row.carryOut > 0) {
+        await tx.leaveBooking.create({
+          data: {
+            userId: row.userId,
+            year: year + 1,
+            kind: "CARRY_OVER",
+            days: row.carryOut,
+            note: closingNote(year),
+            createdById: actorId,
+          },
+        });
+      }
+      await writeAudit(tx, {
+        actorUserId: actorId,
+        action: "vacation.rollover",
+        targetType: "User",
+        targetId: row.userId,
+        oldValue: { year, entitlement: e.annual, carryIn: a.carryOver, taken: a.taken },
+        newValue: { year: year + 1, carryOver: row.carryOut, reminderDocumented: row.reminderGiven },
+        reason: `${closingNote(year)}: ${row.carryOut} Tag(e) übertragen`,
+      });
+    });
+    closed += 1;
+  }
+  return closed;
+}
+
+/**
+ * Re-derive the stored day count of approved leave over [fromKey, toKey] —
+ * after a holiday was added or removed, or a schedule changed. The count is
+ * frozen when leave is approved, so without this a later holiday left the
+ * leave account charging a day that is now a day off.
+ */
+export async function recountApprovedVacations(args: {
+  userId?: string;
+  fromKey: string;
+  toKey: string;
+  actorId: string;
+  reason: string;
+}): Promise<number> {
+  const rows = await prisma.absence.findMany({
+    where: {
+      ...(args.userId ? { userId: args.userId } : {}),
+      type: "VACATION",
+      status: "APPROVED",
+      hours: null,
+      startDate: { lte: dateKeyToUtc(args.toKey) },
+      endDate: { gte: dateKeyToUtc(args.fromKey) },
+    },
+    select: { userId: true },
+    distinct: ["userId"],
+  });
+  let changed = 0;
+  for (const { userId } of rows) {
+    const spans = await loadCreditedSickSpans(userId);
+    const recounts = await recountCreditedVacations(
+      userId,
+      [{ fromKey: args.fromKey, toKey: args.toKey }],
+      spans,
+    );
+    if (recounts.length === 0) continue;
+    await prisma.$transaction((tx) => applyRecounts(tx, recounts, args.actorId, args.reason));
+    changed += recounts.length;
+  }
+  return changed;
 }
 
 // ── Retroactive administrative correction ─────────────────────────────────────
@@ -895,8 +1344,10 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
   // §9 only ever credited a HOLIDAY. Turning a holiday into a sick spell (the
   // ordinary "she was ill, not on leave" correction) therefore also ends any
   // credit that was booked against it — the row is no longer leave to credit.
+  // The credit also needs the AU on file (§9: "durch ärztliches Zeugnis
+  // nachgewiesen"); removing the AU removes the credit.
   const keepsSickCredit =
-    type === "SICK" && before.type === "SICK" && before.creditedBackFromVacation;
+    type === "SICK" && before.type === "SICK" && before.creditedBackFromVacation && sickNoteOnFile;
 
   // Everything is computed BEFORE the transaction opens: workingDaysForRange
   // runs on the root client, so calling it inside an interactive transaction
@@ -962,6 +1413,8 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
         halfDayStart,
         halfDayEnd,
         workingDaysCount: days,
+        // Hours only ever apply to one day of an hourly kind.
+        ...(fromKey !== toKey || !HOURLY_KINDS.includes(type) ? { hours: null } : {}),
         sickNoteOnFile,
         creditedBackFromVacation: keepsSickCredit,
         note: args.note ?? null,
@@ -1004,6 +1457,11 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
       reason,
     });
   });
+
+  // AU on file and the spell inside approved leave: §9 credit at once.
+  if (type === "SICK" && sickNoteOnFile && !keepsSickCredit) {
+    await creditSickIfOverlapping(absenceId, actorId);
+  }
 }
 
 /**

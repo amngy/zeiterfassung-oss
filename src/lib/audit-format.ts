@@ -15,6 +15,7 @@ import {
   formatDays,
 } from "@/lib/time";
 import { ABSENCE_LABEL, isAbsenceKind } from "@/lib/time/absence-kinds";
+import { LEAVE_BOOKING_LABEL, type LeaveBookingKind } from "@/lib/time/leave-bookings";
 
 /** Minimal shape the view-model builder needs from an audit row. */
 export interface AuditRowInput {
@@ -107,6 +108,8 @@ const DESTRUCTIVE = new Set<string>([
   "correction.reject",
   "absence.reject",
   "absence.admin.cancel",
+  "leave.reverse",
+  "timeentry.batch-revert",
   "user.deactivate",
   "user.anonymize",
   "user.2fa.disable",
@@ -129,6 +132,10 @@ const ACTIONS: Record<string, ActionMeta> = {
   "timeentry.correct": { label: "Eintrag korrigiert", category: "zeit" },
   "timeentry.break-remove": { label: "Pause entfernt (laut Angabe)", category: "zeit" },
   "timeentry.remove": { label: "Eintrag aus der Wertung genommen", category: "zeit" },
+  "timeentry.resolve-open": { label: "Offenen Eintrag abgeschlossen", category: "zeit" },
+  "timeentry.batch-apply": { label: "Zeiten nachgetragen", category: "zeit" },
+  "timeentry.batch-create": { label: "Eintrag nachgetragen", category: "zeit" },
+  "timeentry.batch-revert": { label: "Nachtrag zurückgenommen", category: "zeit" },
   "punch.review": { label: "Stempelung von unterwegs geprüft", category: "zeit" },
 
   // Korrekturen
@@ -144,6 +151,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "absence.reject": { label: "Abwesenheit abgelehnt", category: "abwesenheit" },
   "absence.withdraw": { label: "Abwesenheit zurückgezogen", category: "abwesenheit" },
   "absence.creditback": { label: "Urlaub gutgeschrieben (§ 9 BUrlG)", category: "abwesenheit" },
+  "absence.sicknote.confirm": { label: "AU vermerkt", category: "abwesenheit" },
   "absence.admin.vacation": { label: "Urlaub eingetragen (Verwaltung)", category: "abwesenheit" },
   "absence.admin.sick": { label: "Krankheit eingetragen (Verwaltung)", category: "abwesenheit" },
   "absence.admin.create": { label: "Abwesenheit eingetragen (Verwaltung)", category: "abwesenheit" },
@@ -152,6 +160,10 @@ const ACTIONS: Record<string, ActionMeta> = {
   "absence.recount": { label: "Urlaubstage neu berechnet", category: "abwesenheit" },
   "user.entitlement.update": { label: "Urlaubsanspruch geändert", category: "abwesenheit" },
   "user.carryover.remind": { label: "Urlaubs-Hinweis versendet", category: "abwesenheit" },
+  "leave.reminder": { label: "Urlaubshinweis dokumentiert", category: "abwesenheit" },
+  "leave.book": { label: "Urlaubskonto gebucht", category: "abwesenheit" },
+  "leave.reverse": { label: "Urlaubsbuchung storniert", category: "abwesenheit" },
+  "vacation.rollover": { label: "Jahresabschluss Urlaub", category: "abwesenheit" },
 
   // Konten
   "user.create": { label: "Konto angelegt", category: "konto" },
@@ -180,6 +192,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   // Einstellungen
   "settings.general": { label: "Einstellungen · Allgemein", category: "einstellung" },
   "settings.rounding": { label: "Einstellungen · Rundung", category: "einstellung" },
+  "settings.breakPolicy": { label: "Einstellungen · Pausenautomatik", category: "einstellung" },
   "settings.ruleProfile": { label: "Einstellungen · Regelprofil", category: "einstellung" },
   "settings.minorRuleProfile": { label: "Einstellungen · Jugend-Regelprofil", category: "einstellung" },
   "settings.correctionPolicy": { label: "Einstellungen · Korrektur-Governance", category: "einstellung" },
@@ -313,7 +326,7 @@ function retentionText(v: unknown): string | undefined {
       ["clockEvents", "Stempelereignisse"],
       ["corrections", "Korrekturanträge"],
       ["absences", "Abwesenheiten"],
-      ["vacationYears", "Urlaubsjahre"],
+      ["vacationYears", "Urlaubskonto-Einträge"],
       ["auditEntries", "Protokolleinträge"],
     ] as const
   ).map(([k, label]) => `${asNum(o[k]) ?? 0} ${label}`);
@@ -346,7 +359,7 @@ function entryLabel(v: unknown): string | undefined {
   const kind = o.type === "BREAK" ? "Pause" : "Arbeit";
   return `${kind} ${shortDate(berlinDayKey(start))} ${formatClock(start)}–${
     end ? formatClock(end) : "offen"
-  }`;
+  }${asBool(o.noBreak) ? " · ohne Pause" : ""}`;
 }
 
 /** "15.06.2026–19.06.2026 · 5 Tage" from a {from,to,days} payload. */
@@ -355,7 +368,8 @@ function rangeWithDays(v: unknown): string | undefined {
   if (!o) return undefined;
   const range = dateRange(asStr(o.from), asStr(o.to));
   const days = asNum(o.days);
-  const dl = days !== null ? daysLabel(days) : null;
+  const hours = asNum(o.hours);
+  const dl = hours !== null ? `${numDe(hours)} h` : days !== null ? daysLabel(days) : null;
   if (range && dl) return `${range} · ${dl}`;
   return range ?? dl ?? undefined;
 }
@@ -426,10 +440,18 @@ const USER_FIELDS: FieldSpec[] = [
   { key: "exemptFromAutoBreak", label: "Ohne automatischen Pausenabzug", format: boolDe },
 ];
 
+const dateOrDash = (v: unknown) => {
+  const s = asStr(v);
+  return s ? shortDate(s) : "—";
+};
+
 const ENTITLEMENT_FIELDS: FieldSpec[] = [
   { key: "vacationDaysPerYear", label: "Urlaubstage/Jahr", format: daysOrDash },
+  // Older rows only: the carry-over is a per-year booking now.
   { key: "vacationCarryOverDays", label: "Übertrag", format: daysOrDash },
   { key: "isSchwerbehindert", label: "Schwerbehindert", format: boolDe },
+  { key: "schwerbehindertFrom", label: "Schwerbehindert ab", format: dateOrDash },
+  { key: "schwerbehindertTo", label: "Schwerbehindert bis", format: dateOrDash },
 ];
 
 /** List only the fields that actually changed, as "Feld: alt → neu". */
@@ -493,15 +515,43 @@ function holidayText(v: unknown): string | undefined {
   return parts.length ? parts.join(" · ") : undefined;
 }
 
+/** Appended when the only admin decided their own request (four-eyes not possible). */
+const SELF_DECIDED = " (eigener Antrag, keine zweite Verwaltung)";
+
+function selfDecided(v: unknown): boolean {
+  const o = asObj(v);
+  return !!o && asBool(o.selfDecided) === true;
+}
+
 function statusChange(oldValue: unknown, newValue: unknown): AuditDetail {
   const o = asObj(oldValue);
   const n = asObj(newValue);
   const from = o && asStr(o.status);
   const to = n && asStr(n.status);
+  const toLabel = to ? STATUS_DE[to] ?? to : undefined;
   return {
     from: from ? STATUS_DE[from] ?? from : undefined,
-    to: to ? STATUS_DE[to] ?? to : undefined,
+    to: toLabel && selfDecided(newValue) ? `${toLabel}${SELF_DECIDED}` : toLabel,
   };
+}
+
+/** "Zusätzliche Tage · +2 Tage" — a leave booking with its signed effect. */
+function bookingLabel(kind: unknown, days: unknown): string | undefined {
+  const k = asStr(kind);
+  const d = asNum(days);
+  const label = k && k in LEAVE_BOOKING_LABEL ? LEAVE_BOOKING_LABEL[k as LeaveBookingKind] : k;
+  const amount = d === null ? null : `${d > 0 ? "+" : d < 0 ? "−" : ""}${daysLabel(Math.abs(d))}`;
+  return [label, amount].filter(Boolean).join(" · ") || undefined;
+}
+
+/** "gilt ab 01.12.2026" / "geplante Änderung ab 01.01.2027 zurückgenommen". */
+function settingsText(v: unknown): string | undefined {
+  const o = asObj(v);
+  if (!o) return undefined;
+  const withdrawn = asStr(o.withdrawn);
+  if (withdrawn) return `Geplante Änderung ab ${shortDate(withdrawn)} zurückgenommen`;
+  const from = asStr(o.effectiveFrom);
+  return from ? `Gilt ab ${shortDate(from)}` : undefined;
 }
 
 /** Build the change summary for one audit row. */
@@ -512,10 +562,32 @@ export function summarizeDetail(
 ): AuditDetail {
   switch (action) {
     case "timeentry.create":
+    case "timeentry.batch-create":
     case "correction.submit":
       return { to: entryLabel(newValue) };
     case "timeentry.correct":
+    case "timeentry.resolve-open":
       return { from: entryLabel(oldValue), to: entryLabel(newValue) };
+    case "timeentry.batch-apply": {
+      const o = asObj(newValue);
+      const range = o ? dateRange(asStr(o.from), asStr(o.to)) : null;
+      const days = o ? asNum(o.days) : null;
+      const hours = o ? asNum(o.netHours) : null;
+      const parts = [
+        range,
+        days !== null ? daysLabel(days) : null,
+        hours !== null ? `${numDe(Math.round(hours * 100) / 100)} h` : null,
+      ].filter(Boolean);
+      return { text: parts.length ? parts.join(" · ") : undefined };
+    }
+    case "timeentry.batch-revert": {
+      const n = asObj(newValue);
+      const count = n ? asNum(n.reverted) : null;
+      return { text: count !== null ? `${count} ${count === 1 ? "Eintrag" : "Einträge"} zurückgenommen` : undefined };
+    }
+    case "correction.approve":
+    case "correction.reject":
+      return selfDecided(newValue) ? { text: `Entschieden${SELF_DECIDED}` } : {};
     case "timeentry.break-remove":
     case "timeentry.remove":
       return { from: entryLabel(oldValue) };
@@ -539,8 +611,12 @@ export function summarizeDetail(
     }
     case "absence.admin.vacation":
     case "absence.admin.sick":
-    case "absence.admin.create":
-      return { text: absenceLabel(newValue) };
+    case "absence.admin.create": {
+      const base = absenceLabel(newValue);
+      return { text: base && selfDecided(newValue) ? `${base}${SELF_DECIDED}` : base };
+    }
+    case "absence.sicknote.confirm":
+      return { from: "ohne AU", to: "AU liegt vor" };
     // A correction is only legible as a before/after pair: which range and which
     // type the record used to be, and what it is now.
     case "absence.admin.correct":
@@ -573,10 +649,52 @@ export function summarizeDetail(
 
     case "user.create":
       return { text: createUserText(newValue) };
-    case "user.update":
-      return { text: diffFields(oldValue, newValue, USER_FIELDS) };
+    case "user.update": {
+      const diff = diffFields(oldValue, newValue, USER_FIELDS);
+      const n = asObj(newValue);
+      const from = n ? asStr(n.exemptFromAutoBreakFrom) : null;
+      // The exemption is date-effective: say from when the new setting rates.
+      return {
+        text:
+          diff && from
+            ? diff.replace(/(Ohne automatischen Pausenabzug: \S+ → \S+)/, `$1 ab ${shortDate(from)}`)
+            : diff,
+      };
+    }
     case "user.entitlement.update":
       return { text: diffFields(oldValue, newValue, ENTITLEMENT_FIELDS) };
+    case "leave.book": {
+      const n = asObj(newValue);
+      const year = n ? asNum(n.year) : null;
+      const b = n ? bookingLabel(n.kind, n.days) : undefined;
+      return { text: [year !== null ? String(year) : null, b].filter(Boolean).join(" · ") || undefined };
+    }
+    case "leave.reverse": {
+      const o = asObj(oldValue);
+      return { from: o ? bookingLabel(o.kind, o.days) : undefined, to: "storniert" };
+    }
+    case "leave.reminder": {
+      const n = asObj(newValue);
+      const year = n ? asNum(n.year) : null;
+      const days = n ? asNum(n.days) : null;
+      const parts = [
+        year !== null ? `für ${year}` : null,
+        days !== null ? `${daysLabel(days)} offen` : null,
+      ].filter(Boolean);
+      return { text: parts.length ? parts.join(" · ") : undefined };
+    }
+    case "vacation.rollover": {
+      const o = asObj(oldValue);
+      const n = asObj(newValue);
+      const year = o ? asNum(o.year) : null;
+      const carry = n ? asNum(n.carryOver) : null;
+      const parts = [
+        year !== null ? `${year} abgeschlossen` : null,
+        carry !== null && year !== null ? `${daysLabel(carry)} nach ${year + 1} übertragen` : null,
+        n && asBool(n.reminderDocumented) === false ? "ohne dokumentierten Urlaubshinweis" : null,
+      ].filter(Boolean);
+      return { text: parts.length ? parts.join(" · ") : undefined };
+    }
     case "user.schedule.add":
     case "user.schedule.update":
       return { text: scheduleText(newValue) };
@@ -600,9 +718,9 @@ export function summarizeDetail(
       return { text: retentionText(newValue) };
 
     // No meaningful payload — the label (and reason, where present) says it all:
-    // correction.approve/reject, absence.withdraw, user.password.*,
-    // user.carryover.remind, user.anonymize, settings.*
+    // absence.withdraw, user.password.*, user.carryover.remind, user.anonymize.
+    // Versioned settings say from when they apply.
     default:
-      return {};
+      return action.startsWith("settings.") ? { text: settingsText(newValue) } : {};
   }
 }

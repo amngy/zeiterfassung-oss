@@ -111,7 +111,6 @@ export function ClockCard(props: ClockCardProps) {
               <Clock3 className="h-4 w-4 text-teal" />
               <span className="text-sm font-medium text-muted">Status</span>
               <Badge tone={meta.tone}>{meta.label}</Badge>
-              <InfoHint>{`„Offener Eintrag“ erscheint, wenn ein Eintrag länger als 16 Std. offen ist (meist vergessenes Ausstempeln). Diese Zeit wird nicht gezählt und muss per Korrektur richtiggestellt werden.`}</InfoHint>
             </div>
             <p
               className="mt-2 font-mono text-4xl font-semibold tabular-nums text-ink"
@@ -121,13 +120,12 @@ export function ClockCard(props: ClockCardProps) {
             </p>
             <p className="mt-1 flex items-center gap-1 text-xs text-muted">
               <span>
-                {state === "WORKING" && "Aktuelle Arbeitszeit dieser Sitzung"}
-                {state === "ON_BREAK" && "Aktuelle Pausendauer"}
+                {state === "WORKING" && "seit dem letzten Einstempeln"}
+                {state === "ON_BREAK" && "Pause läuft"}
                 {state === "IDLE" && "Sie sind derzeit nicht eingestempelt."}
                 {state === "ANOMALY" &&
                   "Ein Eintrag wurde nicht ordnungsgemäß beendet."}
               </span>
-              <InfoHint>{`Die große Uhr zeigt nur die laufende Sitzung seit dem letzten Einstempeln bzw. Pausenstart – nicht die gesamte Tagesarbeitszeit. Den Tageswert finden Sie unten unter „Heute gearbeitet“.`}</InfoHint>
             </p>
           </div>
 
@@ -156,23 +154,19 @@ export function ClockCard(props: ClockCardProps) {
           <Stat
             label="Heute gearbeitet"
             value={formatHm(workedMs)}
-            info={`Netto-Arbeitszeit heute: Anwesenheit abzüglich aller Pausen. Der Wert läuft nur live, während Sie eingestempelt sind, und pausiert während einer Pause.`}
           />
           <Stat
             label="Pause"
             value={formatHm(breakMs)}
-            info={`Heute erfasste Pausenzeit. Sie ist von der Arbeitszeit abgezogen, sodass gilt: Anwesenheit = „Heute gearbeitet“ + „Pause“.`}
           />
           <Stat
             label={absenceLabel ? `Soll heute (${absenceLabel})` : "Soll heute"}
             value={formatHm(expectedMs)}
-            info={`Vertragliche Sollarbeitszeit für heute laut hinterlegtem Arbeitszeitmodell. An Feiertagen wird das Soll reduziert (ganzer Feiertag = 0 Std., halber = Hälfte). Bei genehmigtem Urlaub oder erfasster Krankheit bleibt das Soll stehen und wird als Abwesenheit gutgeschrieben. Ohne Modell ist das Soll 0.`}
           />
           <Stat
             label="Saldo heute"
             value={formatSigned(balanceMs)}
             tone={balanceMs < 0 ? "danger" : "lime"}
-            info={`„Heute gearbeitet“ plus gutgeschriebene Abwesenheit minus „Soll heute“. Positiv (grün) = Mehrarbeit, negativ (rot) = noch offene Sollzeit für heute.`}
           />
         </dl>
       </CardContent>

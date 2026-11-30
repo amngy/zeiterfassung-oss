@@ -1,7 +1,8 @@
 // Presentational, server-rendered timesheet pieces. Pure formatting over the
 // PeriodSummary produced by the calc module — no client interactivity here.
 
-import { AlertTriangle, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Coffee, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -20,7 +21,7 @@ import {
   type Violation,
 } from "@/lib/time";
 
-const STATUS_HINT = `Tagesstatus: „läuft“ = Erfassung noch offen/aktiv, „offen“ = nicht ausgestempelt (zählt nicht, Korrektur nötig), „Urlaub“/„Krank“ usw. = genehmigte Abwesenheit (je nach Art Gutschrift der Sollzeit, Abzug vom Überstundensaldo oder Wegfall der Sollzeit), „kein Eintrag“ = Arbeitstag mit Soll ohne Buchung, „frei“ = kein Solltag oder Feiertag. „in Prüfung“/„geprüft“ = Arbeitsende über den Webzugang an einem Tag deutlich über dem Soll, von der Verwaltung zu prüfen bzw. geprüft.`;
+const STATUS_HINT = `„offen“: nicht ausgestempelt — zählt nicht, bis es korrigiert ist. „kein Eintrag“: Arbeitstag mit Soll ohne Buchung. „in Prüfung“: Ausstempeln über den Webzugang an einem langen Tag; die Verwaltung sieht es sich an, an den Zeiten ändert sich nichts.`;
 
 const REVIEW_HINT = `Der Tag endete mit einem Ausstempeln über den Webzugang und liegt deutlich über dem Soll. Die Verwaltung sieht ihn sich an; an den Zeiten ändert sich dadurch nichts.`;
 
@@ -31,12 +32,13 @@ function ReviewBadge({ state }: { state?: "open" | "reviewed" }) {
   return null;
 }
 
-const ABSENCE_HINT = `Bezahlte Zeit, die für genehmigte Abwesenheit (Urlaub, Krankheit, Sonderurlaub, Fortbildung, Dienstreise) gutgeschrieben wurde. Freizeitausgleich schreibt nichts gut; bei unbezahltem Urlaub, Elternzeit, Mutterschutz und „Kind krank“ entfällt stattdessen das Soll. Das Soll bleibt stehen — die Stunden werden nicht gestrichen, sondern ausgeglichen. Es gilt: Saldo = Ist + Abwesenheit − Soll. Ein halber Urlaubstag schreibt das halbe Tagessoll gut; wer an einem Krankheitstag noch gearbeitet hat, bekommt nur die fehlenden Stunden ergänzt.`;
+const ABSENCE_HINT = `Gutgeschriebene Zeit für genehmigte bezahlte Abwesenheit: Urlaub, Krankheit, Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde. Freizeitausgleich schreibt nichts gut (geht vom Saldo ab); bei unbezahltem Urlaub, Elternzeit, Mutterschutz, „Kind krank“ und Pflege entfällt stattdessen das Soll. Saldo = Ist + Abwesenheit − Soll.`;
 
 /** "Urlaub", "Krank", "Elternzeit", …, plus the half-day marker when only part of it is covered. */
 function absenceLabel(day: DaySummary): string | null {
   if (!day.absence) return null;
   const base = ABSENCE_LABEL[day.absence.kind];
+  if (day.absence.hoursMs) return `${base} (${formatHm(day.absence.hoursMs, false)} h)`;
   return day.absence.fraction < 1 ? `${base} (halbtags)` : base;
 }
 
@@ -58,18 +60,16 @@ export function PeriodTotals({ period }: { period: PeriodSummary }) {
     {
       label: "Ist (gearbeitet)",
       value: formatHm(period.workedMs),
-      info: `Tatsächlich gearbeitete Nettozeit im Zeitraum: Anwesenheit abzüglich aller Pausen. Laufende Sitzungen zählen bis jetzt mit.`,
     },
     {
       label: "Soll (Zeitraum)",
       value: formatHm(period.expectedMs),
-      info: `Vertragliche Sollzeit für den gesamten Zeitraum laut Arbeitszeitmodell. Gesetzliche Feiertage senken das Soll (ganzer Feiertag = 0, halber = die Hälfte).`,
     },
     {
       label: "Pause",
       value: formatHm(period.breakMs),
       hint: autoBreakHint(period),
-      info: `Summe der Pausen, die von der Anwesenheit abgezogen wurden. Es gilt: Anwesenheit = Ist + Pause. Enthalten sind auch Pausen, die die Pausenautomatik angesetzt hat, weil eine Pause nie beendet oder gar nicht erfasst wurde — diese werden gesondert ausgewiesen und als Hinweis am jeweiligen Tag angezeigt.`,
+      info: `Enthält auch Pausen, die die Pausenautomatik angesetzt hat, weil zu wenig Pause erfasst oder eine Pause nie beendet wurde (§4 ArbZG). Der Tag zeigt dann einen Hinweis.`,
     },
     {
       label: "Abwesenheit",
@@ -80,7 +80,7 @@ export function PeriodTotals({ period }: { period: PeriodSummary }) {
       label: "Saldo bis heute",
       value: formatSigned(period.balanceMs),
       tone: period.balanceMs < 0 ? "danger" : "lime",
-      info: `Über-/Unterstunden: gearbeitete Zeit plus gutgeschriebene Abwesenheit minus Soll, aber nur für Tage bis einschließlich heute. Künftige Tage im Zeitraum bleiben ausgenommen, damit ein Monat nicht vorab negativ wirkt.`,
+      info: `Ist + Abwesenheit − Soll, nur bis einschließlich heute: künftige Tage zählen noch nicht.`,
     } as const,
   ];
   return (
@@ -155,8 +155,14 @@ export function OpenAnomalyBanner() {
   );
 }
 
-/** List of ArbZG rule violations (warnings, or hard blocks) for a period/day. */
-export function ViolationList({ violations }: { violations: Violation[] }) {
+/** ArbZG hints for a period. Each day links to its day view when `dayHref` is given. */
+export function ViolationList({
+  violations,
+  dayHref,
+}: {
+  violations: Violation[];
+  dayHref?: (dayKey: string) => string;
+}) {
   if (violations.length === 0) return null;
   return (
     <Card>
@@ -166,27 +172,27 @@ export function ViolationList({ violations }: { violations: Violation[] }) {
           <h3 className="text-base font-medium text-teal">
             Arbeitszeit-Hinweise ({violations.length})
           </h3>
-          <InfoHint>{`Automatische Prüfhinweise nach dem hinterlegten Regelprofil (ArbZG; für Minderjährige das strengere JArbSchG-Profil). „Verstoß“ = harte Regelverletzung (BLOCK), „Hinweis“ = Warnung (WARN). Rein informativ – hier wird nichts durchgesetzt.`}</InfoHint>
         </div>
         <ul className="space-y-2">
           {violations.map((v, i) => (
             <li
               key={`${v.code}-${v.date}-${i}`}
-              className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 text-sm"
+              className="rounded-lg bg-surface px-3 py-2 text-sm"
             >
-              <Badge tone={v.severity === "BLOCK" ? "danger" : "warning"}>
-                {v.severity === "BLOCK" ? "Verstoß" : "Hinweis"}
-              </Badge>
-              <span className="flex-1">
-                <span className="font-medium text-ink">{formatDayKey(v.date)}: </span>
-                <span className="text-muted">{v.message}</span>
-              </span>
+              {dayHref ? (
+                <Link href={dayHref(v.date)} className="font-medium text-teal hover:underline">
+                  {formatDayKey(v.date)}
+                </Link>
+              ) : (
+                <span className="font-medium text-ink">{formatDayKey(v.date)}</span>
+              )}
+              <span className="text-muted">: {v.message}</span>
             </li>
           ))}
         </ul>
         <p className="mt-3 text-xs text-muted">
-          Hinweise basieren auf dem konfigurierbaren Regelprofil (ArbZG-Vorgaben).
-          Sie sind rechtlich vom Betrieb zu prüfen.
+          Hinweise nach dem eingestellten Regelprofil (ArbZG, für Minderjährige JArbSchG). Es wird
+          nichts blockiert.
         </p>
       </CardContent>
     </Card>
@@ -216,7 +222,6 @@ export function TimesheetTable({
                 <th className="px-4 py-2.5 font-medium">
                   <span className="inline-flex items-center gap-1">
                     Zeiten
-                    <InfoHint>{`Erste Anmeldung bis letzte Abmeldung des Tages (nur Arbeitszeiten). Bei laufender Sitzung: „seit HH:MM“. Zwischenpausen sind hier nicht dargestellt.`}</InfoHint>
                   </span>
                 </th>
                 <th className="px-4 py-2.5 text-right font-medium">
@@ -228,25 +233,21 @@ export function TimesheetTable({
                 <th className="px-4 py-2.5 text-right font-medium">
                   <span className="inline-flex items-center gap-1">
                     Ist
-                    <InfoHint>{`Netto gearbeitete Zeit des Tages (Anwesenheit minus Pausen).`}</InfoHint>
                   </span>
                 </th>
                 <th className="px-4 py-2.5 text-right font-medium">
                   <span className="inline-flex items-center gap-1">
                     Abw.
-                    <InfoHint>{ABSENCE_HINT}</InfoHint>
                   </span>
                 </th>
                 <th className="px-4 py-2.5 text-right font-medium">
                   <span className="inline-flex items-center gap-1">
                     Soll
-                    <InfoHint>{`Vertragliche Sollzeit für diesen Tag laut Arbeitszeitmodell; an gesetzlichen Feiertagen reduziert (ganz = 0, halb = Hälfte).`}</InfoHint>
                   </span>
                 </th>
                 <th className="px-4 py-2.5 text-right font-medium">
                   <span className="inline-flex items-center gap-1">
                     Saldo
-                    <InfoHint>{`Tagesbilanz: gearbeitete Zeit plus gutgeschriebene Abwesenheit minus Tages-Soll. Plus = Mehrarbeit, Minus = Minderstunden. Grün bei 0 oder mehr, Rot bei Minus.`}</InfoHint>
                   </span>
                 </th>
                 <th className="px-4 py-2.5 font-medium">
@@ -429,11 +430,15 @@ export function DayDetail({
   day,
   violations = [],
   review,
+  correctHref,
 }: {
   day: DaySummary;
   violations?: Violation[];
   review?: "open" | "reviewed";
+  /** Opens the correction form for the day's work time (break hint). */
+  correctHref?: string;
 }) {
+  const breakAssumed = day.autoBreakMs > 0 || day.unfinishedBreakMs > 0;
   return (
     <Card>
       <CardContent className="pt-5">
@@ -457,6 +462,15 @@ export function DayDetail({
               </li>
             ))}
           </ul>
+        )}
+
+        {breakAssumed && correctHref && (
+          <Link
+            href={correctHref}
+            className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-teal/30 bg-white px-3 py-1.5 text-sm font-medium text-teal hover:bg-surface"
+          >
+            <Coffee className="h-4 w-4" /> Pause angeben
+          </Link>
         )}
 
         {day.hasOpenAnomaly && (
@@ -519,6 +533,7 @@ function SegmentRow({ seg }: { seg: DaySegment }) {
           nie beendet — automatisch angesetzt
         </span>
       )}
+      {seg.noBreak && <span className="text-xs text-muted">keine Pause (bestätigt)</span>}
     </li>
   );
 }
