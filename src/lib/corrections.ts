@@ -7,8 +7,8 @@
 // that stay PENDING until an admin approves; admins can also correct directly
 // (still versioned + audited — admins cannot silently overwrite either).
 
-import { Prisma } from "@prisma/client";
-import type { EntryType } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
+import type { EntryType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { getAppSettings } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";

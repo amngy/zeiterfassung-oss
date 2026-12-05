@@ -10,6 +10,7 @@
 //   npx tsx prisma/reset-two-factor.ts admin@firma.de         → shows the account, does nothing
 //   npx tsx prisma/reset-two-factor.ts admin@firma.de --yes   → resets it
 
+import "./load-env";
 import { prisma } from "@/lib/db";
 import { resetTwoFactor } from "@/lib/two-factor";
 

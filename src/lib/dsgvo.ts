@@ -49,7 +49,7 @@
 //     acted on is scrubbed literally (see above); anything beyond that needs a
 //     manual review.
 
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { REDACTED, redactAuditForSubject, writeAudit } from "@/lib/audit";
 import { hashPassword } from "@/lib/password";

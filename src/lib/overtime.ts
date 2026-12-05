@@ -3,7 +3,7 @@
 // bookings, computed on every read, so a correction to an old day shows up in
 // the account at once.
 
-import { Prisma, type OvertimeBookingKind } from "@prisma/client";
+import { Prisma, type OvertimeBookingKind } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { assertNotOwnDecision } from "@/lib/four-eyes";

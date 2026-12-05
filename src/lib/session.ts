@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import type { Role } from "@prisma/client";
+import type { Role } from "@/generated/prisma/client";
 
 /**
  * Where a valid JWT goes when its account is gone or deactivated. Not /login:

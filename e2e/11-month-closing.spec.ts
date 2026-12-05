@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../src/lib/db";
 import { expect, test } from "@playwright/test";
 import { EMPLOYEE, STATE, berlinDay } from "./helpers";
 
@@ -10,7 +10,6 @@ const [y, m] = today.slice(0, 7).split("-").map(Number) as [number, number];
 const lastMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 
 test("an admin closes a month, the person sees it locked, and it is re-opened with a reason", async ({ browser }) => {
-  const prisma = new PrismaClient();
   try {
     const anna = await prisma.user.findUniqueOrThrow({ where: { email: EMPLOYEE.email } });
     const since = new Date();

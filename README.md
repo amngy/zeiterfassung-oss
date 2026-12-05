@@ -295,6 +295,7 @@ Tailwind and the PDF export). To rebrand, edit that file and put your logo in
 
 ```
 prisma/                 schema + migrations + seed
+prisma.config.ts        Prisma CLI settings (schema path, database URL, seed command)
 src/
   config/brand.ts       name, logo, colours of this deployment
   app/                  routes (App Router): (app)/… employee+admin, api/…

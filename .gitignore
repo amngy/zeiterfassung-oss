@@ -21,6 +21,7 @@ next-env.d.ts
 !.env.example
 
 # prisma
+/src/generated/
 /prisma/*.db
 /prisma/*.db-journal
 

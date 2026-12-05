@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { BRAND } from "@/config/brand";
 import { prisma } from "@/lib/db";
 import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";

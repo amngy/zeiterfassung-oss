@@ -9,7 +9,7 @@
 // in @/lib/auth-throttle would allow far too many guesses at six digits.
 
 import QRCode from "qrcode";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { BRAND } from "@/config/brand";

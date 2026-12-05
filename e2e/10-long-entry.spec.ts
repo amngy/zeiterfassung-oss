@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../src/lib/db";
 import { expect, test, type Page } from "@playwright/test";
 import { EMPLOYEE, STATE, berlinDay, germanDay } from "./helpers";
 
@@ -50,7 +50,6 @@ function pastSunday(now = new Date()): string {
 const startDay = pastSunday();
 
 test("an entry open for days can be neither punched out nor closed past 16 h", async ({ browser }, testInfo) => {
-  const prisma = new PrismaClient();
   try {
     const anna = await prisma.user.findUniqueOrThrow({ where: { email: EMPLOYEE.email } });
     // Clear whatever an earlier spec left running, then leave a clock-in from days ago open.
@@ -121,7 +120,6 @@ test("an entry open for days can be neither punched out nor closed past 16 h", a
 test("a closed entry over 16 h is flagged, not counted on the days it spans", async ({ browser }) => {
   const friday = pastFriday();
   const saturday = addDays(friday, 1);
-  const prisma = new PrismaClient();
   try {
     const anna = await prisma.user.findUniqueOrThrow({ where: { email: EMPLOYEE.email } });
     await prisma.timeEntry.create({

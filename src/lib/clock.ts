@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Prisma, type ClockChannel, type ClockEventKind } from "@prisma/client";
+import { Prisma, type ClockChannel, type ClockEventKind } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { RESOLVE_OPEN_AFTER_MS } from "@/lib/corrections";
 
