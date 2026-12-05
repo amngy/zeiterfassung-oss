@@ -1,0 +1,204 @@
+# Features in detail
+
+The [README](../README.md#features) lists what the app does. This page
+describes how each part behaves, for operators deciding whether it fits and for
+contributors who need to know the rules before changing them.
+
+The user interface is German, so German terms appear here as they do on screen.
+
+- [Recording time](#recording-time)
+- [Corrections and the audit trail](#corrections-and-the-audit-trail)
+- [Working-time rules (ArbZG)](#working-time-rules-arbzg)
+- [Automatic break deduction (Pausenautomatik)](#automatic-break-deduction-pausenautomatik)
+- [Overtime account (Arbeitszeitkonto)](#overtime-account-arbeitszeitkonto)
+- [Absences](#absences)
+- [Leave account](#leave-account)
+- [Public holidays](#public-holidays)
+- [Month closing (Monatsabschluss)](#month-closing-monatsabschluss)
+- [Administration and statistics](#administration-and-statistics)
+- [Exports](#exports)
+- [Data protection (DSGVO)](#data-protection-dsgvo)
+
+## Recording time
+
+Employees clock in and out and start and end breaks in the browser, with a live
+"today" status. Timesheets show worked time, breaks and overtime
+(Gleitzeitsaldo) by day, week or month.
+
+**Entrance terminals.** A tablet registered under *Verwaltung → Terminals*
+shows a rotating QR code. The code changes every 30 seconds and is accepted for
+at most 90 seconds; scanning it with a phone records the punch.
+
+**PIN punch.** Staff without a smartphone can punch at the terminal by tapping
+their name and entering a six-digit PIN. This is switched on per terminal.
+Wrong PINs lock the account for 15 minutes, and a terminal with many failures
+is locked for 15 minutes as well.
+
+Every punch records how it arrived: browser, or QR / PIN together with the
+terminal.
+
+**Remote punches.** A day that was closed by a clock-out from the web app and
+ran over its Soll by more than a configurable threshold is flagged for an admin
+to look at. Nothing is blocked; the admin marks the day as checked, and that
+is audited. A threshold of 0 switches the check off.
+
+**Long entries.** An entry of more than 16 hours is refused and flagged, since
+it is almost always a forgotten clock-out.
+
+**Minijob accounts.** For accounts marked as Minijob, the app watches the
+recording deadline of §17(1) MiLoG: begin, end and duration must be on record
+by the end of the seventh calendar day after the work was done. Entries are
+shown as *Frist läuft*, *Frist abgelaufen* or *verspätet erfasst*.
+
+## Corrections and the audit trail
+
+Recorded times are never overwritten. A correction creates a new version linked
+to the original, goes through an approval workflow, and every change is written
+to an append-only audit trail. The version history of a corrected entry can be
+viewed in the app.
+
+Employees always correct *working time* and state whether, and when, they took
+a break. The approver sees the entry before and after.
+
+**Four eyes.** An admin cannot decide their own requests as long as another
+admin can act. A company with a single admin has nobody else, so it stays
+possible there, and the log marks it as a self-approval.
+
+## Working-time rules (ArbZG)
+
+The app checks:
+
+- the daily maximum,
+- mandatory breaks (§4 ArbZG),
+- the 11-hour rest period,
+- Sunday and holiday work,
+- a stricter profile for minors, including the weekly cap of the JArbSchG.
+
+Violations are shown as hints and counted on the dashboard. Recording is never
+blocked, because §16(2) ArbZG wants the time actually worked on record.
+
+**Date-effective rules.** The break policy, the rule profiles and a person's
+exemption from the automatic break apply from a chosen day. Earlier days keep
+the rules they were rated with, so settled months never change.
+
+## Automatic break deduction (Pausenautomatik)
+
+A configurable fixed break is applied when a break was started but never ended,
+or when no break was recorded at all on a day that requires one (§4 ArbZG).
+
+- The deduction is *sliding*: it never takes the day below the threshold that
+  made the break owed.
+
+  | Worked | Counted | |
+  |---|---|---|
+  | 6:05 h | 6:00 h | full 30 min from 6:30 h |
+  | 9:40 h | 9:00 h | full 45 min from 9:45 h |
+
+- A shift confirmed as worked without a break is not deducted at all. The §4
+  hint stays.
+- It is computed per *shift*, so a shift across midnight is covered too.
+- The recorded punches are never rewritten. The deduction is derived at
+  calculation time, reported as its own figure, and raises a hint asking for a
+  correction.
+
+**Exemptions.** Individual accounts can be exempted from the automatic
+deduction. This is meant for contracts whose daily target is at or below the
+six-hour threshold, where an occasional overrun would otherwise cost 30 minutes
+nobody meant to deduct. A break that was started and never ended is still
+settled, and the §4 hint stays.
+
+## Overtime account (Arbeitszeitkonto)
+
+Each person has a running balance since a start month, plus audited bookings:
+opening balance, payout, forfeiture and corrections. A booking is reversed by a
+counter-booking, never edited.
+
+Optional upper and lower limits flag accounts; nothing is booked automatically.
+The monthly exports show the carry-in, the bookings and the closing balance.
+
+## Absences
+
+- **Vacation requests**, including half-days. Retroactive requests need a
+  reason and are marked „nachträglich“.
+- **Sick days**, with a one-click „AU liegt vor“ that credits overlapping leave
+  back at once (§9 BUrlG).
+- **Personal and team calendars.**
+
+Further kinds go through the same approval flow:
+
+| Kind | Effect |
+|---|---|
+| Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde | Credited. Sonderurlaub, Fortbildung and Ehrenamt / Behörde can also be taken by the hour, e.g. a doctor's visit under §616 BGB. |
+| Freizeitausgleich | Drawn from overtime. |
+| Unbezahlter Urlaub, Elternzeit, Mutterschutz, Kind krank, Pflege | Soll dropped. |
+
+**How an absence counts.** An approved absence *credits* the day's Soll rather
+than reducing it. A holiday therefore comes out level instead of as a day of
+undertime, the month's Soll still states the contract, and the credit is
+reported as its own column (Saldo = Ist + Abwesenheit − Soll). A day on which
+somebody was sent home ill part-way through is topped up by exactly the hours
+they missed.
+
+**Retroactive correction.** An admin can change an absence already on file (its
+dates, its type (Urlaub ↔ Krankheit), half-day edges and AU flag) or withdraw
+it. A withdrawn absence is kept as `CANCELLED`, never deleted. The consumed
+leave days are recomputed from the corrected range with any §9 credits
+re-derived, so a holiday cut short by illness leaves the leave account correct.
+A reason is mandatory and every change is audited.
+
+## Leave account
+
+The leave account is kept per year.
+
+- The contract entitlement is entered on a 5-day basis and scaled to the days
+  actually worked, per period when the schedule changes.
+- BUrlG §3 / §4 / §5, SGB IX §208 and JArbSchG §19 apply.
+- Leave spanning New Year is charged to each year separately.
+- Everything else is a per-year booking with a reason: carry-over, extra days,
+  reduction, payout, forfeiture, correction. Bookings are reversed by
+  counter-booking, never edited.
+- Requests beyond the balance are warned about, not blocked.
+
+**Jahresabschluss.** Closing a year freezes it and books the carry-over
+(*Abwesenheiten → Jahresabschluss*).
+
+**Leave notice.** The statutory notice about remaining leave is generated as a
+letter (PDF) and recorded per year, because leave only lapses after such a
+notice.
+
+## Public holidays
+
+Public holidays are computed automatically per Bundesland and year, with
+movable feasts derived from Easter. There is nothing to import. Gifted or
+company days (full or half) can be added on top. Adding or removing a day
+recounts approved leave.
+
+## Month closing (Monatsabschluss)
+
+Once a person's month has gone to payroll, an admin closes it. From then on
+nothing that changes that month's figures is accepted (time corrections,
+back-fills, absences) for anyone, admins included, until the month is re-opened
+with a reason. Closing and re-opening are both audited. Only a month that has
+ended can be closed.
+
+## Administration and statistics
+
+- User and schedule management.
+- A view of all timesheets, with batch entry.
+- Statistics with monthly figures and weekly trends per person: Ist, cumulative
+  Saldo, Ist vs. Soll and absence days, for up to eight people and a year per
+  page.
+- Settings with terminals, holidays, audit log and retention as tabs.
+
+## Exports
+
+- Payroll-ready CSV and PDF per employee and month.
+- Raw-entries CSV.
+- Leave notice letter (PDF).
+
+## Data protection (DSGVO)
+
+- Per-person data export (Art. 15) and anonymisation (Art. 17).
+- A configurable retention period, 4 years by default.
+- No biometric data, no location tracking. See
+  [Security](../README.md#security) in the README for what a punch records.
