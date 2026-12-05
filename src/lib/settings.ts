@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { BRAND } from "@/config/brand";
 import { prisma } from "@/lib/db";
+import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";
 import { berlinDayKey, versionOn, type Versioned } from "@/lib/time";
 import type { OvertimeLimits } from "@/lib/time/overtime";
 
@@ -225,6 +226,9 @@ export async function saveRatingVersion<K extends RatingKey>(
   actorId: string,
   db: Db = prisma,
 ): Promise<void> {
+  // A version re-rates every day from its date on, for everyone.
+  const closed = await closedMonthSinceMessage(db, effectiveFrom);
+  if (closed) throw new MonthClosingError(closed);
   const day = new Date(`${effectiveFrom}T00:00:00.000Z`);
   await db.settingVersion.upsert({
     where: { key_effectiveFrom: { key, effectiveFrom: day } },
@@ -285,6 +289,8 @@ export async function setAutoBreakExemption(
   actorId: string,
   db: Db = prisma,
 ): Promise<void> {
+  const closed = await closedMonthSinceMessage(db, effectiveFrom, userId);
+  if (closed) throw new MonthClosingError(closed);
   const day = new Date(`${effectiveFrom}T00:00:00.000Z`);
   await db.userSettingVersion.upsert({
     where: { userId_key_effectiveFrom: { userId, key: "exemptFromAutoBreak", effectiveFrom: day } },

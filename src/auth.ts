@@ -102,6 +102,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: candidate.name,
           email: candidate.email,
           role: candidate.role,
+          sessionVersion: candidate.sessionVersion,
         };
       },
     }),

@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { requireActiveUser } from "@/lib/session";
 import { deleteFutureRatingVersion, saveRatingVersion, setSetting, type RatingKey } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
+import { MonthClosingError } from "@/lib/month-closing";
 import { prisma } from "@/lib/db";
 import {
   generalSettingsSchema,
@@ -114,10 +115,15 @@ async function saveVersion<K extends RatingKey>(
   if (!from.success) return { section, error: "Bitte angeben, ab wann die Änderung gilt." };
   const parsed = parse();
   if (!parsed.success) return { section, error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
-  await prisma.$transaction(async (tx) => {
-    await saveRatingVersion(section, parsed.data as never, from.data, admin.id, tx);
-    await audit(tx, admin.id, `settings.${section}`, { ...(parsed.data as object), effectiveFrom: from.data });
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      await saveRatingVersion(section, parsed.data as never, from.data, admin.id, tx);
+      await audit(tx, admin.id, `settings.${section}`, { ...(parsed.data as object), effectiveFrom: from.data });
+    });
+  } catch (e) {
+    if (e instanceof MonthClosingError) return { section, error: e.message };
+    throw e;
+  }
   refresh();
   const de = from.data.split("-").reverse().join(".");
   return { section, ok: true, message: `${label} gespeichert — gilt ab ${de}.` };

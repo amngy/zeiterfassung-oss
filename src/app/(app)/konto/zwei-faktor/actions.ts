@@ -23,8 +23,22 @@ export interface TwoFactorState {
 
 export async function beginEnrolmentAction(): Promise<void> {
   const user = await requireActiveUser();
-  await beginEnrolment(user.id);
+  try {
+    await beginEnrolment(user.id);
+  } catch (e) {
+    // Already enabled: replacing the device goes through replaceDeviceAction.
+    if (!(e instanceof TwoFactorError)) throw e;
+  }
   redirect(PAGE);
+}
+
+/** Move to a new device: needs a code from the current one (or a recovery code). */
+export async function replaceDeviceAction(_prev: TwoFactorState, formData: FormData): Promise<TwoFactorState> {
+  const user = await requireActiveUser();
+  return run(async () => {
+    await beginEnrolment(user.id, code(formData));
+    return {};
+  });
 }
 
 export async function cancelEnrolmentAction(): Promise<void> {

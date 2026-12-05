@@ -42,6 +42,7 @@ export const authConfig = {
       if (user) {
         token.id = user.id as string;
         token.role = (user as { role: Role }).role;
+        token.sv = (user as { sessionVersion?: number }).sessionVersion ?? 0;
       }
       return token;
     },
@@ -50,6 +51,8 @@ export const authConfig = {
         // token.id/role are written by the jwt callback above.
         session.user.id = token.id as string;
         session.user.role = token.role as Role;
+        // Tokens from before this field existed count as version 0.
+        session.user.sessionVersion = (token.sv as number | undefined) ?? 0;
       }
       return session;
     },

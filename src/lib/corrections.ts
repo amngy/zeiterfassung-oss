@@ -497,9 +497,14 @@ export async function submitCorrectionRequest(args: {
     // An OPEN entry may always be completed, however old it is (see above).
     if (target.end !== null && !isAdmin) {
       assertNotLocked(target.start, settings.correctionPolicy.lockAfterDays);
+      // …and it may not be moved INTO the locked period either.
+      assertNotLocked(proposed.start, settings.correctionPolicy.lockAfterDays);
     }
   } else if (!isAdmin) {
     assertNotLocked(proposed.start, settings.correctionPolicy.lockAfterDays);
+  }
+  if (proposed.end.getTime() > Date.now()) {
+    throw new CorrectionError("Die Zeit darf nicht in der Zukunft liegen.");
   }
   // Refuse now rather than queue a request no admin could approve.
   const closed =

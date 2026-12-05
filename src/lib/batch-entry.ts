@@ -18,13 +18,16 @@
 //    which days are eligible, using the SAME calc the rest of the app uses.
 
 import { randomUUID } from "node:crypto";
+import { fromZonedTime } from "date-fns-tz";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getAppSettings, getRatingVersions, ratingOn } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import { closedMonthMessage } from "@/lib/month-closing";
+import { assertNotOwnDecision } from "@/lib/four-eyes";
 import { holidayMapForRange, resolveRegion } from "@/lib/holidays";
 import {
+  BUSINESS_TZ,
   berlinDayKey,
   berlinDayRange,
   eachDayKey,
@@ -110,11 +113,9 @@ function assertHhmm(value: string, label: string): void {
  * assumption would shift every summer entry by an hour.
  */
 function berlinAt(dayKey: string, hhmm: string): Date {
-  const parts = hhmm.split(":");
-  const h = Number(parts[0] ?? 0);
-  const m = Number(parts[1] ?? 0);
-  const { start } = berlinDayRange(dayKey);
-  return new Date(start.getTime() + h * 3_600_000 + m * 60_000);
+  // From the wall-clock time, not "day start + h hours": the day of a clock
+  // change has 23 or 25 hours.
+  return fromZonedTime(`${dayKey}T${hhmm}:00`, BUSINESS_TZ);
 }
 
 function mapSchedules(
@@ -283,6 +284,15 @@ export async function previewBatch(
     const workEnd = berlinAt(dayKey, endTime);
     const breakStart = hasBreak ? berlinAt(dayKey, breakStartTime!) : undefined;
     const breakEnd = hasBreak ? berlinAt(dayKey, breakEndTime!) : undefined;
+    // A shift that began the day before and runs past midnight into this time.
+    if (existing.some((e) => e.start < workEnd && (e.end ?? asOf) > workStart)) {
+      skipped.push({
+        dayKey,
+        reason: "ALREADY_RECORDED",
+        detail: "Überschneidet sich mit einer bereits erfassten Zeit.",
+      });
+      continue;
+    }
     const grossMs = workEnd.getTime() - workStart.getTime();
     const breakMs = breakStart && breakEnd ? breakEnd.getTime() - breakStart.getTime() : 0;
 
@@ -367,6 +377,7 @@ export async function applyBatch(args: {
   if (reason.trim().length < 3) {
     throw new BatchEntryError("Bitte einen nachvollziehbaren Grund angeben (mind. 3 Zeichen).");
   }
+  await assertNotOwnDecision(actorId, input.userId, (m) => new BatchEntryError(m));
 
   const preview = await previewBatch(input);
   if (preview.days.length !== expectedDayCount) {
@@ -487,6 +498,7 @@ export async function revertBatch(args: {
     orderBy: { start: "asc" },
   });
   if (rows.length === 0) throw new BatchEntryError("Kein aktiver Sammel-Nachtrag mit dieser Kennung.");
+  await assertNotOwnDecision(actorId, rows[0]!.userId, (m) => new BatchEntryError(m));
 
   await prisma.$transaction(async (tx) => {
     // A batch belongs to one person; its rows run in start order.

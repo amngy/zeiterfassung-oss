@@ -11,6 +11,7 @@ import Holidays from "date-holidays";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { recountApprovedVacations } from "@/lib/absences";
+import { closedMonthOnDaysMessage } from "@/lib/month-closing";
 import { berlinDayKey, parseDayKey, type HolidayEffect } from "@/lib/time";
 import type { AppSettings } from "@/lib/settings";
 
@@ -136,7 +137,9 @@ export async function getHolidaysInRange(
   const fromUtc = dateKeyToUtc(fromKey);
   const toUtc = dateKeyToUtc(toKey);
 
-  const [dated, recurring] = await Promise.all([
+  const fromYearStart = dateKeyToUtc(`${fromKey.slice(0, 4)}-01-01`);
+  const toYearEnd = dateKeyToUtc(`${toKey.slice(0, 4)}-12-31`);
+  const [dated, recurring, seededRows] = await Promise.all([
     prisma.holiday.findMany({
       where: {
         recurringAnnually: false,
@@ -147,6 +150,18 @@ export async function getHolidaysInRange(
     // Recurring (always gifted) — projected per year below, so no date filter.
     prisma.holiday.findMany({
       where: { recurringAnnually: true, OR: [{ bundesland: region }, { bundesland: null }] },
+    }),
+    // Whether a year was seeded is asked of the WHOLE year, not of the queried
+    // range: a one-day query for a deleted holiday finds no row and would
+    // otherwise bring that holiday back through the fallback below.
+    prisma.holiday.findMany({
+      where: {
+        recurringAnnually: false,
+        type: "PUBLIC",
+        bundesland: region,
+        date: { gte: fromYearStart, lte: toYearEnd },
+      },
+      select: { date: true },
     }),
   ]);
 
@@ -166,11 +181,7 @@ export async function getHolidaysInRange(
   // company day off in an unseeded year must not switch the fallback off and
   // with it every public holiday of that year.
   const derived: HolidayInfo[] = [];
-  const seededYears = new Set(
-    dated
-      .filter((h) => h.type === "PUBLIC" && h.bundesland === region)
-      .map((h) => utcToDateKey(h.date).slice(0, 4)),
-  );
+  const seededYears = new Set(seededRows.map((h) => utcToDateKey(h.date).slice(0, 4)));
   for (let y = Number(fromKey.slice(0, 4)); y <= Number(toKey.slice(0, 4)); y++) {
     if (seededYears.has(String(y))) continue;
     for (const h of statutoryHolidaysFor(region, y)) {
@@ -267,6 +278,15 @@ async function recountFor(dayKey: string, recurring: boolean, actorId: string, w
   });
 }
 
+/** The days a holiday row falls on up to this year — the ones a closed month could contain. */
+function affectedDays(dayKey: string, recurring: boolean): string[] {
+  if (!recurring) return [dayKey];
+  const days: string[] = [];
+  const thisYear = Number(berlinDayKey(new Date()).slice(0, 4));
+  for (let y = Number(dayKey.slice(0, 4)); y <= thisYear; y++) days.push(`${y}${dayKey.slice(4)}`);
+  return days;
+}
+
 /** Raw holiday rows for admin display: dated rows in the year + all recurring. */
 export async function getHolidaysForYear(year: number) {
   const rows = await prisma.holiday.findMany({
@@ -290,6 +310,8 @@ export async function addGiftedHoliday(args: {
   actorId: string;
 }): Promise<void> {
   const { dayKey, name, fraction, recurringAnnually, actorId } = args;
+  const closed = await closedMonthOnDaysMessage(prisma, affectedDays(dayKey, recurringAnnually));
+  if (closed) throw new HolidayError(closed);
   try {
     await prisma.$transaction(async (tx) => {
       const created = await tx.holiday.create({
@@ -326,6 +348,8 @@ export async function deleteHoliday(args: { id: string; actorId: string }): Prom
   const removed = await prisma.$transaction(async (tx) => {
     const row = await tx.holiday.findUnique({ where: { id } });
     if (!row) throw new HolidayError("Feiertag nicht gefunden.");
+    const closed = await closedMonthOnDaysMessage(tx, affectedDays(utcToDateKey(row.date), row.recurringAnnually));
+    if (closed) throw new HolidayError(closed);
     await tx.holiday.delete({ where: { id } });
     await writeAudit(tx, {
       actorUserId: actorId,

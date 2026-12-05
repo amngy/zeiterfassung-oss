@@ -41,10 +41,23 @@ function withEffectiveRole(
   };
 }
 
-const FRESH = { active: true, role: true, name: true, email: true, totpEnabledAt: true } as const;
+const FRESH = {
+  active: true, role: true, name: true, email: true, totpEnabledAt: true, sessionVersion: true,
+} as const;
+
+/**
+ * A token issued before the account's password was changed or reset is no
+ * longer a session: the version it carries is behind the account's.
+ */
+export function sessionIsCurrent(
+  session: { user?: { sessionVersion?: number } } | null | undefined,
+  account: { active: boolean; sessionVersion: number } | null,
+): boolean {
+  return !!account && account.active && (session?.user?.sessionVersion ?? 0) === account.sessionVersion;
+}
 
 /** Resolve the JWT-backed session user, or redirect to login. No DB access. */
-async function sessionUser(): Promise<SessionUser> {
+async function sessionUser(): Promise<SessionUser & { sessionVersion: number }> {
   const session = await auth();
   if (!session?.user) redirect("/login");
   return {
@@ -52,6 +65,7 @@ async function sessionUser(): Promise<SessionUser> {
     name: session.user.name ?? "",
     email: session.user.email ?? "",
     role: session.user.role,
+    sessionVersion: session.user.sessionVersion ?? 0,
   };
 }
 
@@ -73,7 +87,7 @@ export async function requireUser(): Promise<SessionUser> {
   // everyone's times, absences and the audit trail) until the token expired.
   // There is no server-side session store, so nothing else can revoke it.
   const fresh = await prisma.user.findUnique({ where: { id: user.id }, select: FRESH });
-  if (!fresh || !fresh.active) redirect(SESSION_ENDED);
+  if (!fresh || !sessionIsCurrent({ user }, fresh)) redirect(SESSION_ENDED);
   return withEffectiveRole(user.id, fresh);
 }
 
@@ -88,7 +102,7 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requireActiveUser(): Promise<SessionUser> {
   const user = await sessionUser();
   const fresh = await prisma.user.findUnique({ where: { id: user.id }, select: FRESH });
-  if (!fresh || !fresh.active) redirect(SESSION_ENDED);
+  if (!fresh || !sessionIsCurrent({ user }, fresh)) redirect(SESSION_ENDED);
   return withEffectiveRole(user.id, fresh);
 }
 

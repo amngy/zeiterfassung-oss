@@ -26,6 +26,7 @@ export interface CorrectionFormState {
  * spring-forward gap time could collapse to an inverted/zero-duration interval).
  */
 function berlinInstant(local: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) throw new CorrectionError("Ungültige Zeitangabe.");
   const instant = fromZonedTime(local, BUSINESS_TZ);
   // Round-trip: a nonexistent/ambiguous wall-clock time won't reproduce `local`.
   const roundTrip = formatInTimeZone(instant, BUSINESS_TZ, "yyyy-MM-dd'T'HH:mm");

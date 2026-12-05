@@ -4,7 +4,7 @@
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { adminNeedsTwoFactor } from "@/lib/session";
+import { adminNeedsTwoFactor, sessionIsCurrent } from "@/lib/session";
 
 export interface AdminApiResult {
   ok: true;
@@ -19,10 +19,10 @@ export async function requireAdminApi(): Promise<AdminApiResult | Response> {
   }
   const fresh = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { active: true, role: true, totpEnabledAt: true },
+    select: { active: true, role: true, totpEnabledAt: true, sessionVersion: true },
   });
   // An admin without a second factor gets no admin data (#14).
-  if (!fresh || !fresh.active || fresh.role !== "ADMIN" || adminNeedsTwoFactor(fresh)) {
+  if (!sessionIsCurrent(session, fresh) || !fresh || fresh.role !== "ADMIN" || adminNeedsTwoFactor(fresh)) {
     return new Response("Kein Zugriff.", { status: 403 });
   }
   return { ok: true, adminId: session.user.id };
