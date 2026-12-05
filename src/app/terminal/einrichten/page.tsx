@@ -13,7 +13,7 @@ export default async function PairTerminalPage({
   const terminal = await terminalForPairCode(code);
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface p-6">
-      <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-sm">
+      <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xs">
         <h1 className="text-xl font-medium text-ink">Terminal einrichten</h1>
         {terminal ? (
           <>

@@ -73,7 +73,7 @@ export function PinPunch({ people, onDone }: { people: { id: string; name: strin
                 key={p.id}
                 type="button"
                 onClick={() => setPerson(p)}
-                className="rounded-2xl bg-white px-4 py-4 text-lg font-medium text-ink shadow"
+                className="rounded-2xl bg-white px-4 py-4 text-lg font-medium text-ink shadow-sm"
               >
                 {p.name}
               </button>
@@ -142,7 +142,7 @@ export function PinPunch({ people, onDone }: { people: { id: string; name: strin
             name="action"
             value={a.value}
             disabled={pending || pin.length !== 6}
-            className={`rounded-2xl px-3 py-4 text-lg font-medium shadow disabled:opacity-50 ${a.tone}`}
+            className={`rounded-2xl px-3 py-4 text-lg font-medium shadow-sm disabled:opacity-50 ${a.tone}`}
           >
             {a.label}
           </button>

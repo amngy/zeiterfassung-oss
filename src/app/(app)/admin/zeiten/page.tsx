@@ -184,7 +184,7 @@ export default async function AdminTimesheetsPage({
                 id="admin-zeiten-user"
                 name="user"
                 defaultValue={selectedId}
-                className="h-10 min-w-56 rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-sm"
+                className="h-10 min-w-56 rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-xs"
               >
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>
@@ -200,7 +200,7 @@ export default async function AdminTimesheetsPage({
                 type="month"
                 name="monat"
                 defaultValue={monthKey}
-                className="h-10 rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-sm"
+                className="h-10 rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-xs"
               />
             </label>
             <button className="h-10 rounded-xl bg-teal px-4 text-sm font-medium text-white hover:bg-teal-dark">
@@ -267,7 +267,7 @@ export default async function AdminTimesheetsPage({
                     <option value="">alle Mitarbeitenden</option>
                   </select>
                   <label className="inline-flex items-center gap-1.5 text-sm text-ink">
-                    <input type="checkbox" name="versionen" value="1" className="h-4 w-4 rounded border-black/20 accent-lime" />
+                    <input type="checkbox" name="versionen" value="1" className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
                     mit ersetzten Fassungen
                   </label>
                   <button className="inline-flex items-center gap-2 rounded-xl border border-teal/30 bg-white px-3.5 py-2 text-sm font-medium text-teal hover:bg-surface">

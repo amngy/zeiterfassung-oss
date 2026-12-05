@@ -125,14 +125,14 @@ function StatusFlags({
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="flex items-center gap-1.5">
         <label className="flex items-center gap-2.5 text-sm">
-          <input type="checkbox" name="isMinijob" defaultChecked={isMinijob} className="h-4 w-4 rounded border-black/20 accent-lime" />
+          <input type="checkbox" name="isMinijob" defaultChecked={isMinijob} className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
           <span className="text-ink">Minijob (MiLoG §17 — 7-Tage-Frist)</span>
         </label>
         <InfoHint>{`Kennzeichnet das Konto als Minijob; der Vermerk erscheint auf den Monatsberichten (PDF/CSV). Für Minijob-Konten wird die Aufzeichnungsfrist nach MiLoG §17 überwacht (Beginn, Ende und Dauer bis zum Ablauf des siebten Folgetags): Einträge, deren Ende fehlt oder die erst nach Ablauf der Frist vollständig erfasst wurden, erscheinen unter „Korrekturen“, in „Alle Zeiten“ und im Monatsbericht.`}</InfoHint>
       </div>
       <div className="flex items-center gap-1.5">
         <label className="flex items-center gap-2.5 text-sm">
-          <input type="checkbox" name="exemptFromTimeRecording" defaultChecked={exempt} className="h-4 w-4 rounded border-black/20 accent-lime" />
+          <input type="checkbox" name="exemptFromTimeRecording" defaultChecked={exempt} className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
           <span className="text-ink">Von Zeiterfassung befreit (leitend §5(3) BetrVG)</span>
         </label>
         <InfoHint>{`Nimmt die Person aus Zeit-Auswertung und ArbZG-Überwachung heraus (z. B. leitende Angestellte); ihre Zeiten erscheinen nicht in Statistik und Verstoß-Prüfung.`}</InfoHint>
@@ -144,7 +144,7 @@ function StatusFlags({
             name="exemptFromAutoBreak"
             checked={autoBreakChecked}
             onChange={(e) => setAutoBreakChecked(e.target.checked)}
-            className="h-4 w-4 rounded border-black/20 accent-lime"
+            className="h-4 w-4 rounded-sm border-black/20 accent-lime"
           />
           <span className="text-ink">Kein automatischer Pausenabzug (Tagessoll ≤ 6 Std.)</span>
         </label>

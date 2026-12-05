@@ -2,8 +2,9 @@
  * Branding — the one place that identifies a particular deployment.
  *
  * Rebranding an installation means editing this file and replacing the logo
- * in /public; no other file names the organisation. It is also read by
- * tailwind.config.ts at build time, so it must stay free of imports.
+ * in /public; no other file names the organisation. The colours reach the
+ * stylesheet through the root layout (src/app/layout.tsx), which sets them as
+ * CSS custom properties that src/app/globals.css maps to colour tokens.
  */
 export const BRAND = {
   /** Product name: browser tab title, PDF footer, default company name. */

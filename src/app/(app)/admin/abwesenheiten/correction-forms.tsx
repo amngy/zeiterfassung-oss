@@ -132,7 +132,7 @@ export function AbsenceCorrectionPanel({
             const s = STATUS[a.status];
             const editing = editingId === a.id;
             return (
-              <li key={a.id} className="rounded-xl bg-white px-3 py-2.5 text-sm shadow-sm">
+              <li key={a.id} className="rounded-xl bg-white px-3 py-2.5 text-sm shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-ink">
                     {ABSENCE_LABEL[a.type]} ·{" "}
@@ -262,7 +262,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
                 type="checkbox"
                 name="halfDayStart"
                 defaultChecked={absence.halfDayStart}
-                className="h-4 w-4 rounded border-black/20 accent-lime"
+                className="h-4 w-4 rounded-sm border-black/20 accent-lime"
               />
               <span className="text-ink">Erster Tag halbtags</span>
             </label>
@@ -271,7 +271,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
                 type="checkbox"
                 name="halfDayEnd"
                 defaultChecked={absence.halfDayEnd}
-                className="h-4 w-4 rounded border-black/20 accent-lime"
+                className="h-4 w-4 rounded-sm border-black/20 accent-lime"
               />
               <span className="text-ink">Letzter Tag halbtags</span>
             </label>
@@ -283,7 +283,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
                 type="checkbox"
                 name="sickNoteOnFile"
                 defaultChecked={absence.sickNoteOnFile}
-                className="h-4 w-4 rounded border-black/20 accent-lime"
+                className="h-4 w-4 rounded-sm border-black/20 accent-lime"
               />
               <span className="text-ink">AU-Bescheinigung liegt vor</span>
             </label>

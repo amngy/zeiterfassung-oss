@@ -10,9 +10,9 @@ export const Input = React.forwardRef<
       ref={ref}
       type={type}
       className={cn(
-        "h-10 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-sm",
+        "h-10 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-xs",
         "placeholder:text-muted",
-        "focus-visible:border-teal/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/25 focus-visible:ring-offset-0",
+        "focus-visible:border-teal/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal/25 focus-visible:ring-offset-0",
         "disabled:cursor-not-allowed disabled:opacity-50",
         "aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/25",
         className,
@@ -30,8 +30,8 @@ export const Select = React.forwardRef<
     <select
       ref={ref}
       className={cn(
-        "h-10 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-sm",
-        "focus-visible:border-teal/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/25",
+        "h-10 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-xs",
+        "focus-visible:border-teal/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal/25",
         "disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
@@ -48,9 +48,9 @@ export const Textarea = React.forwardRef<
     <textarea
       ref={ref}
       className={cn(
-        "min-h-[80px] w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm text-ink shadow-sm",
+        "min-h-[80px] w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm text-ink shadow-xs",
         "placeholder:text-muted",
-        "focus-visible:border-teal/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/25",
+        "focus-visible:border-teal/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal/25",
         "disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}

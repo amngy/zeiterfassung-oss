@@ -193,7 +193,7 @@ export default async function AdminAbsencesPage({
                 return (
                   <li
                     key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-xs"
                   >
                     <div>
                       <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
@@ -272,7 +272,7 @@ export default async function AdminAbsencesPage({
                 return (
                   <li
                     key={a.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-xs"
                   >
                     <span>
                       <span className="font-medium text-ink">{nameOf.get(a.userId) ?? "—"}</span>{" "}
@@ -309,7 +309,7 @@ export default async function AdminAbsencesPage({
               {candidates.map((s) => (
                 <li
                   key={s.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-xs"
                 >
                   <span>
                     <span className="font-medium text-ink">{s.user.name}</span> · krank{" "}

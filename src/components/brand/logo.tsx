@@ -36,7 +36,7 @@ export function Logo({ variant = "light", size = "md", className }: LogoProps) {
     <span
       className={cn(
         "inline-flex items-center",
-        onDark && cn("rounded-xl bg-white shadow-sm", chipPad[size]),
+        onDark && cn("rounded-xl bg-white shadow-xs", chipPad[size]),
         className,
       )}
     >

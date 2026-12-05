@@ -40,7 +40,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 bg-teal px-4 text-white shadow-sm">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 bg-teal px-4 text-white shadow-xs">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -93,7 +93,7 @@ export function AppShell({
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
                     active
-                      ? "bg-lime text-white shadow-sm"
+                      ? "bg-lime text-white shadow-xs"
                       : "text-ink hover:bg-surface",
                   )}
                 >
@@ -102,7 +102,7 @@ export function AppShell({
                   {badge ? (
                     <span
                       className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
+                        "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-5",
                         active
                           ? "bg-white/25 text-white"
                           : "bg-danger/10 text-danger",

@@ -119,7 +119,7 @@ export function InfoHint({
         onBlur={hide}
         className={cn(
           "inline-flex h-4 w-4 items-center justify-center rounded-full text-muted transition-colors",
-          "hover:text-teal focus-visible:text-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/30",
+          "hover:text-teal focus-visible:text-teal focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal/30",
           iconClassName,
         )}
       >

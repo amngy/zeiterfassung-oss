@@ -40,7 +40,7 @@ function Checkbox({
         <input
           type="checkbox"
           name={name}
-          className="mt-0.5 h-4 w-4 rounded border-black/20 text-lime accent-lime"
+          className="mt-0.5 h-4 w-4 rounded-sm border-black/20 text-lime accent-lime"
         />
         <span>
           <span className="font-medium text-ink">{label}</span>

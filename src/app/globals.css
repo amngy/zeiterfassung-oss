@@ -1,6 +1,62 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Only src/ holds class names; do not scan docs, tests or the README. */
+@import "tailwindcss" source("../");
+
+/*
+ * Design tokens. The two brand colours come from src/config/brand.ts: the root
+ * layout puts them on <html> as --brand-* custom properties, so rebranding
+ * stays a one-file edit. Their token names are historical and do not constrain
+ * the actual hue:
+ *   teal            brand primary      -> primary surfaces / headings
+ *   teal-dark       brand primaryDark  -> hover/active on teal
+ *   lime            brand accent       -> primary buttons / key actions
+ *   lime-dark       brand accentDark   -> hover on lime
+ *   surface         #F5F7F6  -> cards / panels         (bg-surface)
+ *   ink             #1F2A28  -> body text token "text" (text-ink)
+ *   muted           #6B7A77  -> secondary text         (text-muted)
+ *   danger          #C0392B  -> errors / rule violations
+ * Page background is plain white (bg-white), per the spec's `bg` token.
+ */
+@theme {
+  --color-teal: var(--brand-primary);
+  --color-teal-dark: var(--brand-primary-dark);
+  --color-lime: var(--brand-accent);
+  --color-lime-dark: var(--brand-accent-dark);
+  --color-surface: #f5f7f6;
+  --color-ink: #1f2a28;
+  --color-muted: #6b7a77;
+  --color-danger: #c0392b;
+  --color-danger-dark: #a93226;
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+
+  --shadow-card: 0 1px 2px rgba(31, 42, 40, 0.04), 0 4px 16px rgba(31, 42, 40, 0.06);
+  --shadow-card-hover: 0 2px 4px rgba(31, 42, 40, 0.06), 0 8px 28px rgba(31, 42, 40, 0.1);
+}
+
+/*
+ * Tailwind 3 semantics for space-y-*: a top margin on every child after the
+ * first, hidden form inputs included. Tailwind 4 puts a bottom margin on every
+ * child but the last instead, which drops the gap above the first field of
+ * each server-action form (React renders its hidden inputs first) and adds one
+ * below a form that ends in a hidden input. The layouts were built on the old
+ * behaviour, so it is kept: the first rule adds the top margin, the second
+ * takes Tailwind 4's bottom margin away again. `html :where()` outranks the
+ * built-in rule but not a margin class on the child itself (mb-2 still wins).
+ */
+@utility space-y-* {
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * --value(number));
+  }
+}
+
+@layer utilities {
+  html :where([class*="space-y-"] > :not(:last-child)) {
+    margin-block-end: 0;
+  }
+}
 
 :root {
   color-scheme: light;
@@ -11,7 +67,7 @@
   ::before,
   ::after {
     /* Default border color matches the brand surface tone. */
-    border-color: theme("colors.surface");
+    border-color: var(--color-surface);
   }
 
   html,
@@ -23,9 +79,15 @@
     @apply bg-white font-sans text-ink antialiased;
   }
 
+  /* Tailwind 4 leaves buttons with the default cursor; keep the pointer. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
   /* Consistent, brand-coloured focus ring across all interactive elements. */
   :focus-visible {
-    @apply outline-none ring-2 ring-teal/40 ring-offset-2 ring-offset-white;
+    @apply outline-hidden ring-2 ring-teal/40 ring-offset-2 ring-offset-white;
   }
 
   h1,

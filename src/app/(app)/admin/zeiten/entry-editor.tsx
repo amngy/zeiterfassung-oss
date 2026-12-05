@@ -334,7 +334,7 @@ export function EntryEditor({
                       type="checkbox"
                       name="noBreak"
                       defaultChecked={e.noBreak}
-                      className="h-4 w-4 rounded border-black/20 accent-lime"
+                      className="h-4 w-4 rounded-sm border-black/20 accent-lime"
                     />
                     Keine Pause gemacht (es wird nichts automatisch abgezogen)
                   </label>

@@ -226,7 +226,7 @@ function Stat({
   const color =
     tone === "lime" ? "text-lime-dark" : tone === "danger" ? "text-danger" : "text-ink";
   return (
-    <div className="rounded-xl bg-white px-3 py-2.5 shadow-sm">
+    <div className="rounded-xl bg-white px-3 py-2.5 shadow-xs">
       <dt className="flex items-center gap-1 text-xs text-muted">
         {label}
         {info && <InfoHint>{info}</InfoHint>}
