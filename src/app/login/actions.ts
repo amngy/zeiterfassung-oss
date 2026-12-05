@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { AuthError, CredentialsSignin } from "next-auth";
 import { signIn } from "@/auth";
 import { safeInternalPath } from "@/lib/safe-redirect";
+import { SESSION_ONLY_COOKIE } from "@/lib/session-cookies";
 
 export interface LoginState {
   error?: string;
@@ -46,8 +47,19 @@ export async function authenticate(
 
   // "Angemeldet bleiben" unchecked → downgrade the 30-day persistent cookie to
   // an ephemeral session cookie that the browser drops when it closes.
+  // The marker tells the proxy to keep it that way: Auth.js re-issues the
+  // session cookie with the 30-day expiry on every later request.
+  const store = await cookies();
   if (!remember) {
     await makeSessionCookieEphemeral();
+    store.set(SESSION_ONLY_COOKIE, "1", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+    });
+  } else {
+    store.delete(SESSION_ONLY_COOKIE);
   }
 
   // Re-validated here: the hidden field is client input.

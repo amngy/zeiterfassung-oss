@@ -12,6 +12,7 @@ import {
   confirmEnrolmentAction,
   disableTwoFactorAction,
   regenerateCodesAction,
+  replaceDeviceAction,
   type TwoFactorState,
 } from "./actions";
 
@@ -97,6 +98,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
 export function TwoFactorPanel(props: PanelProps) {
   const [confirmState, confirmAction, confirming] = useActionState<TwoFactorState, FormData>(confirmEnrolmentAction, {});
   const [renewState, renewAction, renewing] = useActionState<TwoFactorState, FormData>(regenerateCodesAction, {});
+  const [replaceState, replaceAction, replacing] = useActionState<TwoFactorState, FormData>(replaceDeviceAction, {});
   const [disableState, disableAction, disabling] = useActionState<TwoFactorState, FormData>(disableTwoFactorAction, {});
   const [dismissed, setDismissed] = useState<string[] | undefined>();
 
@@ -168,12 +170,14 @@ export function TwoFactorPanel(props: PanelProps) {
           </Button>
         </form>
 
-        <form action={beginEnrolmentAction} className="space-y-2 border-t border-black/[0.06] pt-4">
+        <form action={replaceAction} className="space-y-3 border-t border-black/[0.06] pt-4">
           <p className="text-sm font-medium text-ink">Neues Handy</p>
           <p className="text-sm text-muted">
             Richtet die App auf einem anderen Gerät ein. Bis Sie dort einen Code bestätigt haben, gilt das bisherige.
           </p>
-          <Button type="submit" variant="outline">
+          <CodeField id="tf-replace" label="Code vom bisherigen Gerät oder Wiederherstellungscode" />
+          <Problem text={replaceState.error} />
+          <Button type="submit" variant="outline" disabled={replacing}>
             Auf neuem Gerät einrichten
           </Button>
         </form>

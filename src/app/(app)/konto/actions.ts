@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { requireActiveUser } from "@/lib/session";
 import { changeOwnPassword, UserError } from "@/lib/users";
 import { changePasswordSchema } from "@/lib/validation/user";
@@ -33,5 +34,7 @@ export async function changePasswordAction(
     if (e instanceof UserError) return { error: e.message };
     throw e;
   }
-  return { ok: true, message: "Passwort geändert." };
+  // Every session of the account has just ended, this one included: sign out
+  // cleanly and ask for the new password.
+  redirect("/sitzung-beendet");
 }

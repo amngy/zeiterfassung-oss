@@ -60,6 +60,44 @@ export async function closedMonthMessage(
 }
 
 /**
+ * Why a change that takes effect from `fromKey` ON (a rule version, a work
+ * schedule) must be refused, or null: it would re-rate every month from that
+ * day, so none of them may be closed — for `userId`, or for anyone when the
+ * change applies to everybody.
+ */
+export async function closedMonthSinceMessage(
+  db: Db,
+  fromKey: string,
+  userId?: string,
+): Promise<string | null> {
+  const hit = await db.monthClosing.findFirst({
+    where: { ...(userId ? { userId } : {}), month: { gte: monthDate(fromKey.slice(0, 7)) } },
+    orderBy: { month: "asc" },
+    select: { month: true },
+  });
+  return hit ? closedForMessage(hit.month, !userId) : null;
+}
+
+/** The same for a change to particular days that applies to everybody (holidays). */
+export async function closedMonthOnDaysMessage(db: Db, dayKeys: string[]): Promise<string | null> {
+  const months = [...new Set(dayKeys.map((k) => k.slice(0, 7)))].map(monthDate);
+  if (months.length === 0) return null;
+  const hit = await db.monthClosing.findFirst({
+    where: { month: { in: months } },
+    orderBy: { month: "asc" },
+    select: { month: true },
+  });
+  return hit ? closedForMessage(hit.month, true) : null;
+}
+
+function closedForMessage(month: Date, anyone: boolean): string {
+  const label = formatMonth(month.toISOString().slice(0, 10));
+  return anyone
+    ? `${label} ist für mindestens eine Person abgeschlossen. Die Änderung ist erst möglich, wenn die Verwaltung den Monat wieder öffnet.`
+    : `${label} ist abgeschlossen. Änderungen sind erst möglich, wenn die Verwaltung den Monat wieder öffnet.`;
+}
+
+/**
  * Close `monthKey` for the given people, or for every active person when
  * `userIds` is null. Already closed months are left as they are. Returns how
  * many were closed now.

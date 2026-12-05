@@ -627,6 +627,7 @@ export async function creditBackSick(args: {
   const { sickId, actorId } = args;
   const sick = await prisma.absence.findUnique({ where: { id: sickId } });
   if (!sick || sick.type !== "SICK") throw new AbsenceError("Krankmeldung nicht gefunden.");
+  await assertNotOwnDecision(actorId, sick.userId, (m) => new AbsenceError(m));
   if (!sick.sickNoteOnFile) {
     throw new AbsenceError("Eine Gutschrift setzt eine vorliegende AU-Bescheinigung voraus.");
   }
@@ -797,6 +798,7 @@ export async function confirmSickNote(args: { sickId: string; actorId: string })
   const { sickId, actorId } = args;
   const sick = await prisma.absence.findUnique({ where: { id: sickId } });
   if (!sick || sick.type !== "SICK") throw new AbsenceError("Krankmeldung nicht gefunden.");
+  await assertNotOwnDecision(actorId, sick.userId, (m) => new AbsenceError(m));
   if (!sick.sickNoteOnFile) {
     await prisma.$transaction(async (tx) => {
       const claimed = await tx.absence.updateMany({
@@ -1340,6 +1342,7 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
 
   const before = await prisma.absence.findUnique({ where: { id: absenceId } });
   if (!before) throw new AbsenceError("Abwesenheit nicht gefunden.");
+  await assertNotOwnDecision(actorId, before.userId, (m) => new AbsenceError(m));
   if (before.status !== "PENDING" && before.status !== "APPROVED") {
     throw new AbsenceError(
       "Nur offene oder gebuchte Abwesenheiten können korrigiert werden. Bitte einen neuen Eintrag anlegen.",
@@ -1492,6 +1495,7 @@ export async function adminCancelAbsence(args: {
 
   const before = await prisma.absence.findUnique({ where: { id: absenceId } });
   if (!before) throw new AbsenceError("Abwesenheit nicht gefunden.");
+  await assertNotOwnDecision(actorId, before.userId, (m) => new AbsenceError(m));
   if (before.status !== "PENDING" && before.status !== "APPROVED") {
     throw new AbsenceError("Diese Abwesenheit ist bereits nicht mehr in Kraft.");
   }
@@ -1572,6 +1576,7 @@ export async function absenceEffectsForRange(
       endDate: true,
       halfDayStart: true,
       halfDayEnd: true,
+      hours: true,
     },
   });
   const spans: AbsenceSpan[] = rows.map((a) => ({
@@ -1580,6 +1585,7 @@ export async function absenceEffectsForRange(
     toKey: utcToDateKey(a.endDate),
     halfDayStart: a.halfDayStart,
     halfDayEnd: a.halfDayEnd,
+    hours: a.hours,
   }));
   return absenceDayMap(spans, fromKey, toKey);
 }

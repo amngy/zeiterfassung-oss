@@ -54,7 +54,7 @@ import { prisma } from "@/lib/db";
 import { REDACTED, redactAuditForSubject, writeAudit } from "@/lib/audit";
 import { hashPassword } from "@/lib/password";
 import { lockClock } from "@/lib/clock";
-import { UserError } from "@/lib/users";
+import { UserError, assertNotLastAdmin, lockAdminGuard } from "@/lib/users";
 
 /** Full personal-data export for one subject (Art. 15). JSON-serializable. */
 export async function exportUserData(userId: string): Promise<unknown> {
@@ -172,6 +172,12 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
       // then either commits before the device labels are cleared below, or
       // waits and finds the account inactive. Never a label written after.
       await lockClock(tx, userId);
+      // The definitive last-admin guard: behind the shared advisory lock, with
+      // this transaction's own client, so two concurrent removals cannot both pass.
+      if (user.role === "ADMIN") {
+        await lockAdminGuard(tx);
+        await assertNotLastAdmin(tx, userId);
+      }
 
       // Ids of everything that belongs to this person. Audit rows about their
       // working time are keyed by the ENTRY id, not by the user id, so without

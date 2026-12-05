@@ -12,6 +12,7 @@ import { writeAudit } from "@/lib/audit";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { autoBreakExemptToday, getAutoBreakExemptions, setAutoBreakExemption } from "@/lib/settings";
 import { recountApprovedVacations } from "@/lib/absences";
+import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";
 import { berlinDayKey, versionOn, weeklyTargetHours, type Versioned, type WeekdayHours } from "@/lib/time";
 
 /** Thrown for expected, user-facing guard violations (turned into messages). */
@@ -223,6 +224,7 @@ export async function createUser(args: CreateUserArgs): Promise<string> {
     });
   } catch (e) {
     if (isUniqueViolation(e)) throw new UserError("Diese E-Mail-Adresse wird bereits verwendet.");
+    if (e instanceof MonthClosingError) throw new UserError(e.message);
     throw e;
   }
 }
@@ -317,6 +319,7 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
     });
   } catch (e) {
     if (isUniqueViolation(e)) throw new UserError("Diese E-Mail-Adresse wird bereits verwendet.");
+    if (e instanceof MonthClosingError) throw new UserError(e.message);
     throw e;
   }
 }
@@ -336,6 +339,9 @@ export async function setUserSchedule(args: {
   const { actorId, userId, effectiveFrom, hours, note } = args;
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
   if (!user) throw new UserError("Konto nicht gefunden.");
+  // A schedule changes the Soll of every day from its date on.
+  const closed = await closedMonthSinceMessage(prisma, effectiveFrom, userId);
+  if (closed) throw new UserError(closed);
 
   await prisma.$transaction(async (tx) => {
     const existing = await tx.workSchedule.findFirst({
@@ -438,7 +444,8 @@ export async function resetUserPassword(args: {
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: userId },
-      data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+      // Raising sessionVersion ends every session of this account.
+      data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null, sessionVersion: { increment: 1 } },
     });
     await writeAudit(tx, {
       actorUserId: actorId,
@@ -466,7 +473,8 @@ export async function changeOwnPassword(args: {
   }
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+    // Ends every session of this account, the one making the change included.
+    await tx.user.update({ where: { id: userId }, data: { passwordHash, sessionVersion: { increment: 1 } } });
     await writeAudit(tx, {
       actorUserId: userId,
       action: "user.password.change",

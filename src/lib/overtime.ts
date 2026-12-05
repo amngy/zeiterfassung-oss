@@ -6,6 +6,8 @@
 import { Prisma, type OvertimeBookingKind } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
+import { assertNotOwnDecision } from "@/lib/four-eyes";
+import { closedMonthMessage } from "@/lib/month-closing";
 import { getAppSettings } from "@/lib/settings";
 import { getPeriodSummary } from "@/lib/timesheet";
 import {
@@ -189,6 +191,7 @@ export async function startOvertimeAccount(args: {
   }
   checkMinutes(args.openingMinutes, true);
   const note = args.openingMinutes !== 0 ? checkNote(args.note) : args.note.trim().slice(0, 500) || null;
+  await assertNotOwnDecision(args.actorId, args.userId, (m) => new OvertimeError(m));
 
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.user.updateMany({
@@ -232,6 +235,7 @@ export async function bookOvertime(args: {
   const note = checkNote(args.note);
   const minutes = signedBookingMinutes(args.kind, args.minutes);
   const todayKey = berlinDayKey(args.asOf ?? new Date());
+  await assertNotOwnDecision(args.actorId, args.userId, (m) => new OvertimeError(m));
 
   await prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({ where: { id: args.userId }, select: { overtimeAccountFrom: true } });
@@ -240,6 +244,8 @@ export async function bookOvertime(args: {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(args.dayKey) || args.dayKey < fromKey || args.dayKey > todayKey) {
       throw new OvertimeError("Das Datum muss zwischen dem Beginn des Kontos und heute liegen.");
     }
+    const closed = await closedMonthMessage(tx, args.userId, args.dayKey, args.dayKey);
+    if (closed) throw new OvertimeError(closed);
     const booking = await tx.overtimeBooking.create({
       data: { userId: args.userId, kind: args.kind, day: new Date(args.dayKey), minutes, note, createdById: args.actorId },
     });

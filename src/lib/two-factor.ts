@@ -60,8 +60,18 @@ export interface PendingEnrolment {
   qrSvg: string;
 }
 
-/** Start (or restart) enrolment: a new secret that is not used until confirmed. */
-export async function beginEnrolment(userId: string): Promise<void> {
+/**
+ * Start (or restart) enrolment: a new secret that is not used until confirmed.
+ * An account that already has a second factor must prove it first — a code
+ * from the current device or a recovery code — so a session alone cannot
+ * replace the device.
+ */
+export async function beginEnrolment(userId: string, code: string = ""): Promise<void> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { totpEnabledAt: true } });
+  if (user.totpEnabledAt) {
+    const result = await verifySecondFactor(userId, code);
+    if (result !== "ok") throw refusal(result);
+  }
   await prisma.user.update({ where: { id: userId }, data: { totpPendingSecret: generateTotpSecret() } });
 }
 

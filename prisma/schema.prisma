@@ -139,6 +139,9 @@ model User {
   // Login throttling / lockout (security hardening).
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
+  // Carried in the session JWT; raised by a password change or reset, which
+  // ends every session issued before (see @/lib/session).
+  sessionVersion      Int       @default(0)
 
   // Second factor (TOTP, RFC 6238): required for admins (#14), optional for
   // everyone else. `totpSecret` is the active one. Enrolment writes
