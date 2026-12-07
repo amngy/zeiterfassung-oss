@@ -3,7 +3,7 @@ import { versionOn } from "./versions";
 import { averageWorkingDaysPerWeek } from "./schedule";
 import { fullTimeSchedule } from "./test-helpers";
 
-describe("versionOn — the value in force on a day", () => {
+describe("versionOn: the value in force on a day", () => {
   const versions = [
     { effectiveFrom: "2000-01-01", value: "old" },
     { effectiveFrom: "2026-12-01", value: "new" },
@@ -19,7 +19,7 @@ describe("versionOn — the value in force on a day", () => {
   });
 });
 
-describe("averageWorkingDaysPerWeek — a mid-year change counts from its date", () => {
+describe("averageWorkingDaysPerWeek: a mid-year change counts from its date", () => {
   it("is 5 for a plain 5-day year", () => {
     expect(averageWorkingDaysPerWeek(fullTimeSchedule(), 2026)).toBe(5);
   });

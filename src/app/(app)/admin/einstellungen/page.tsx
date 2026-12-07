@@ -32,7 +32,7 @@ function ruleSummary(p: RuleProfile | MinorRuleProfile): string {
 
 function breakSummary(b: BreakPolicy): string {
   return b.enabled
-    ? `an — feste Pause ${b.fixedMinutes || "gesetzlich"}${b.fixedMinutes ? " min" : ""}, nie beendete Pause ${b.unfinishedBreakMinutes} min`
+    ? `an, feste Pause ${b.fixedMinutes || "gesetzlich"}${b.fixedMinutes ? " min" : ""}, nie beendete Pause ${b.unfinishedBreakMinutes} min`
     : "aus";
 }
 
@@ -69,7 +69,7 @@ export default async function AdminSettingsPage() {
         <CardHeader>
           <CardTitle className="text-base">Arbeitszeitregeln (ArbZG)</CardTitle>
           <CardDescription>
-            Schwellen für die Arbeitszeit-Hinweise und die Pausenautomatik. Eine Änderung gilt ab dem gewählten
+            Schwellen für die Arbeitszeithinweise und die Pausenautomatik. Eine Änderung gilt ab dem gewählten
             Tag; bereits erfasste Tage davor werden nicht neu bewertet.
           </CardDescription>
         </CardHeader>
@@ -99,8 +99,9 @@ export default async function AdminSettingsPage() {
         <CardHeader>
           <CardTitle className="text-base">Pausenautomatik</CardTitle>
           <CardDescription>
-            Setzt eine Pause an, wenn keine oder zu wenig erfasst wurde — die Stempelzeiten bleiben unverändert,
-            der Tag erhält einen Hinweis. Ohne Automatik zählt nicht gearbeitete Zeit als Arbeitszeit.
+            Setzt eine Pause an, wenn keine oder zu wenig erfasst wurde. Die Stempelzeiten bleiben
+            unverändert, der Tag erhält einen Hinweis. Ohne Automatik zählt nicht gearbeitete Zeit
+            als Arbeitszeit.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -128,7 +129,7 @@ export default async function AdminSettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Arbeitszeitkonto — Grenzen</CardTitle>
+          <CardTitle className="text-base">Arbeitszeitkonto: Grenzen</CardTitle>
           <CardDescription>Ab wann ein Konto markiert wird. Gebucht wird nur von Hand.</CardDescription>
         </CardHeader>
         <CardContent>

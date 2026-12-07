@@ -1,12 +1,10 @@
 // Human-friendly presentation of audit-log entries for the admin "Protokoll"
-// view. This module is pure (no DB, no React) so it can be unit-tested and so
-// all German/timezone formatting stays in one place.
+// view. Pure (no DB, no React), so it is unit-testable and all German and
+// timezone formatting stays in one place.
 //
-// The audit trail stores technical action keys ("user.deactivate") and raw
-// JSON old/new snapshots. On their own those are unreadable for the people who
-// actually look at the log (the Verwaltung). Here we translate every known
-// action into a plain-German label + category, and turn each payload into a
-// short, readable summary of what changed.
+// The trail stores technical action keys ("user.deactivate") and raw JSON
+// snapshots. This module translates every known action into a German label
+// and category, and each payload into a short summary of what changed.
 
 import {
   berlinDayKey,
@@ -159,7 +157,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "absence.admin.cancel": { label: "Abwesenheit storniert (Verwaltung)", category: "abwesenheit" },
   "absence.recount": { label: "Urlaubstage neu berechnet", category: "abwesenheit" },
   "user.entitlement.update": { label: "Urlaubsanspruch geändert", category: "abwesenheit" },
-  "user.carryover.remind": { label: "Urlaubs-Hinweis versendet", category: "abwesenheit" },
+  "user.carryover.remind": { label: "Urlaubshinweis versendet", category: "abwesenheit" },
   "leave.reminder": { label: "Urlaubshinweis dokumentiert", category: "abwesenheit" },
   "leave.book": { label: "Urlaubskonto gebucht", category: "abwesenheit" },
   "leave.reverse": { label: "Urlaubsbuchung storniert", category: "abwesenheit" },
@@ -194,8 +192,8 @@ const ACTIONS: Record<string, ActionMeta> = {
   "settings.rounding": { label: "Einstellungen · Rundung", category: "einstellung" },
   "settings.breakPolicy": { label: "Einstellungen · Pausenautomatik", category: "einstellung" },
   "settings.ruleProfile": { label: "Einstellungen · Regelprofil", category: "einstellung" },
-  "settings.minorRuleProfile": { label: "Einstellungen · Jugend-Regelprofil", category: "einstellung" },
-  "settings.correctionPolicy": { label: "Einstellungen · Korrektur-Governance", category: "einstellung" },
+  "settings.minorRuleProfile": { label: "Einstellungen · Jugendregelprofil", category: "einstellung" },
+  "settings.correctionPolicy": { label: "Einstellungen · Korrekturregeln", category: "einstellung" },
   "settings.punchPolicy": { label: "Einstellungen · Stempeln", category: "einstellung" },
   "settings.overtimeLimits": { label: "Einstellungen · Grenzen Arbeitszeitkonto", category: "einstellung" },
   "overtime.start": { label: "Arbeitszeitkonto eingerichtet", category: "zeit" },
@@ -290,7 +288,7 @@ const BUNDESLAND_DE: Record<string, string> = {
 const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 const WEEKDAY_DE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
-/** "16.06.2026" — day key without the weekday prefix ("Mo, "). */
+/** "16.06.2026", day key without the weekday prefix ("Mo, "). */
 function shortDate(dayKey: string): string {
   return formatDayKey(dayKey).slice(4);
 }
@@ -317,7 +315,7 @@ function daysLabel(n: number): string {
   return `${formatDays(n)} ${n === 1 ? "Tag" : "Tage"}`;
 }
 
-/** "vor 01.01.2022 · 120 Zeiteinträge, 3 Abwesenheiten, …" — counts only. */
+/** "vor 01.01.2022 · 120 Zeiteinträge, 3 Abwesenheiten, …", counts only. */
 function retentionText(v: unknown): string | undefined {
   const o = asObj(v);
   const cutoff = o && asStr(o.cutoff);
@@ -328,7 +326,7 @@ function retentionText(v: unknown): string | undefined {
       ["clockEvents", "Stempelereignisse"],
       ["corrections", "Korrekturanträge"],
       ["absences", "Abwesenheiten"],
-      ["vacationYears", "Urlaubskonto-Einträge"],
+      ["vacationYears", "Urlaubskontoeinträge"],
       ["auditEntries", "Protokolleinträge"],
     ] as const
   ).map(([k, label]) => `${asNum(o[k]) ?? 0} ${label}`);
@@ -376,7 +374,7 @@ function rangeWithDays(v: unknown): string | undefined {
   return range ?? dl ?? undefined;
 }
 
-/** "Urlaub · 20.07.2026 – 06.08.2026 · 14 Tage" — one side of a correction. */
+/** "Urlaub · 20.07.2026 – 06.08.2026 · 14 Tage", one side of a correction. */
 function absenceLabel(v: unknown): string | undefined {
   const o = asObj(v);
   if (!o) return undefined;
@@ -537,7 +535,7 @@ function statusChange(oldValue: unknown, newValue: unknown): AuditDetail {
   };
 }
 
-/** "Zusätzliche Tage · +2 Tage" — a leave booking with its signed effect. */
+/** "Zusätzliche Tage · +2 Tage", a leave booking with its signed effect. */
 function bookingLabel(kind: unknown, days: unknown): string | undefined {
   const k = asStr(kind);
   const d = asNum(days);
@@ -719,7 +717,7 @@ export function summarizeDetail(
     case "retention.purge":
       return { text: retentionText(newValue) };
 
-    // No meaningful payload — the label (and reason, where present) says it all:
+    // No meaningful payload, the label (and reason, where present) says it all:
     // absence.withdraw, user.password.*, user.carryover.remind, user.anonymize.
     // Versioned settings say from when they apply.
     default:

@@ -1,19 +1,14 @@
-// Shift reconstruction — the unit the ArbZG actually regulates.
+// Shift reconstruction: the unit the ArbZG actually regulates.
 //
-// WHY THIS MODULE EXISTS
-// The compliance checks used to run on day-clipped `DaySummary` values. That is
-// wrong for anyone who works past midnight: a single 12-hour break-free shift
-// from 18:00 to 06:00 was split into 6 h + 6 h, so the §3 daily maximum never
-// tripped and the §4 break requirement was assessed against 6 h (which needs no
-// break at all) instead of 12 h (which needs 45 minutes). A 12-hour night shift
-// with no break was reported as fully compliant. Night workers are precisely the
-// population §§3–5 exist to protect, and they were the population every check
-// silently skipped.
+// Day-clipped figures are wrong for anyone who works past midnight: a 12-hour
+// break-free shift from 18:00 to 06:00 splits into 6 h + 6 h, so the §3 daily
+// maximum never trips and §4 is assessed against 6 h (no break needed) instead
+// of 12 h (45 minutes).
 //
-// §3 ArbZG regulates "werktägliche Arbeitszeit" — the working time of a shift,
-// attributed to the day it begins — not the clock time falling inside a calendar
-// date. §5 regulates the uninterrupted rest BETWEEN two such shifts. So the
-// checks need shifts, and this module rebuilds them from the raw entries.
+// §3 ArbZG regulates "werktägliche Arbeitszeit": the working time of a shift,
+// attributed to the day it begins. §5 regulates the uninterrupted rest BETWEEN
+// two shifts. So the checks need shifts, and this module rebuilds them from the
+// raw entries.
 
 import type { CalcOptions, EntryInput } from "./types";
 import { berlinDayKey } from "./tz";
@@ -23,17 +18,13 @@ const HOUR_MS = 3_600_000;
 const MIN_MS = 60_000;
 
 /**
- * A gap between two WORK intervals that is shorter than this is treated as a
- * break inside one shift; anything longer starts a new shift.
+ * A gap between two WORK intervals shorter than this is a break inside one
+ * shift; anything longer starts a new shift.
  *
- * Three hours is deliberately chosen to sit in the empty space between the two
- * things a gap can be: no break the ArbZG requires is longer than 45 minutes,
- * and no rest period it recognises is shorter than 11 hours. A 30-minute gap
- * between two manually-entered blocks is obviously lunch, not the end of a
- * working day; an 8-hour gap is obviously not lunch, and is exactly the case
- * §5 is meant to catch. Anything in between is genuinely ambiguous, and 3 h
- * errs toward treating the day as continuous, which is the stricter reading
- * for §3 and §4.
+ * Three hours sits between the two things a gap can be: no break the ArbZG
+ * requires is longer than 45 minutes, and no rest period it recognises is
+ * shorter than 11 hours. In between is ambiguous, and 3 h errs toward one
+ * continuous day, the stricter reading for §3 and §4.
  */
 export const MAX_INTRA_SHIFT_GAP_HOURS = 3;
 
@@ -54,7 +45,7 @@ export interface ShiftBreak {
 }
 
 export interface Shift {
-  /** Berlin day the shift BEGINS on — the day §3 attributes it to. */
+  /** Berlin day the shift BEGINS on, the day §3 attributes it to. */
   dayKey: string;
   start: Date;
   end: Date;
@@ -64,7 +55,7 @@ export interface Shift {
   workedMs: number;
   /** Total break time, whether or not each block counts toward §4. */
   breakMs: number;
-  /** Break time in blocks of ≥ 15 min — the only part §4 accepts. */
+  /** Break time in blocks of ≥ 15 min, the only part §4 accepts. */
   countableBreakMs: number;
   /** The recorded part of `breakMs` (blocks and gaps that are really in the record). */
   recordedBreakMs: number;
@@ -75,7 +66,7 @@ export interface Shift {
   breaks: ShiftBreak[];
   /** A still-running entry contributed to this shift; figures are not final. */
   running: boolean;
-  /** An unresolved open entry (forgotten clock-out) — cannot be assessed. */
+  /** An unresolved open entry (forgotten clock-out), cannot be assessed. */
   anomaly: boolean;
   /** It was confirmed that this shift had no break; nothing was deducted. */
   noBreak: boolean;
@@ -206,7 +197,7 @@ export function buildShifts(entries: EntryInput[], opts: CalcOptions): Shift[] {
     const presenceMs = end - start;
     const dayKey = berlinDayKey(new Date(start));
 
-    // Top up the §4 shortfall — but only on a settled shift. An in-progress
+    // Top up the §4 shortfall, but only on a settled shift. An in-progress
     // shift has not had its chance to book a break yet, and deducting one from a
     // live counter would make the day's Ist jump backwards at 6 h.
     //

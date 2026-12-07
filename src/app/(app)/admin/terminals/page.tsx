@@ -27,8 +27,8 @@ export default async function AdminTerminalsPage() {
         <SectionTabs tabs={SETTINGS_TABS} active="/admin/terminals" />
         <p className="text-sm text-muted">
           Ein Tablet am Eingang zeigt einen QR-Code, der alle 30 Sekunden wechselt. Mitarbeitende
-          scannen ihn mit dem eigenen Handy und stempeln damit ein oder aus — die Stempelung wird
-          mit Erfassungsweg „QR-Code“ und dem Namen des Terminals gespeichert.
+          scannen ihn mit dem eigenen Handy und stempeln so ein oder aus. Gespeichert wird der
+          Erfassungsweg „QR-Code“ mit dem Namen des Terminals.
         </p>
       </header>
 
@@ -36,10 +36,28 @@ export default async function AdminTerminalsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-1.5 text-base">
             Terminal anlegen
-            <InfoHint>{`So geht's: 1. Terminal anlegen. 2. Den angezeigten Kopplungslink auf dem Tablet öffnen (z. B. den QR-Code mit der Tablet-Kamera scannen) und dort bestätigen. 3. Das Tablet zeigt ab dann dauerhaft den wechselnden Code; am besten im Vollbild- bzw. Kiosk-Modus des Geräts. Ein Code gilt höchstens 90 Sekunden — ein Foto davon ist danach wertlos. Wer den Code laufend abfotografiert und weiterleitet, kann aber von außerhalb stempeln: eine QR-Stempelung ist ein Hinweis auf Anwesenheit, kein Beweis. Das Terminal muss die Anwendung über HTTPS aufrufen (wie auf Railway üblich), sonst speichert der Browser die Kopplung nicht.`}</InfoHint>
+            <InfoHint>
+              <ol className="list-decimal space-y-1 pl-4">
+                <li>Terminal anlegen.</li>
+                <li>
+                  Kopplungslink auf dem Tablet öffnen (z. B. den QR-Code mit der Tabletkamera scannen)
+                  und dort bestätigen.
+                </li>
+                <li>Das Tablet zeigt nun dauerhaft den wechselnden Code, am besten im Vollbild.</li>
+              </ol>
+              <p className="mt-2">
+                Ein Code gilt höchstens 90 Sekunden. Wer ihn laufend abfotografiert und weiterleitet, kann
+                trotzdem von außerhalb stempeln: Eine QR-Stempelung ist ein Hinweis auf Anwesenheit, kein
+                Beweis.
+              </p>
+              <p className="mt-2">
+                Das Terminal muss die Anwendung über HTTPS aufrufen, sonst speichert der Browser die
+                Kopplung nicht.
+              </p>
+            </InfoHint>
           </CardTitle>
           <CardDescription>
-            Danach den Kopplungslink auf dem Terminal-Gerät öffnen. Der Link gilt 15 Minuten und
+            Danach den Kopplungslink auf dem Terminalgerät öffnen. Der Link gilt 15 Minuten und
             nur einmal.
           </CardDescription>
         </CardHeader>
@@ -104,7 +122,7 @@ export default async function AdminTerminalsPage() {
                       <Button type="submit" variant="outline" size="sm">
                         {t.allowPin ? "Ausschalten" : "Einschalten"}
                       </Button>
-                      <InfoHint>{`Für Beschäftigte ohne Smartphone: Am Terminal den eigenen Namen wählen und die sechsstellige Terminal-PIN eingeben (vergeben unter Mitarbeitende → Person). Gespeichert wird die Stempelung mit Erfassungsweg „Terminal“ und dem Namen des Terminals. Die Namensliste zeigt nur Personen mit PIN. Nach fünf falschen PINs ist das Stempeln mit PIN für die Person 15 Minuten gesperrt, nach zwanzig falschen PINs innerhalb von 15 Minuten für das ganze Terminal. Eine PIN beweist weniger als ein eigenes Gerät: Wer sie kennt, kann für die Person stempeln.`}</InfoHint>
+                      <InfoHint>{`Für Beschäftigte ohne Smartphone: am Terminal den eigenen Namen wählen und die sechsstellige PIN eingeben (vergeben unter Mitarbeitende → Person). Gespeichert wird der Erfassungsweg „Terminal“ mit dem Namen des Terminals. Die Namensliste zeigt nur Personen mit PIN. Sperre für 15 Minuten: nach fünf falschen PINs für die Person, nach zwanzig innerhalb von 15 Minuten für das ganze Terminal. Wer die PIN kennt, kann für die Person stempeln; sie beweist weniger als ein eigenes Gerät.`}</InfoHint>
                     </form>
                   )}
                 </li>

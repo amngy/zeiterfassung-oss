@@ -26,7 +26,7 @@ export interface ClockCardProps {
   absenceMs: number;
   /** "Urlaub" / "Krank", when today is covered by one. */
   absenceLabel: string | null;
-  /** Render instant — the client extrapolates live counters from here. */
+  /** Render instant, the client extrapolates live counters from here. */
   renderAtISO: string;
   /** Berlin end-of-day instant for the render day; the live "Heute" counters
    *  are clamped here and the card refreshes once the day rolls over. */
@@ -68,7 +68,7 @@ export function ClockCard(props: ClockCardProps) {
   }, [ticking]);
 
   // Once the Berlin calendar day rolls over, the snapshot (which is per-day)
-  // is stale — re-fetch so "Heute"/"Soll heute" re-anchor to the new day.
+  // is stale, re-fetch so "Heute"/"Soll heute" re-anchor to the new day.
   const dayEndsAt = new Date(dayEndsAtISO).getTime();
   const rolledOver = now >= dayEndsAt;
   React.useEffect(() => {
@@ -84,7 +84,7 @@ export function ClockCard(props: ClockCardProps) {
   // break advance together). Break grows only while ON_BREAK.
   const workedMs = workedMsAtRender + (state === "WORKING" ? sinceLive : 0);
   const breakMs = breakMsAtRender + (state === "ON_BREAK" ? sinceLive : 0);
-  // The credit fills the day up to its Soll and no further — the same rule the
+  // The credit fills the day up to its Soll and no further, the same rule the
   // server-side day summary applies, so the live card and the timesheet agree.
   const liveAbsenceMs = Math.max(0, Math.min(absenceMs, expectedMs - workedMs));
   const balanceMs = workedMs + liveAbsenceMs - expectedMs;

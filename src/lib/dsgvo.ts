@@ -4,7 +4,7 @@
 //    working-time records carry statutory retention duties (ArbZG/MiLoG ≥ 2y,
 //    social-insurance ≈ 4y, payroll up to ~10y).
 //
-// WHAT `anonymizeUser` SCRUBS — all of it in ONE transaction:
+// WHAT `anonymizeUser` SCRUBS, all in ONE transaction:
 //
 //   User                          name, email → placeholders; passwordHash → an
 //                                 unusable value; birthDate, bundesland and the
@@ -12,42 +12,35 @@
 //                                 second factor and terminal PIN → cleared,
 //                                 recovery codes deleted; active → false;
 //                                 anonymizedAt → now
-//   TimeEntry.note                → null  (their rows)
-//   ClockEvent.deviceLabel        → null  (their punches; channel + time stay)
-//   Absence.note                  → null  (their rows — sick notes are Art. 9
-//                                 health data)
+//   TimeEntry.note                → null
+//   ClockEvent.deviceLabel        → null  (channel + time stay)
+//   Absence.note                  → null  (sick notes are Art. 9 health data)
 //   CorrectionRequest.reason      → "[anonymisiert]"  (column is NOT NULL)
 //   CorrectionRequest.decisionNote→ null
 //   WorkSchedule.note             → null
-//   OvertimeBooking.note          → null  (their Arbeitszeitkonto; minutes stay)
-//   AuditLog                      on rows ABOUT them (their User row, their
-//                                 entries / absences / corrections / schedules /
-//                                 overtime bookings / batches, or a payload
-//                                 carrying their id):
-//                                 `name`, `email` and every free-text key inside
-//                                 oldValue/newValue → "[anonymisiert]", and the
-//                                 whole `reason` column → "[anonymisiert]".
-//                                 That column is where the sick-leave note was
-//                                 COPIED to (absences.ts), so health data left
-//                                 in the trail is removed with it.
-//                                 On rows they merely ACTED on — those describe a
-//                                 COLLEAGUE's record — only stray mentions of
-//                                 their own name/e-mail are scrubbed out of the
-//                                 text; blanking those payloads would destroy
-//                                 someone else's history.
+//   OvertimeBooking.note          → null  (minutes stay)
+//   AuditLog, rows ABOUT them     (their User row, entries, absences,
+//                                 corrections, schedules, overtime bookings,
+//                                 batches, or a payload carrying their id):
+//                                 `name`, `email` and every free-text key in
+//                                 oldValue/newValue, plus the whole `reason`
+//                                 column → "[anonymisiert]". Sick-leave notes
+//                                 are COPIED into `reason` (absences.ts), so
+//                                 that health data goes with it.
+//   AuditLog, rows they ACTED on  describe a COLLEAGUE's record: only stray
+//                                 mentions of their own name/e-mail are
+//                                 scrubbed, the rest is someone else's history.
 //
 // WHAT DELIBERATELY SURVIVES, and why:
 //   - every AuditLog ROW, with action, targetType, targetId, actorUserId and
 //     createdAt. The trail must still prove THAT a change happened and when
-//     (GoBD, § 147 AO, ArbZG § 16(2)). The ids are pseudonymous: they now
-//     resolve to the anonymisation placeholder, not to a person.
+//     (GoBD, § 147 AO, ArbZG § 16(2)). The ids now resolve to the anonymisation
+//     placeholder, not to a person.
 //   - the working-time FACTS (start/end/type/status), absence dates, day counts
-//     and entitlement figures — statutory retention beats erasure,
+//     and entitlement figures: statutory retention beats erasure,
 //     Art. 17(3)(b) DSGVO.
-//   - free text on OTHER people's records that happens to mention this person by
-//     name is not searchable and is not touched. Text on records the subject
-//     acted on is scrubbed literally (see above); anything beyond that needs a
-//     manual review.
+//   - free text on OTHER people's records that mentions this person by name is
+//     not searchable and is not touched; that needs a manual review.
 
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
@@ -131,7 +124,7 @@ export async function exportUserDataBytes(userId: string): Promise<Uint8Array> {
 
 /**
  * Anonymise a person (Art. 17). See the module header for the exact list of
- * columns that are scrubbed and of facts that deliberately survive — that list
+ * columns that are scrubbed and of facts that deliberately survive, that list
  * is the statement the operator needs for their Verarbeitungsverzeichnis.
  *
  * Everything happens in one transaction: a half-anonymised person (User row
@@ -151,7 +144,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
   // NOTE: the definitive last-admin guard runs INSIDE the transaction below,
   // behind the same advisory lock setUserActive/updateUserProfile take. Checking
   // here as well only gives a faster, friendlier error before the expensive
-  // redaction work — on its own it is a check-then-act race that could leave the
+  // redaction work, on its own it is a check-then-act race that could leave the
   // installation with zero admins (verified: two concurrent calls both passed).
   if (user.role === "ADMIN") {
     const others = await prisma.user.count({
@@ -243,7 +236,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
 
       // Clear the free-text columns that may carry personal data; keep the time
       // facts. CorrectionRequest.reason is NOT NULL, so it gets the marker
-      // rather than null — the request still shows that a reason was given.
+      // rather than null, the request still shows that a reason was given.
       const entryNotes = await tx.timeEntry.updateMany({
         where: { userId, note: { not: null } },
         data: { note: null },
@@ -277,7 +270,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
         action: "user.anonymize",
         targetType: "User",
         targetId: userId,
-        // Counts only — this record must not reintroduce any personal data.
+        // Counts only, this record must not reintroduce any personal data.
         newValue: {
           auditRowsRedacted,
           timeEntryNotesCleared: entryNotes.count,
@@ -287,7 +280,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
           correctionTextsRedacted: correctionTexts.count,
           overtimeNotesCleared: overtimeNotes.count,
         },
-        reason: "DSGVO Art. 17 — Anonymisierung",
+        reason: "DSGVO Art. 17: Anonymisierung",
       });
     },
     // The redaction pass touches one row at a time across the whole trail, which

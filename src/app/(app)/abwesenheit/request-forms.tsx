@@ -143,7 +143,7 @@ export function VacationRequestForm({ todayKey }: { todayKey: string }) {
               <Field
                 label="Nur stundenweise"
                 htmlFor="v-hours"
-                hint="optional — z. B. 2,5 für einen Arzttermin; leer = ganzer/halber Tag"
+                hint="optional, z. B. 2,5 für einen Arzttermin; leer = ganzer/halber Tag"
                 className="max-w-xs"
               >
                 <Input id="v-hours" name="hours" inputMode="decimal" placeholder="Stunden" />
@@ -155,8 +155,8 @@ export function VacationRequestForm({ todayKey }: { todayKey: string }) {
             </div>
             {retro && (
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Der Zeitraum liegt in der Vergangenheit. Urlaub wird grundsätzlich im Voraus gewährt — bitte
-                unten begründen, warum er nachträglich beantragt wird.
+                Der Zeitraum liegt in der Vergangenheit. Bitte unten begründen, warum der Urlaub
+                nachträglich beantragt wird.
               </p>
             )}
             <Field
@@ -225,9 +225,9 @@ export function SickRecordForm({ todayKey }: { todayKey: string }) {
               </Field>
             </div>
             <p className="text-sm text-muted">
-              Ab dem 4. Krankheitstag ist eine ärztliche Bescheinigung nötig. Gesetzlich Versicherte: Die
-              Verwaltung ruft die eAU bei der Krankenkasse ab. Fällt die Krankheit in genehmigten Urlaub, werden
-              die Urlaubstage danach gutgeschrieben.
+              Ab dem 4. Krankheitstag ist eine ärztliche Bescheinigung nötig. Bei gesetzlich
+              Versicherten ruft die Verwaltung die eAU ab. Krankheitstage im genehmigten Urlaub
+              werden dann gutgeschrieben.
             </p>
             <Field label="Anmerkung" htmlFor="s-note" hint="optional">
               <Textarea id="s-note" name="note" />

@@ -72,7 +72,7 @@ export default async function AdminCorrectionsPage() {
             <CardTitle className="flex flex-wrap items-center gap-1.5 text-base">
               Stempelungen von unterwegs prüfen
               {openFlags.length > 0 && <Badge tone="warning">{openFlags.length}</Badge>}
-              <InfoHint>{`Tage der letzten zwei Monate, die mit einem Ausstempeln über den Webzugang endeten und mehr als ${threshold} Minuten über dem Soll liegen (Einstellungen → Stempeln). Ein Hinweis, kein Verdacht — lange Tage sind oft in Ordnung. An den Zeiten ändert sich nichts; „Geprüft“ wird protokolliert, und die Person sieht den Status in ihren Zeiten.`}</InfoHint>
+              <InfoHint>{`Tage der letzten zwei Monate, die per Webzugang ausgestempelt wurden und mehr als ${threshold} Minuten über dem Soll liegen (Einstellungen → Stempeln). Ein Hinweis, kein Verdacht: Lange Tage sind oft in Ordnung. An den Zeiten ändert sich nichts. „Geprüft“ wird protokolliert; die Person sieht den Status in ihren Zeiten.`}</InfoHint>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -124,7 +124,7 @@ export default async function AdminCorrectionsPage() {
                   {recording.length}
                 </Badge>
               )}
-              <InfoHint>{`Für Minijob-Konten müssen Beginn, Ende und Dauer der Arbeitszeit spätestens bis zum Ablauf des siebten auf den Arbeitstag folgenden Kalendertages aufgezeichnet sein (§ 17 Abs. 1 MiLoG). Aufgeführt sind Einträge der letzten zwei Monate, deren Ende noch fehlt oder die erst nach Ablauf der Frist vollständig erfasst wurden. Eine spätere Korrektur eines rechtzeitig erfassten Eintrags gilt nicht als verspätet. Ein fehlendes Ende über „Monat ansehen“ nachtragen; verspätete Einträge lassen sich nicht mehr heilen, sie sind hier und im Monatsbericht dokumentiert.`}</InfoHint>
+              <InfoHint>{`Für Minijobs müssen Beginn, Ende und Dauer der Arbeitszeit spätestens bis zum Ablauf des siebten Kalendertags nach dem Arbeitstag aufgezeichnet sein (§17 Abs. 1 MiLoG). Aufgeführt sind Einträge der letzten zwei Monate, deren Ende fehlt oder die verspätet vollständig wurden. Eine spätere Korrektur eines rechtzeitigen Eintrags gilt nicht als verspätet. Fehlendes Ende über „Monat ansehen“ nachtragen. Verspätete Einträge lassen sich nicht heilen; sie bleiben hier und im Monatsbericht dokumentiert.`}</InfoHint>
             </CardTitle>
           </CardHeader>
           <CardContent>

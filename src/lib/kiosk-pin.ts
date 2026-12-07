@@ -44,7 +44,7 @@ const minutes = (n: number) => n * 60_000;
 
 // ── Admin: PINs and the terminal switch ─────────────────────────────────────
 
-/** Give the person a new random PIN and return it — the only time it is shown. */
+/** Give the person a new random PIN and return it, the only time it is shown. */
 export async function issueKioskPin(args: { actorId: string; userId: string }): Promise<string> {
   const pin = generatePin();
   const pinHash = await hashPassword(pin);

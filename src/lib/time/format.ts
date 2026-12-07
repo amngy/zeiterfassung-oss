@@ -58,7 +58,7 @@ export function formatDayKey(dayKey: string): string {
   )}.${y}`;
 }
 
-/** "16. Juni 2026" — long form for headers. */
+/** "16. Juni 2026", long form for headers. */
 export function formatDayKeyLong(dayKey: string): string {
   const [y, m, d] = parseDayKey(dayKey);
   return `${d}. ${MONTHS_DE[m - 1]!} ${y}`;

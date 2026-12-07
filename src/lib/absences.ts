@@ -409,7 +409,7 @@ async function normaliseHours(
  * absence (Sonderurlaub, Fortbildung, …). Stays PENDING until decided.
  *
  * Leave is granted for the future (§7 BUrlG). A day that has already passed
- * can still be booked by agreement — the request then has to say why, and the
+ * can still be booked by agreement, the request then has to say why, and the
  * approver sees it marked as „nachträglich“.
  *
  * Returns the days it consumes and, for leave, what is left to request
@@ -501,7 +501,7 @@ export async function recordSick(args: {
   }
   const days = await workingDaysForRange(userId, fromKey, toKey);
 
-  // §9 BUrlG: certified sickness during approved holiday can be credited back —
+  // §9 BUrlG: certified sickness during approved holiday can be credited back,
   // flag it so an admin can review and credit the days (see creditBackSick).
   const overlappingVacation = await prisma.absence.findFirst({
     where: {
@@ -686,7 +686,7 @@ export async function creditBackSick(args: {
       });
       if (claimed.count === 0) {
         throw new AbsenceError(
-          "Der Urlaubseintrag wurde zwischenzeitlich geändert — bitte erneut versuchen.",
+          "Der Urlaubseintrag wurde zwischenzeitlich geändert. Bitte erneut versuchen.",
         );
       }
       await writeAudit(tx, {
@@ -792,7 +792,7 @@ async function creditSickIfOverlapping(sickId: string, actorId: string): Promise
 /**
  * "AU liegt vor" in one step: records that the doctor's note (eAU) is on file
  * and, if the spell falls into approved leave, credits those days back at once
- * — §9 BUrlG makes that credit mandatory, so there is nothing to decide.
+ *, §9 BUrlG makes that credit mandatory, so there is nothing to decide.
  */
 export async function confirmSickNote(args: { sickId: string; actorId: string }): Promise<{ credited: boolean }> {
   const { sickId, actorId } = args;
@@ -822,7 +822,7 @@ export async function confirmSickNote(args: { sickId: string; actorId: string })
 /**
  * Admin sets an employee's contractual leave (days at a 5-day week) and their
  * Schwerbehinderung status. One-off days, reductions and carry-over are
- * per-year bookings (bookLeave) — never edits of the contract value.
+ * per-year bookings (bookLeave), never edits of the contract value.
  */
 export async function setEntitlement(args: {
   userId: string;
@@ -879,7 +879,7 @@ export async function setEntitlement(args: {
 /**
  * Record the statutory "take your leave" notice for a year (Mitwirkungs-
  * obliegenheit, BAG 9 AZR 541/15) with the days it states. Unused leave can
- * only lapse if this was given, concretely and in time, for THAT year — so it
+ * only lapse if this was given, concretely and in time, for THAT year, so it
  * is kept per year, and giving it again updates the year's record.
  */
 export async function recordLeaveReminder(args: {
@@ -1030,7 +1030,7 @@ const closingNote = (year: number) => `Jahresabschluss ${year}`;
  * Close a year once it has ended: freeze its entitlement (so later contract or
  * schedule edits cannot rewrite it) and carry the remaining days into the next
  * year as a booking. Nothing is forfeited here: statutory leave only lapses if
- * the employee was told in time (EuGH C-684/16, BAG 9 AZR 541/15) — forfeiture
+ * the employee was told in time (EuGH C-684/16, BAG 9 AZR 541/15), forfeiture
  * is a per-person booking after the cutoff. Running it again replaces the
  * carry-over it booked before (by a counter booking), so late changes to the
  * year can be settled.
@@ -1113,7 +1113,7 @@ export async function closeYear(args: { year: number; actorId: string }): Promis
 }
 
 /**
- * Re-derive the stored day count of approved leave over [fromKey, toKey] —
+ * Re-derive the stored day count of approved leave over [fromKey, toKey],
  * after a holiday was added or removed, or a schedule changed. The count is
  * frozen when leave is approved, so without this a later holiday left the
  * leave account charging a day that is now a day off.
@@ -1204,7 +1204,7 @@ async function loadCreditedSickSpans(
  * MINUS every §9 credit still in force over it.
  *
  * Recomputing the raw range alone would quietly hand back credits that were
- * already granted — shortening a holiday would undo the sick days credited
+ * already granted, shortening a holiday would undo the sick days credited
  * against it. Deriving the charge from the ranges instead of adjusting it in
  * steps means the figure is correct no matter which side moves, and re-running
  * the same edit twice cannot drift.
@@ -1223,7 +1223,7 @@ async function vacationChargeAfterCredits(
     const overlapFrom = maxKey(sick.fromKey, vac.fromKey);
     const overlapTo = minKey(sick.toKey, vac.toKey);
     if (overlapFrom > overlapTo) continue;
-    // Credit exactly what those days were charged — a half-day edge gave back
+    // Credit exactly what those days were charged, a half-day edge gave back
     // half a day, so it may only take half a day back.
     credited += await workingDaysForRange(userId, overlapFrom, overlapTo, {
       halfDayStart: vac.halfDayStart && overlapFrom === vac.fromKey,
@@ -1242,14 +1242,14 @@ interface VacationRecount {
 
 /**
  * Recompute every approved holiday a moving/cancelled certified sick spell
- * touches — on either its old or its new range, because a credit can be given
+ * touches, on either its old or its new range, because a credit can be given
  * on one and taken away on the other.
  */
 async function recountCreditedVacations(
   userId: string,
   touched: { fromKey: string; toKey: string }[],
   sickSpans: CreditedSickSpan[],
-  /** The row being edited — it is written by the caller, never by a recount. */
+  /** The row being edited, it is written by the caller, never by a recount. */
   excludeId?: string,
 ): Promise<VacationRecount[]> {
   if (touched.length === 0) return [];
@@ -1298,7 +1298,7 @@ async function applyRecounts(
     });
     if (claimed.count === 0) {
       throw new AbsenceError(
-        "Ein betroffener Urlaubseintrag wurde zwischenzeitlich geändert — bitte erneut versuchen.",
+        "Ein betroffener Urlaubseintrag wurde zwischenzeitlich geändert. Bitte erneut versuchen.",
       );
     }
     await writeAudit(tx, {
@@ -1323,7 +1323,7 @@ export interface AdminUpdateAbsenceArgs {
   halfDayEnd?: boolean;
   sickNoteOnFile?: boolean;
   note?: string;
-  /** Why the record is being changed. Required — this is the paper trail. */
+  /** Why the record is being changed. Required, this is the paper trail. */
   reason: string;
 }
 
@@ -1332,7 +1332,7 @@ export interface AdminUpdateAbsenceArgs {
  * half-day edges, the AU flag, the note.
  *
  * The consumed working days are always recomputed from the new range (and from
- * the §9 credits still in force over it), never carried over — the old figure
+ * the §9 credits still in force over it), never carried over, the old figure
  * belongs to the old range and keeping it is how a leave balance silently goes
  * wrong.
  */
@@ -1359,7 +1359,7 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
   const sickNoteOnFile = type === "SICK" ? !!args.sickNoteOnFile : false;
   // §9 only ever credited a HOLIDAY. Turning a holiday into a sick spell (the
   // ordinary "she was ill, not on leave" correction) therefore also ends any
-  // credit that was booked against it — the row is no longer leave to credit.
+  // credit that was booked against it, the row is no longer leave to credit.
   // The credit also needs the AU on file (§9: "durch ärztliches Zeugnis
   // nachgewiesen"); removing the AU removes the credit.
   const keepsSickCredit =
@@ -1397,7 +1397,7 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
     );
   }
 
-  // A credit this row was granting moves with it — or ends, when the row stops
+  // A credit this row was granting moves with it, or ends, when the row stops
   // being sickness. Either way the holidays on both the old and the new range
   // have to be re-derived, or leave stays deducted for days nobody was on leave.
   const recounts = before.creditedBackFromVacation
@@ -1441,7 +1441,7 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
     });
     if (claimed.count === 0) {
       throw new AbsenceError(
-        "Die Abwesenheit wurde zwischenzeitlich geändert — bitte die Seite neu laden.",
+        "Die Abwesenheit wurde zwischenzeitlich geändert. Bitte die Seite neu laden.",
       );
     }
     await applyRecounts(tx, recounts, actorId, reason);
@@ -1526,7 +1526,7 @@ export async function adminCancelAbsence(args: {
     });
     if (claimed.count === 0) {
       throw new AbsenceError(
-        "Die Abwesenheit wurde zwischenzeitlich geändert — bitte die Seite neu laden.",
+        "Die Abwesenheit wurde zwischenzeitlich geändert. Bitte die Seite neu laden.",
       );
     }
     await applyRecounts(tx, recounts, actorId, reason);
@@ -1591,7 +1591,7 @@ export async function absenceEffectsForRange(
 }
 
 /**
- * Every absence on file for one employee in a year, newest first — the list the
+ * Every absence on file for one employee in a year, newest first, the list the
  * admin corrects from. Cancelled and rejected rows are included so a correction
  * that was already made is visible instead of looking like data loss.
  */
@@ -1642,7 +1642,7 @@ export async function getAbsencesInRange(fromKey: string, toKey: string) {
 
 /**
  * Certified sick spells this year that overlap an approved holiday and have not
- * yet been credited back — the §9 BUrlG review queue for the admin.
+ * yet been credited back, the §9 BUrlG review queue for the admin.
  */
 export async function getSickCreditCandidates(year: number) {
   const yearStart = dateKeyToUtc(`${year}-01-01`);

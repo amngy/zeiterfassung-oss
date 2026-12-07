@@ -217,7 +217,7 @@ Keep all secrets in environment variables and never commit a real `.env`.
 ## Legal and data protection
 
 [`docs/`](docs/) contains German draft documents for operators. Each is marked
-`ENTWURF – rechtlich prüfen lassen` and needs review before use:
+`ENTWURF: rechtlich prüfen lassen` and needs review before use:
 
 | Document | Purpose |
 |---|---|

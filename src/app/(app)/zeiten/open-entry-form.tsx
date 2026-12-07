@@ -32,10 +32,9 @@ function plus16h(local: string): string {
 /**
  * Self-service resolution for a forgotten clock-out.
  *
- * An entry with no end blocks every future clock-in (one open ACTIVE entry per
- * type is enforced by a partial unique index), so this form has to stay reachable
- * from every view — not just the day view — and it must accept the RUNNING entry
- * as its target. Both were the reason employees ended up permanently locked out.
+ * An entry with no end blocks every future clock-in (partial unique index: one
+ * open ACTIVE entry per type). So this form must be reachable from every view
+ * and must accept the RUNNING entry as its target.
  */
 export function OpenEntryForm({ entries }: { entries: OpenEntry[] }) {
   const [state, action, pending] = useActionState<CorrectionFormState, FormData>(
@@ -47,7 +46,7 @@ export function OpenEntryForm({ entries }: { entries: OpenEntry[] }) {
   const current = entries.find((e) => e.id === entryId) ?? entries[0];
   const [end, setEnd] = React.useState(current?.suggestedEndLocal ?? "");
 
-  // Re-seed the suggested end when the selected entry changes — by selection, or
+  // Re-seed the suggested end when the selected entry changes, by selection, or
   // because a resolved entry dropped out of `entries`. Adjusted during render
   // (React's pattern for state derived from props) rather than in an effect.
   const [seededFor, setSeededFor] = React.useState(current?.id);
@@ -66,7 +65,7 @@ export function OpenEntryForm({ entries }: { entries: OpenEntry[] }) {
           <span>
             <strong>Offener Eintrag.</strong> Eine Zeiterfassung wurde nicht beendet
             (vermutlich vergessenes Ausstempeln). Solange sie offen ist, können Sie
-            sich nicht neu einstempeln. Bitte tragen Sie das tatsächliche Ende nach —
+            sich nicht neu einstempeln. Bitte tragen Sie das tatsächliche Ende nach;
             das schließt den Eintrag sofort ab.
           </span>
         </div>
@@ -106,7 +105,7 @@ export function OpenEntryForm({ entries }: { entries: OpenEntry[] }) {
               label="Tatsächliches Ende"
               htmlFor="open-end"
               required
-              info={`Deutsche Ortszeit. Muss nach dem Beginn, höchstens 16 Stunden danach und nicht in der Zukunft liegen. Der ursprüngliche Eintrag wird nicht gelöscht, sondern revisionssicher durch eine neue, abgeschlossene Version ersetzt.`}
+              info={`Deutsche Ortszeit. Muss nach dem Beginn, höchstens 16 Stunden danach und nicht in der Zukunft liegen. Der ursprüngliche Eintrag bleibt als frühere Version erhalten.`}
             >
               <Input
                 id="open-end"
@@ -125,7 +124,7 @@ export function OpenEntryForm({ entries }: { entries: OpenEntry[] }) {
             label="Grund"
             htmlFor="open-reason"
             required
-            info={`Pflichtangabe (3–500 Zeichen). Wird dauerhaft im Änderungsprotokoll gespeichert, damit die Nachtragung revisionssicher nachvollziehbar bleibt.`}
+            info={`Pflichtangabe (3 bis 500 Zeichen). Wird dauerhaft im Änderungsprotokoll gespeichert.`}
           >
             <Textarea
               id="open-reason"
@@ -146,7 +145,7 @@ export function OpenEntryForm({ entries }: { entries: OpenEntry[] }) {
               <Button type="submit" disabled={pending}>
                 Eintrag abschließen
               </Button>
-              <InfoHint>{`Schließt den offenen Eintrag sofort ab, damit Sie wieder stempeln können. Die Nachtragung wird protokolliert und ist für die Verwaltung im Protokoll sichtbar.`}</InfoHint>
+              <InfoHint>{`Schließt den offenen Eintrag sofort ab, damit Sie wieder stempeln können. Wird protokolliert und ist für die Verwaltung sichtbar.`}</InfoHint>
             </span>
           </div>
         </form>

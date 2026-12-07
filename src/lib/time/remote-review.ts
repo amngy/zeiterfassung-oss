@@ -1,5 +1,5 @@
 // Which days an admin should look at (#32): the day was closed by a REMOTE
-// clock-out — the web app, usable from anywhere — and ran clearly over its
+// clock-out, the web app, usable from anywhere, and ran clearly over its
 // Soll. The concern is someone clocking out late from home to gain time;
 // legitimate late shifts are not blocked, only shown for a look.
 //

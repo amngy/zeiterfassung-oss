@@ -25,10 +25,9 @@ export interface CorrectableEntry {
 /**
  * Correct or add a WORK time, and say what the break was.
  *
- * There is deliberately no "Art" choice: a break is never booked as an entry
- * of its own here. It is part of the work time — taken (from–to) or not taken.
- * Booking "the break" separately is how "I had no break" used to end up as a
- * six-hour break request that, once approved, wiped out the working day.
+ * There is deliberately no "Art" choice: a break is part of the work time,
+ * taken (from/to) or not taken, never an entry of its own. A separately booked
+ * "no break" could otherwise be approved as a break that wipes out the day.
  */
 export function CorrectionForm({
   dayKey,
@@ -47,7 +46,7 @@ export function CorrectionForm({
   const [target, setTarget] = React.useState(initial?.id ?? "");
   const [start, setStart] = React.useState(initial?.startLocal ?? `${dayKey}T09:00`);
   const [end, setEnd] = React.useState(initial?.endLocal ?? `${dayKey}T17:00`);
-  // Intentionally unanswered at first — the point is that somebody says so.
+  // Intentionally unanswered at first, the point is that somebody says so.
   const [hasBreak, setHasBreak] = React.useState<"" | "yes" | "no">("");
   const [breakStart, setBreakStart] = React.useState(initial?.breakStartLocal ?? `${dayKey}T12:30`);
   const [breakEnd, setBreakEnd] = React.useState(initial?.breakEndLocal ?? `${dayKey}T13:00`);
@@ -169,7 +168,7 @@ export function CorrectionForm({
 
               <p className="text-xs text-muted">
                 {hasBreak === "no"
-                  ? "Es wird keine Pause abgezogen. Über 6 Stunden Arbeit ohne Pause erhält der Tag einen Arbeitszeit-Hinweis (§4 ArbZG)."
+                  ? "Es wird keine Pause abgezogen. Über 6 Stunden Arbeit ohne Pause erhält der Tag einen Arbeitszeithinweis (§4 ArbZG)."
                   : "Diese Angabe ersetzt die für diese Arbeitszeit erfassten oder automatisch angesetzten Pausen."}
               </p>
             </fieldset>

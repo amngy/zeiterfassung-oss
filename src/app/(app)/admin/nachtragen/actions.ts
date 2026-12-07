@@ -50,7 +50,7 @@ function readInput(formData: FormData): BatchInput {
   const breakEndTime = withBreak ? s("breakEndTime") || null : null;
   if (withBreak && !(breakStartTime && breakEndTime)) {
     throw new BatchEntryError(
-      "Bitte Pausenbeginn und Pausenende angeben — oder „Pause eintragen“ abwählen, um ohne Pause nachzutragen.",
+      "Bitte Pausenbeginn und Pausenende angeben oder „Pause eintragen“ abwählen, um ohne Pause nachzutragen.",
     );
   }
   return {
@@ -67,7 +67,7 @@ function readInput(formData: FormData): BatchInput {
   };
 }
 
-/** Step 1 — show exactly what would be written. Reads only. */
+/** Step 1, show exactly what would be written. Reads only. */
 export async function previewBatchAction(
   _prev: BatchState | undefined,
   formData: FormData,
@@ -83,7 +83,7 @@ export async function previewBatchAction(
   }
 }
 
-/** Step 2 — write the batch. Re-previews server-side; the browser cannot lie. */
+/** Step 2, write the batch. Re-previews server-side; the browser cannot lie. */
 export async function applyBatchAction(
   _prev: BatchState | undefined,
   formData: FormData,
@@ -97,7 +97,7 @@ export async function applyBatchAction(
     refresh();
     return {
       ok: true,
-      message: `${res.written} Tag(e) nachgetragen, ${res.skipped} übersprungen. Sammel-Kennung: ${res.batchId}`,
+      message: `${res.written} Tag(e) nachgetragen, ${res.skipped} übersprungen. Sammelkennung: ${res.batchId}`,
     };
   } catch (e) {
     if (e instanceof BatchEntryError) return { error: e.message };
@@ -105,7 +105,7 @@ export async function applyBatchAction(
   }
 }
 
-/** Undo a batch — marks its rows SUPERSEDED, never deletes them. */
+/** Undo a batch, marks its rows SUPERSEDED, never deletes them. */
 export async function revertBatchAction(
   _prev: BatchState | undefined,
   formData: FormData,

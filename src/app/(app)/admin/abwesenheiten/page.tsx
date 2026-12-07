@@ -339,7 +339,7 @@ export default async function AdminAbsencesPage({
             <CardDescription>
               Friert den Urlaubsanspruch {yearEndYear} ein und trägt den Rest nach {yearEndYear + 1} vor. Es
               verfällt nichts automatisch: Resturlaub kann nur verfallen, wenn der Hinweis für {yearEndYear}{" "}
-              rechtzeitig erteilt wurde — ein Verfall wird bei der Person gebucht. Erneut ausführen ersetzt den
+              rechtzeitig erteilt wurde; ein Verfall wird bei der Person gebucht. Erneut ausführen ersetzt den
               Übertrag.
             </CardDescription>
           </CardHeader>
@@ -467,7 +467,7 @@ export default async function AdminAbsencesPage({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Abwesenheit eintragen</CardTitle>
-            <CardDescription>Wird sofort verbucht — auch Sonderurlaub, Arzttermin (stundenweise), Bildungsurlaub.</CardDescription>
+            <CardDescription>Wird sofort verbucht, auch Sonderurlaub, Arzttermin (stundenweise), Bildungsurlaub.</CardDescription>
           </CardHeader>
           <CardContent>
             <AdminRecordForm employees={employeeRows} todayKey={todayKey} />
@@ -492,7 +492,7 @@ export default async function AdminAbsencesPage({
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base">Teamkalender — {formatMonth(monthAnchor)}</CardTitle>
+            <CardTitle className="text-base">Teamkalender {formatMonth(monthAnchor)}</CardTitle>
             <div className="flex items-center gap-1">
               <Link href={`/admin/abwesenheiten?monat=${prevMonth}`} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink" aria-label="Vormonat">
                 <ChevronLeft className="h-4 w-4" />

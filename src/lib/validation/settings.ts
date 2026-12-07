@@ -56,7 +56,7 @@ export const minorRuleProfileSchema = z
 
 /**
  * Pausenautomatik: the break booked when the record does not contain a usable
- * one. Both durations are capped at four hours — a "break" longer than that is
+ * one. Both durations are capped at four hours, a "break" longer than that is
  * a data-entry slip, and one that silently swallowed half a shift would be far
  * harder to notice than a rejected form.
  */

@@ -16,7 +16,7 @@ export default async function LoginPage({
   const next = safeInternalPath((await searchParams).callbackUrl);
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
-      {/* Brand panel — hidden on small screens */}
+      {/* Brand panel, hidden on small screens */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-teal p-12 text-white lg:flex">
         <div
           aria-hidden
@@ -30,7 +30,7 @@ export default async function LoginPage({
 
         <div className="relative max-w-md">
           <h1 className="text-3xl font-light leading-tight tracking-tight">
-            Arbeitszeit erfassen — einfach, fair und{" "}
+            Arbeitszeit erfassen: einfach, fair und{" "}
             <span className="font-semibold text-lime">rechtssicher</span>.
           </h1>
           <p className="mt-4 text-white/75">
@@ -84,10 +84,9 @@ export default async function LoginPage({
             Administration.
           </p>
           <p className="mt-3 text-center text-[11px] leading-relaxed text-muted/80">
-            Diese Anwendung verwendet ausschließlich ein technisch notwendiges
-            Cookie, um Ihre Anmeldung zu speichern. Es findet kein Tracking und
-            keine Weitergabe an Dritte statt — daher ist keine Einwilligung
-            erforderlich (§ 25 Abs. 2 TDDDG).
+            Diese Anwendung verwendet nur ein technisch notwendiges Cookie für Ihre Anmeldung. Kein
+            Tracking, keine Weitergabe an Dritte; eine Einwilligung ist daher nicht erforderlich (§
+            25 Abs. 2 TDDDG).
           </p>
         </div>
       </section>

@@ -1,7 +1,7 @@
 // Four-eyes for an administrator's OWN time and absences.
 //
 // As soon as another administrator can act (active, second factor set up), an
-// admin may not approve, book or directly change their own entries — that is
+// admin may not approve, book or directly change their own entries, that is
 // what a second pair of eyes is for. A company with a single admin has nobody
 // else, so it stays possible there, and the audit row records that it was a
 // self-approval.

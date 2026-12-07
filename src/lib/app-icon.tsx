@@ -6,9 +6,9 @@ import { BRAND } from "@/config/brand";
 // The wordmark in /public is too wide to serve as an icon.
 
 /**
- * rounded  — transparent corners, for browsers and Android "any" icons
- * square   — full bleed; iOS applies its own mask
- * maskable — full bleed with the glyph inside the 80 % safe zone Android may crop to
+ * rounded , transparent corners, for browsers and Android "any" icons
+ * square  , full bleed; iOS applies its own mask
+ * maskable, full bleed with the glyph inside the 80 % safe zone Android may crop to
  */
 export type AppIconShape = "rounded" | "square" | "maskable";
 

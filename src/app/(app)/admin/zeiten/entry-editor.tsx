@@ -14,7 +14,7 @@ import {
   type EntryEditState,
 } from "./actions";
 
-/** An earlier version of an entry, replaced by a correction — display-ready. */
+/** An earlier version of an entry, replaced by a correction, display-ready. */
 export interface EntryHistoryItem {
   id: string;
   type: "WORK" | "BREAK";
@@ -32,7 +32,7 @@ export interface EditableEntry {
   id: string;
   userId: string;
   type: "WORK" | "BREAK";
-  /** Berlin wall-clock "YYYY-MM-DDTHH:mm" — the TRUE, un-clipped bounds. */
+  /** Berlin wall-clock "YYYY-MM-DDTHH:mm", the TRUE, un-clipped bounds. */
   startLocal: string;
   endLocal: string | null;
   dayLabel: string;
@@ -58,7 +58,7 @@ export interface EditableEntry {
 /**
  * Per-entry admin override list. This is the only place in the app where a
  * recorded time can be changed without an approval step and without the period
- * lock applying — see the action for why that is deliberate. Every change still
+ * lock applying, see the action for why that is deliberate. Every change still
  * supersedes (never overwrites) the original and requires a reason.
  */
 export function EntryEditor({
@@ -79,7 +79,7 @@ export function EntryEditor({
   );
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
 
-  // Same person, same type, overlapping minutes — the shift recorded twice.
+  // Same person, same type, overlapping minutes, the shift recorded twice.
   // Flagging it here is what turns "why do the hours look wrong" into an
   // obvious one-click cleanup.
   const duplicateIds = React.useMemo(() => {
@@ -96,7 +96,7 @@ export function EntryEditor({
   }, [entries]);
   // A successful change supersedes the row and creates a new one with a fresh
   // id, so the edited entry simply disappears from this (ACTIVE-only) list and
-  // the open editor closes on its own — no state juggling needed.
+  // the open editor closes on its own, no state juggling needed.
   const [openId, setOpenId] = React.useState<string | null>(null);
 
   if (entries.length === 0) {
@@ -114,13 +114,13 @@ export function EntryEditor({
         <p className="mb-3 flex items-center gap-2 rounded-lg bg-lime/15 px-3 py-2 text-sm font-medium text-lime-dark">
           <Check className="h-4 w-4" />
           Zeit geändert. Die vorherige Version bleibt erhalten: im Verlauf des Eintrags, im
-          Rohdaten-Export mit Versionen und mit Grund im Änderungsprotokoll.
+          Rohdatenexport mit Versionen und mit Grund im Änderungsprotokoll.
         </p>
       )}
       {rmState.ok && (
         <p className="mb-3 flex items-center gap-2 rounded-lg bg-lime/15 px-3 py-2 text-sm font-medium text-lime-dark">
           <Check className="h-4 w-4" />
-          Eintrag aus der Wertung genommen. Er bleibt als ersetzter Eintrag im Rohdaten-Export
+          Eintrag aus der Wertung genommen. Er bleibt als ersetzter Eintrag im Rohdatenexport
           mit Versionen und im Änderungsprotokoll sichtbar.
         </p>
       )}
@@ -133,7 +133,7 @@ export function EntryEditor({
         <p className="mb-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <Copy className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <span>
-            {duplicateIds.size} Einträge überdecken dieselbe Zeit — dieselbe Schicht ist
+            {duplicateIds.size} Einträge überdecken dieselbe Zeit: Dieselbe Schicht ist
             mehrfach erfasst. Solange mehrere davon aktiv sind, lässt sich keiner von ihnen
             korrigieren (jede Änderung kollidiert mit den übrigen). Bitte die überzähligen
             über <strong>Entfernen</strong> aus der Wertung nehmen und den verbleibenden
@@ -216,9 +216,9 @@ export function EntryEditor({
               <p className="mt-1 flex items-center gap-1 pl-[3.75rem] text-xs text-muted">
                 <span>
                   Gestempelt:{" "}
-                  {e.punches.map((p) => `${p.edge} über ${p.via}`).join(" — ")}
+                  {e.punches.map((p) => `${p.edge} über ${p.via}`).join(", ")}
                 </span>
-                <InfoHint>{`Wie Beginn und Ende erfasst wurden: Erfassungsweg und — falls in den Einstellungen aktiviert — der grob erkannte Gerätetyp. Die Geräteangabe meldet der Browser selbst; sie ist ein Hinweis, kein Beweis. Ein Handy mit der Browser-Option „Desktop-Website“ erscheint z. B. als Mac oder Linux. Nach einer Korrektur steht hier nichts mehr, denn die korrigierten Zeiten wurden nicht gestempelt; die ursprünglichen Stempelungen zeigt der Verlauf. Standortdaten werden nicht erfasst.`}</InfoHint>
+                <InfoHint>{`Wie Beginn und Ende erfasst wurden: Erfassungsweg und, falls aktiviert, der grob erkannte Gerätetyp. Den Gerätetyp meldet der Browser selbst; er ist ein Hinweis, kein Beweis. Nach einer Korrektur steht hier nichts mehr, weil korrigierte Zeiten nicht gestempelt wurden; die ursprünglichen Stempelungen zeigt der Verlauf. Standortdaten werden nicht erfasst.`}</InfoHint>
               </p>
             )}
 
@@ -240,11 +240,11 @@ export function EntryEditor({
                       {" · "}
                       {v.source === "MANUAL" ? "manuell" : "Stempeluhr"}
                       {v.punches.length > 0 &&
-                        ` · Gestempelt: ${v.punches.map((p) => `${p.edge} über ${p.via}`).join(" — ")}`}
+                        ` · Gestempelt: ${v.punches.map((p) => `${p.edge} über ${p.via}`).join(", ")}`}
                       <br />
                       Ersetzt am {v.changedAt}
                       {v.changedBy ? ` von ${v.changedBy}` : ""}
-                      {v.reason ? ` — Grund: ${v.reason}` : ""}
+                      {v.reason ? ` · Grund: ${v.reason}` : ""}
                     </li>
                   ))}
                 </ol>
@@ -261,8 +261,7 @@ export function EntryEditor({
                   </strong>{" "}
                   aus der Wertung nehmen? Die Zeit zählt danach nicht mehr in Nachweisen,
                   Saldo und Auswertungen. Gelöscht wird sie nicht: sie bleibt als{" "}
-                  <em>ersetzt</em> im Rohdaten-Export mit Versionen und im Änderungsprotokoll — so verlangt
-                  es die Revisionssicherheit.
+                  <em>ersetzt</em> im Rohdatenexport mit Versionen und im Änderungsprotokoll.
                 </p>
 
                 <Field label="Grund" htmlFor={`rr-${e.id}`} required>
@@ -287,7 +286,7 @@ export function EntryEditor({
                     <Trash2 className="h-4 w-4" />
                     Endgültig aus der Wertung nehmen
                   </Button>
-                  <InfoHint>{`Setzt den Eintrag auf „ersetzt". Er verschwindet aus allen Berechnungen, bleibt aber dauerhaft nachvollziehbar. Rückgängig machen lässt sich das über diese Oberfläche nicht — im Zweifel lieber korrigieren statt entfernen.`}</InfoHint>
+                  <InfoHint>{`Setzt den Eintrag auf „ersetzt“. Er zählt in keiner Berechnung mehr, bleibt aber nachvollziehbar. Lässt sich hier nicht rückgängig machen; im Zweifel lieber korrigieren.`}</InfoHint>
                 </div>
               </form>
             )}
@@ -302,7 +301,7 @@ export function EntryEditor({
                     label="Beginn"
                     htmlFor={`s-${e.id}`}
                     required
-                    info={`Deutsche Ortszeit (Europe/Berlin). Dies ist der tatsächlich gespeicherte Beginn — bei einer Schicht über Mitternacht also der Vorabend, nicht die 00:00, die der Monatsnachweis am Folgetag anzeigt.`}
+                    info={`Deutsche Ortszeit. Der tatsächlich gespeicherte Beginn: bei einer Schicht über Mitternacht der Vorabend, nicht 00:00 wie im Monatsnachweis des Folgetags.`}
                   >
                     <Input
                       id={`s-${e.id}`}
@@ -344,7 +343,7 @@ export function EntryEditor({
                   label="Grund der Änderung"
                   htmlFor={`r-${e.id}`}
                   required
-                  info={`Pflichtangabe (3–500 Zeichen). Wird zusammen mit dem alten und dem neuen Wert dauerhaft im Änderungsprotokoll gespeichert. Ohne Grund keine Änderung — das ist die Bedingung dafür, dass eine Verwaltungs-Korrektur revisionssicher bleibt (GoBD/ArbZG §16).`}
+                  info={`Pflichtangabe (3 bis 500 Zeichen). Wird mit altem und neuem Wert dauerhaft im Änderungsprotokoll gespeichert (GoBD, §16 ArbZG).`}
                 >
                   <Textarea
                     id={`r-${e.id}`}
@@ -366,7 +365,7 @@ export function EntryEditor({
                   <Button type="submit" disabled={pending}>
                     Verbindlich ändern
                   </Button>
-                  <InfoHint>{`Wirkt sofort — ohne Antrag und ohne Genehmigung, und auch dann, wenn der Zeitraum für Mitarbeitende bereits gesperrt ist. Der bisherige Eintrag wird nicht gelöscht, sondern als „ersetzt" markiert und bleibt im Verlauf des Eintrags, im Rohdaten-Export mit Versionen und im Protokoll sichtbar.`}</InfoHint>
+                  <InfoHint>{`Wirkt sofort, ohne Antrag und Genehmigung, auch in für Mitarbeitende gesperrten Zeiträumen. Der bisherige Eintrag wird nicht gelöscht, sondern als „ersetzt“ markiert; er bleibt im Verlauf, im Rohdatenexport und im Protokoll sichtbar.`}</InfoHint>
                 </div>
               </form>
             )}

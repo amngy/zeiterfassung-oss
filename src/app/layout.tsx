@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import { BRAND } from "@/config/brand";
 import "./globals.css";
 
-// next/font self-hosts the font files at build time — no runtime request to
+// next/font self-hosts the font files at build time, no runtime request to
 // Google is made, which keeps the deployment DSGVO-clean (no CDN data leak).
 const inter = Inter({
   subsets: ["latin"],

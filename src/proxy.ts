@@ -23,14 +23,14 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
 }
 
 export const config = {
-  // Run on everything except Auth.js routes, the healthcheck, Next internals,
-  // static assets, the manifest and icons — browsers fetch those without the
-  // session cookie (also on the sign-in page), so they must stay public — and
-  // the on-site terminal. The terminal has no user session — every /terminal
-  // route checks its own device cookie — and running Auth.js there would
-  // re-issue a leftover user session on every 30 s poll. /sitzung-beendet
-  // deletes the session cookie, which the proxy would re-issue on the same
-  // response.
+  // Run on everything except:
+  //  - Auth.js routes, the healthcheck, Next internals, static assets, the
+  //    manifest and icons. Browsers fetch those without the session cookie, so
+  //    they must stay public.
+  //  - the on-site terminal. Every /terminal route checks its own device cookie,
+  //    and Auth.js there would re-issue a leftover user session on every poll.
+  //  - /sitzung-beendet, which deletes the session cookie; the proxy would
+  //    re-issue it on the same response.
   matcher: [
     "/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|icon$|apple-icon$|app-icon/|terminal(?:/|$)|sitzung-beendet$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],

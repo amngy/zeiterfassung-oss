@@ -1,4 +1,4 @@
-// Raw recorded-entries CSV for a month — whole company or one employee.
+// Raw recorded-entries CSV for a month, whole company or one employee.
 //   GET /api/admin/export/roh?monat=YYYY-MM[&user=<id>][&versionen=1]
 // With versionen=1 the file also holds the versions replaced by corrections
 // and removed entries (status "ersetzt"), not only the ACTIVE ones.

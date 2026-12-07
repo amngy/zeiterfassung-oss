@@ -1,4 +1,4 @@
-// Monthly per-employee export (payroll-ready) — CSV or PDF.
+// Monthly per-employee export (payroll-ready), CSV or PDF.
 //   GET /api/admin/export/monat?user=<id>&monat=YYYY-MM&format=csv|pdf
 
 import { requireAdminApi, attachment } from "@/lib/admin-api";

@@ -7,7 +7,7 @@ import type { AbsenceEffect } from "./types";
 const H = 3_600_000;
 const MIN = 60_000;
 const anna = fullTimeSchedule();
-/** Six contracted hours a day — the part-time case the exemption exists for. */
+/** Six contracted hours a day, the part-time case the exemption exists for. */
 const nicole = fullTimeSchedule({
   mon: 6, tue: 6, wed: 6, thu: 6, fri: 6, sat: 0, sun: 0,
 });
@@ -23,7 +23,7 @@ function full(kind: AbsenceEffect["kind"] = "VACATION"): AbsenceEffect {
   return { kind, fraction: 1 };
 }
 
-describe("absenceDayMap — spells to per-day effects", () => {
+describe("absenceDayMap: spells to per-day effects", () => {
   it("covers every calendar day of a spell, weekends included", () => {
     const map = absenceDayMap([vacation("2026-07-20", "2026-07-23")]);
     expect([...map.keys()]).toEqual([
@@ -70,7 +70,7 @@ describe("absenceDayMap — spells to per-day effects", () => {
   });
 });
 
-describe("summarizeDay — an approved absence credits the day", () => {
+describe("summarizeDay: an approved absence credits the day", () => {
   // The reported bug: an approved holiday left the day showing a full day of
   // undertime, because nothing told the calc layer the person was on leave.
   it("brings a whole holiday day to zero instead of minus a working day", () => {
@@ -83,7 +83,7 @@ describe("summarizeDay — an approved absence credits the day", () => {
     expect(d.absence).toEqual(full());
   });
 
-  it("leaves the Soll standing — the hours are credited, not written off", () => {
+  it("leaves the Soll standing: the hours are credited, not written off", () => {
     const absences = absenceDayMap([sick("2026-08-03", "2026-08-21")]);
     const d = summarizeDay("2026-08-04", [], nicole, { asOf: AFTER, absences });
     expect(d.expectedMs).toBe(6 * H);
@@ -117,7 +117,7 @@ describe("summarizeDay — an approved absence credits the day", () => {
     expect(d.balanceMs).toBe(-3 * H);
   });
 
-  it("credits nothing on a weekend or a public holiday — there is no Soll", () => {
+  it("credits nothing on a weekend or a public holiday: there is no Soll", () => {
     const absences = absenceDayMap([vacation("2026-07-20", "2026-08-06")]);
     const weekend = summarizeDay("2026-07-25", [], nicole, { asOf: AFTER, absences });
     expect(weekend.expectedMs).toBe(0);
@@ -139,7 +139,7 @@ describe("summarizeDay — an approved absence credits the day", () => {
   });
 });
 
-describe("summarizePeriod — absence credit in the running balance", () => {
+describe("summarizePeriod: absence credit in the running balance", () => {
   it("a full week of leave comes out level, with the week's Soll intact", () => {
     const absences = absenceDayMap([vacation("2026-07-20", "2026-07-24")]);
     const p = summarizePeriod("2026-07-20", "2026-07-26", [], nicole, {
@@ -176,7 +176,7 @@ describe("summarizePeriod — absence credit in the running balance", () => {
   });
 });
 
-describe("Pausenautomatik — the per-person exemption", () => {
+describe("Pausenautomatik: the per-person exemption", () => {
   const policy = {
     enabled: true,
     fixedMinutes: 30,
@@ -208,7 +208,7 @@ describe("Pausenautomatik — the per-person exemption", () => {
   });
 
   it("still settles a break that was started and never ended", () => {
-    // The exemption is about a break nobody recorded — not about discarding one
+    // The exemption is about a break nobody recorded, not about discarding one
     // that demonstrably happened and was only left open.
     const entries = [
       work(berlin("2026-07-20", "09:00"), berlin("2026-07-20", "16:00")),
@@ -239,7 +239,7 @@ describe("Pausenautomatik — the per-person exemption", () => {
   });
 });
 
-describe("absence kinds (#21) — how each books a day", () => {
+describe("absence kinds (#21): how each books a day", () => {
   const span = (kind: AbsenceSpan["kind"], fromKey: string, toKey = fromKey, half: Partial<AbsenceSpan> = {}): AbsenceSpan => ({
     kind,
     fromKey,

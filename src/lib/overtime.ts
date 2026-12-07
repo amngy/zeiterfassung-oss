@@ -1,4 +1,4 @@
-// Arbeitszeitkonto (#22) — rules in @/lib/time/overtime. The balance is never
+// Arbeitszeitkonto (#22), rules in @/lib/time/overtime. The balance is never
 // stored: it is the daily Saldo from the account's first day plus the
 // bookings, computed on every read, so a correction to an old day shows up in
 // the account at once.
@@ -109,7 +109,7 @@ export interface OvertimeOverviewRow {
   underFloorMs: number;
 }
 
-/** Every active person's account, by name — for the admin overview. */
+/** Every active person's account, by name, for the admin overview. */
 export async function listOvertimeAccounts(asOf: Date = new Date()): Promise<OvertimeOverviewRow[]> {
   const users = await prisma.user.findMany({
     where: { active: true, overtimeAccountFrom: { not: null } },
@@ -175,7 +175,7 @@ function checkNote(note: string): string {
 
 /**
  * Keep an account from `fromKey` (the 1st of this or an earlier month), with
- * an optional opening balance — e.g. the hours carried over from paper.
+ * an optional opening balance, e.g. the hours carried over from paper.
  */
 export async function startOvertimeAccount(args: {
   actorId: string;
@@ -261,7 +261,7 @@ export async function bookOvertime(args: {
 }
 
 /**
- * Cancel a booking by a counter booking dated today — past months stay as they
+ * Cancel a booking by a counter booking dated today, past months stay as they
  * were reported. A booking is reversed at most once; reversals and carry
  * forwards cannot be reversed.
  */

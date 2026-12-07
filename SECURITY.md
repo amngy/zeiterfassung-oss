@@ -25,4 +25,4 @@ regularly; migrations run automatically on deploy (`prisma migrate deploy`).
 - Run behind a reverse proxy that terminates TLS and **sets** the client-IP
   header named in `CLIENT_IP_HEADER` (default `x-real-ip`). The login throttle
   depends on it; never expose the app port directly.
-- Back up the database (`pg_dump`) and test restores — see the README.
+- Back up the database (`pg_dump`) and test restores, see the README.

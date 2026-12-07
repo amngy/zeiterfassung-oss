@@ -1,18 +1,16 @@
-// Pure vacation/leave maths — kept framework- and DB-independent so it can be
-// exhaustively unit-tested, and so the SAME `expectedHoursForDate` logic drives
-// BOTH the overtime/undertime calculation AND vacation-day counting. The two can
-// therefore never diverge (a hard requirement of the spec).
+// Pure vacation/leave maths, framework- and DB-independent so it can be unit
+// tested exhaustively. The SAME `expectedHoursForDate` logic drives BOTH the
+// overtime calculation AND vacation-day counting, so the two never diverge.
 //
-// Everything here implements *sensible, configurable technical defaults* for
-// German leave law (BUrlG, JArbSchG §19, SGB IX §208). The operator must confirm
-// specifics with their advisor — see the README / Verfahrensdokumentation.
+// These are sensible, configurable technical defaults for German leave law
+// (BUrlG, JArbSchG §19, SGB IX §208). The operator must confirm specifics with
+// their advisor; see the README / Verfahrensdokumentation.
 //
-// ── Entitlement model (since the §5 BUrlG correction) ────────────────────────
-// An employee's annual leave is modelled as TWO components, because German law
-// treats them differently:
+// ── Entitlement model ────────────────────────────────────────────────────────
+// Annual leave has TWO components, because German law treats them differently:
 //
 //   statutory  (gesetzlicher Mindesturlaub, BUrlG §3)
-//       - may NOT be reduced below the floor (§13 — deviations are void);
+//       - may NOT be reduced below the floor (§13: deviations are void);
 //       - is pro-rated (Zwölftelung) ONLY in the three §5(1) cases;
 //       - fractions of ≥ half a day round UP to full days (§5(2));
 //       - lapses only if the employer met the EuGH/BAG duty to warn.
@@ -20,10 +18,9 @@
 //   additional (zusätzliche/vertragliche Urlaubstage)
 //       - freely pro-ratable and freely forfeitable if the contract says so.
 //
-// Storing a single lumped figure makes those rules impossible to apply, which is
-// why `EntitlementInput` takes them apart. A legacy single `contractualDays`
-// value is still accepted and split on the fly, so existing rows keep working
-// and keep their exact total.
+// `EntitlementInput` therefore takes them apart. A legacy single
+// `contractualDays` value is still accepted and split on the fly, so existing
+// rows keep their exact total.
 
 import type { HolidayEffect, ScheduleInput } from "./types";
 import { eachDayKey } from "./tz";
@@ -56,7 +53,7 @@ export function vacationDayFraction(
   // Value the day on the schedule in effect, falling back to the earliest
   // schedule on record for a day that predates the first schedule row. Without
   // this, leave an admin records for dates before an employee's first schedule
-  // effective-date silently counted as 0 — a 3-week holiday could collapse to a
+  // effective-date silently counted as 0, a 3-week holiday could collapse to a
   // fraction of a day. Mirrors the entitlement calc's `?? schedules[0]`.
   const schedule = scheduleForDay(schedules, dayKey, true);
   if (!schedule) return 0;
@@ -110,7 +107,7 @@ export function roundHalfDay(days: number): number {
 }
 
 /**
- * Round to whole days, rounding a fraction of ≥ half a day UP — the rule BUrlG
+ * Round to whole days, rounding a fraction of ≥ half a day UP, the rule BUrlG
  * §5(2) prescribes for pro-rated entitlements and SGB IX §208 for the bonus.
  */
 export function roundHalfUpToFull(days: number): number {
@@ -121,7 +118,7 @@ export function roundHalfUpToFull(days: number): number {
 
 /**
  * Number of *calendar months* of `year` fully covered by the period [from, to].
- * A month counts only if employment spans its entire length — the basis for
+ * A month counts only if employment spans its entire length, the basis for
  * Zwölftelung (BUrlG §5) when someone starts or leaves mid-year, and for scaling
  * a Schwerbehinderung bonus that doesn't cover the whole year. `to == null` means
  * "still open" (covers every remaining month).
@@ -148,7 +145,7 @@ export function fullCalendarMonthsCovered(
 
 /**
  * The day the six-month Wartezeit (BUrlG §4) is completed, i.e. the LAST day of
- * the six-month period — computed per §187(2)/§188(2) BGB (the period ends with
+ * the six-month period, computed per §187(2)/§188(2) BGB (the period ends with
  * the day before the one matching the start day by number) and §188(3) BGB (if
  * the target month has no such day, it ends on that month's last day).
  *
@@ -163,7 +160,7 @@ export function wartezeitCompletedOn(start: Date): Date {
   const targetMonth = m + 6;
   const lastDayOfTarget = new Date(Date.UTC(y, targetMonth + 1, 0)).getUTCDate();
   if (d > lastDayOfTarget) {
-    // §188(3) BGB — no matching day number: the period ends on the month's last day.
+    // §188(3) BGB, no matching day number: the period ends on the month's last day.
     return new Date(Date.UTC(y, targetMonth, lastDayOfTarget));
   }
   return new Date(Date.UTC(y, targetMonth, d) - DAY_MS);
@@ -171,7 +168,7 @@ export function wartezeitCompletedOn(start: Date): Date {
 
 /** Why (if at all) the statutory entitlement is pro-rated for a given year. */
 export type TeilurlaubReason =
-  /** Full statutory entitlement — no pro-rating (the default). */
+  /** Full statutory entitlement, no pro-rating (the default). */
   | "NONE"
   /** §5(1)(a): the Wartezeit is not completed within this calendar year. */
   | "WARTEZEIT_NOT_MET"
@@ -190,12 +187,10 @@ export interface TeilurlaubAssessment {
 /**
  * Decide whether BUrlG §5(1) permits pro-rating the STATUTORY leave for `year`.
  *
- * This is the rule the previous implementation got wrong: it pro-rated every
- * partial year unconditionally. §5(1) allows Teilurlaub in exactly three cases;
- * in every other case — most importantly, an employee who joins in the first
- * half of the year and therefore completes the six-month Wartezeit before
- * 31 December — the FULL annual statutory entitlement is owed. Granting less is
- * void under §13(1) BUrlG.
+ * §5(1) allows Teilurlaub in exactly three cases. In every other case the FULL
+ * annual statutory entitlement is owed, most importantly for an employee who
+ * joins in the first half of the year and completes the six-month Wartezeit
+ * before 31 December. Granting less is void under §13(1) BUrlG.
  */
 export function assessTeilurlaub(
   year: number,
@@ -210,17 +205,17 @@ export function assessTeilurlaub(
   const yearEnd = new Date(Date.UTC(year, 11, 31));
   const midYear = new Date(Date.UTC(year, 5, 30)); // 30 June
 
-  // §5(1)(b) — leaves before the Wartezeit is ever completed.
+  // §5(1)(b), leaves before the Wartezeit is ever completed.
   if (employmentEnd && employmentEnd.getTime() < completed.getTime()) {
     return { reason: "LEFT_BEFORE_WARTEZEIT", proRate: true, wartezeitCompletedOn: completed };
   }
 
-  // §5(1)(a) — Wartezeit is not completed within this calendar year.
+  // §5(1)(a), Wartezeit is not completed within this calendar year.
   if (completed.getTime() > yearEnd.getTime()) {
     return { reason: "WARTEZEIT_NOT_MET", proRate: true, wartezeitCompletedOn: completed };
   }
 
-  // §5(1)(c) — leaves after the Wartezeit but in the first half of the year.
+  // §5(1)(c), leaves after the Wartezeit but in the first half of the year.
   if (employmentEnd && employmentEnd.getTime() <= midYear.getTime()) {
     return { reason: "LEFT_IN_FIRST_HALF", proRate: true, wartezeitCompletedOn: completed };
   }
@@ -271,7 +266,7 @@ export interface EntitlementInput {
   hoursByWeekday: ScheduleInput["hours"];
   /**
    * Working days per week to scale with, overriding the count from
-   * `hoursByWeekday` — the year's average across its schedule periods (see
+   * `hoursByWeekday`, the year's average across its schedule periods (see
    * averageWorkingDaysPerWeek), so a mid-year change counts from its date.
    */
   workingDaysPerWeek?: number;
@@ -294,7 +289,7 @@ export interface EntitlementInput {
   carryOverCutoff?: { month: number; day: number } | null;
   /** Whether the statutory reminder (EuGH/BAG Hinweispflicht) was sent. */
   carryOverReminderSentAt?: Date | null;
-  /** Evaluation date — drives whether the carry-over cutoff has passed. */
+  /** Evaluation date, drives whether the carry-over cutoff has passed. */
   asOf?: Date | null;
 }
 
@@ -302,7 +297,7 @@ export interface EntitlementBreakdown {
   // Full-year values, before any pro-rating.
   statutoryFull: number;
   additionalFull: number;
-  /** statutoryFull + additionalFull — the contractual full-year entitlement. */
+  /** statutoryFull + additionalFull, the contractual full-year entitlement. */
   contractualTotal: number;
 
   statutoryFloor: number; // BUrlG §3
@@ -324,10 +319,10 @@ export interface EntitlementBreakdown {
   carryOver: number;
   carryOverExpiresOn: Date | null;
   carryOverExpired: boolean;
-  /** Expired AND the employer met the duty to warn — only then may it lapse. */
+  /** Expired AND the employer met the duty to warn, only then may it lapse. */
   carryOverForfeitable: boolean;
 
-  total: number; // annual + carryOver — the year's available balance
+  total: number; // annual + carryOver: the year's available balance
 
   /** @deprecated legacy alias of contractualTotal, kept for existing callers. */
   contractual: number;
@@ -363,7 +358,7 @@ export function computeEntitlement(input: EntitlementInput): EntitlementBreakdow
 
   const statutoryFloor = statutoryMinimumDays(wdPerWeek);
   const minorFloor = minorMinimumDays(input.ageAtYearStart ?? null, wdPerWeek);
-  /** The floor that actually binds — the higher of BUrlG §3 and JArbSchG §19. */
+  /** The floor that actually binds, the higher of BUrlG §3 and JArbSchG §19. */
   const bindingFloor = Math.max(statutoryFloor, minorFloor);
 
   // Resolve the two components. Explicit split wins; otherwise derive from the

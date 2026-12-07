@@ -3,7 +3,7 @@
 // This module is intentionally framework- AND database-independent: it operates
 // on plain values so the exact same logic drives the live "today" view, the
 // timesheet, the overtime balance and the vacation-day counting.
-// Nothing here may import Prisma, React or Next — keep it pure and unit-testable.
+// Nothing here may import Prisma, React or Next, keep it pure and unit-testable.
 
 /** Hours contracted for each weekday (sum = weekly target). */
 export interface WeekdayHours {
@@ -74,7 +74,7 @@ export type AbsenceKind =
 /**
  * An approved absence covering (part of) one calendar day.
  *
- * A holiday REDUCES the expected hours; paid absence does not — the hours stay
+ * A holiday REDUCES the expected hours; paid absence does not, the hours stay
  * owed and are CREDITED instead, so the month's Soll still shows the contract
  * and the day comes out level rather than as undertime. (Unpaid kinds such as
  * Elternzeit do drop the Soll; see ABSENCE_TREATMENT.) `fraction` is the share
@@ -93,7 +93,7 @@ export interface AbsenceEffect {
 }
 
 /**
- * Options shared by the day/period calculators. `asOf` is "now" — the instant a
+ * Options shared by the day/period calculators. `asOf` is "now", the instant a
  * still-open entry is measured up to for the live view (injected, never read
  * from the clock inside the pure module, so tests are deterministic).
  */
@@ -129,7 +129,7 @@ export interface DaySegment {
   start: Date;
   /** End of this day-clipped piece. */
   end: Date;
-  /** Full (un-clipped) bounds of the underlying entry — may span days. Used so
+  /** Full (un-clipped) bounds of the underlying entry, may span days. Used so
    *  a correction prefill reflects the TRUE span, not the day-clipped piece. */
   entryStart: Date;
   entryEnd: Date;
@@ -149,7 +149,7 @@ export interface DaySummary {
   workedMs: number;
   /** Gross presence (sum of WORK intervals), in milliseconds. */
   presenceMs: number;
-  /** Sum of BREAK intervals, in milliseconds — recorded plus automatic. */
+  /** Sum of BREAK intervals, in milliseconds, recorded plus automatic. */
   breakMs: number;
   /**
    * The part of `breakMs` the Pausenautomatik added because too little break was
@@ -159,13 +159,13 @@ export interface DaySummary {
   /**
    * The part of `breakMs` that comes from a break which was started but never
    * ended, counted at its fixed length. Included in `breakMs`, NOT in
-   * `autoBreakMs` — the two answer different questions.
+   * `autoBreakMs`, the two answer different questions.
    */
   unfinishedBreakMs: number;
   /** Contracted hours for this employee on this day, in milliseconds. */
   expectedMs: number;
   /**
-   * Time credited because the day is covered by an approved absence — holiday
+   * Time credited because the day is covered by an approved absence, holiday
    * or sick leave. It tops the day up to `expectedMs` and never beyond, so a
    * day off comes out level and a day the person was sent home ill part-way
    * through is topped up by exactly the hours they missed. 0 on ordinary days.
@@ -177,7 +177,7 @@ export interface DaySummary {
   balanceMs: number;
   /** A live entry is currently running on this day. */
   isRunning: boolean;
-  /** An open entry could not be measured (forgotten clock-out) — needs fixing. */
+  /** An open entry could not be measured (forgotten clock-out), needs fixing. */
   hasOpenAnomaly: boolean;
   /** True if this day has no recorded entries at all. */
   isEmpty: boolean;

@@ -20,7 +20,7 @@ async function seedSettings(): Promise<void> {
     await prisma.setting.upsert({
       where: { key },
       // Only fill in missing keys. This used to write the defaults back on every
-      // run, so re-seeding a live database — which the README says is safe —
+      // run, so re-seeding a live database, which the README says is safe,
       // silently reset everything configured under /admin/einstellungen (rule
       // profiles, break policy, correction policy…) with no audit record.
       update: {},
@@ -35,8 +35,8 @@ async function setSchedule(
   h: WeekdayHours,
 ): Promise<void> {
   // NEVER wipe existing schedules. This used to `deleteMany({ where: { userId } })`
-  // first, so re-running the seed — which the README explicitly calls idempotent
-  // and tells operators to do in a production shell — destroyed the employee's
+  // first, so re-running the seed, which the README explicitly calls idempotent
+  // and tells operators to do in a production shell, destroyed the employee's
   // entire effective-dated contract history and silently recomputed every past
   // month's overtime and every vacation-day count against a contract they never
   // had, with no audit record. Now it only creates the row when it is missing.
@@ -173,7 +173,7 @@ async function main(): Promise<void> {
   // in production too, so they always seed.
   await seedHolidays();
 
-  // ── Demo employees + sample absences — OPT-IN via SEED_DEMO=true ───────────
+  // ── Demo employees + sample absences, OPT-IN via SEED_DEMO=true ───────────
   // A real deployment seeds only the admin (above) + holidays, so it is never
   // cluttered with test accounts. Set SEED_DEMO=true to also create the demo
   // employees on deliberately different weekday schedules.

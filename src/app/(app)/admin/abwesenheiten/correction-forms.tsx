@@ -2,17 +2,14 @@
 
 // Retroactive correction of an absence that is already on file.
 //
-// The case this exists for: a holiday was approved 20.07. – 06.08., the person
-// then fell ill, and the record has to say the holiday ended on 30.07. with a
-// separate sick spell from 03.08. Before this, the only way to get there was to
-// leave the wrong record standing (and keep charging the leave account for days
-// that were sick days) — so correcting one is now a first-class action.
+// Example: a holiday approved 20.07. to 06.08. has to end on 30.07. because the
+// person fell ill, with a separate sick spell from 03.08.
 //
-// Two deliberate choices in this form:
+// Two deliberate choices:
 //   · the whole absence is edited at once, including its TYPE, because "it was
-//     not leave, it was illness" is the correction people actually need;
-//   · the reason is mandatory. The audit entry is what explains, months later,
-//     why a booked holiday shrank.
+//     illness, not leave" is the correction people need;
+//   · the reason is mandatory: the audit entry explains later why a booked
+//     holiday shrank.
 
 import * as React from "react";
 import { useActionState } from "react";
@@ -32,7 +29,7 @@ import {
 } from "./actions";
 import type { EmployeeOption } from "./admin-forms";
 
-/** One absence row as the admin screen needs it — plain data, no Prisma types. */
+/** One absence row as the admin screen needs it, plain data, no Prisma types. */
 export interface CorrectableAbsence {
   id: string;
   userId: string;
@@ -206,7 +203,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
 
   // The editor stays open after a save on purpose: the server action revalidates
   // the page, so the row above already shows the corrected record while the
-  // confirmation is still on screen — closing it would hide the outcome.
+  // confirmation is still on screen, closing it would hide the outcome.
   return (
     <div className="mt-3 space-y-4 border-t border-black/[0.06] pt-3">
       <form action={action} className="space-y-3">
@@ -215,7 +212,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
           <Field
             label="Art"
             htmlFor={`k-type-${absence.id}`}
-            info={`Die Art lässt sich mitkorrigieren — für den häufigsten Fall: Es war kein Urlaub, sondern Krankheit. Aus Urlaub verbuchte Tage fließen dabei in den Urlaubsanspruch zurück, aus Krankheit gebuchte Tage werden abgezogen.`}
+            info={`Die Art lässt sich mitkorrigieren, z. B. Krankheit statt Urlaub. Wird Urlaub zu Krankheit, fließen die Tage in den Urlaubsanspruch zurück; wird Krankheit zu Urlaub, werden sie abgezogen.`}
           >
             <Select
               id={`k-type-${absence.id}`}
@@ -234,7 +231,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
             label="Von"
             htmlFor={`k-from-${absence.id}`}
             required
-            info={`Beginn nach der Korrektur. Die verbrauchten Arbeitstage werden aus dem neuen Zeitraum neu berechnet — bereits gutgeschriebene Krankheitstage (§9 BUrlG) bleiben dabei berücksichtigt.`}
+            info={`Beginn nach der Korrektur. Die verbrauchten Arbeitstage werden neu berechnet; gutgeschriebene Krankheitstage (§9 BUrlG) bleiben berücksichtigt.`}
           >
             <Input
               id={`k-from-${absence.id}`}
@@ -287,7 +284,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
               />
               <span className="text-ink">AU-Bescheinigung liegt vor</span>
             </label>
-            <InfoHint>{`Nur mit vorliegender AU können Krankheitstage, die in einen genehmigten Urlaub fallen, dem Urlaubskonto gutgeschrieben werden (§9 BUrlG).`}</InfoHint>
+            <InfoHint>{`Nur mit AU werden Krankheitstage im genehmigten Urlaub gutgeschrieben (§9 BUrlG).`}</InfoHint>
           </div>
         )}
 
@@ -303,7 +300,7 @@ function CorrectionForm({ absence }: { absence: CorrectableAbsence }) {
           label="Grund der Korrektur"
           htmlFor={`k-reason-${absence.id}`}
           required
-          info={`Wird im Protokoll festgehalten und am Eintrag vermerkt. Eine nachträglich geänderte Abwesenheit muss sich später erklären lassen — z. B. „Urlaub wegen Erkrankung ab 03.08. auf den 30.07. verkürzt“.`}
+          info={`Wird im Protokoll und am Eintrag vermerkt. Beispiel: „Urlaub wegen Erkrankung ab 03.08. auf den 30.07. verkürzt“.`}
         >
           <Input
             id={`k-reason-${absence.id}`}

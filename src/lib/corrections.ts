@@ -1,11 +1,11 @@
-// Correction & approval flow — the tamper-evident heart of the system.
+// Correction & approval flow, the tamper-evident heart of the system.
 //
 // Records are immutable: a correction NEVER overwrites a TimeEntry. Instead a
 // NEW row is created that `supersedes` the original, and the original is marked
 // SUPERSEDED (not deleted). Every change carries a mandatory reason and is
 // written to the append-only audit trail. Employees submit correction requests
 // that stay PENDING until an admin approves; admins can also correct directly
-// (still versioned + audited — admins cannot silently overwrite either).
+// (still versioned + audited, admins cannot silently overwrite either).
 
 import { Prisma } from "@/generated/prisma/client";
 import type { EntryType } from "@/generated/prisma/client";
@@ -38,7 +38,7 @@ export interface ProposedEntry {
  * What the requester said about breaks for a corrected WORK time.
  *
  * `null` as a whole means the question was not put to them (admin corrections,
- * and every request written before this existed) — deliberately distinct from
+ * and every request written before this existed), deliberately distinct from
  * `{ taken: false }`, which is somebody actively stating there was no break.
  * Only the latter is a declaration the record can rely on.
  */
@@ -54,7 +54,7 @@ export type BreakDeclaration =
  * Two deliberate exemptions:
  *  - admins are never locked out (that is what makes the backfill tool possible);
  *  - COMPLETING AN OPEN ENTRY is always allowed at any age. An entry with no end
- *    is not a logged time, it is an unfinished recording — and locking it would
+ *    is not a logged time, it is an unfinished recording, and locking it would
  *    permanently trap the employee behind the one-open-entry index.
  */
 export function periodLockCutoff(lockAfterDays: number, asOf: Date): Date | null {
@@ -106,18 +106,14 @@ function clockRange(start: Date, end: Date | null): string {
  * Refuse an interval that would sit on top of an existing ACTIVE entry of the
  * SAME type for that person.
  *
- * Why this is a hard guard rather than a warning: nothing else in the system
- * stops two ACTIVE rows from covering the same minutes, and the way people hit
- * it is not exotic. An entry that was never clocked out cannot be picked as a
- * correction target, so the form leaves only "Neuer Eintrag (nachtragen)" — and
- * choosing that used to ADD a second entry next to the broken one instead of
- * replacing it. The times then look right in the day view while the original
- * stays ACTIVE, keeps its "offen" flag and keeps blocking the next clock-in.
- * That is the "the correction never switches the entry" report.
+ * A hard guard, not a warning: nothing else stops two ACTIVE rows from covering
+ * the same minutes. Adding a "new entry" next to a never-clocked-out one would
+ * look right in the day view while the original stays ACTIVE, keeps its "offen"
+ * flag and keeps blocking the next clock-in.
  *
  * WORK and BREAK deliberately do overlap (a break sits inside a work session),
  * so the check is per type. An open entry (end === null) conflicts with
- * everything after its start — it has no end to stay clear of.
+ * everything after its start.
  */
 async function assertNoOverlap(
   db: Prisma.TransactionClient | typeof prisma,
@@ -126,9 +122,9 @@ async function assertNoOverlap(
     type: EntryType;
     start: Date;
     end: Date;
-    /** The entry being replaced — it may of course overlap itself. */
+    /** The entry being replaced, it may of course overlap itself. */
     excludeId?: string | null;
-    /** Correcting an existing row rather than adding one — changes the advice. */
+    /** Correcting an existing row rather than adding one, changes the advice. */
     isCorrection?: boolean;
   },
 ): Promise<void> {
@@ -150,13 +146,13 @@ async function assertNoOverlap(
   const which = `${what} ${clockRange(clash.start, clash.end)}`;
 
   // When an existing row is being corrected, "correct the existing one instead"
-  // is useless advice — that is exactly what is being attempted. The real fix is
+  // is useless advice, that is exactly what is being attempted. The real fix is
   // to get rid of the surplus row, so say so.
   throw new CorrectionError(
     args.isCorrection
       ? `Dieser Zeitraum überschneidet sich mit einem weiteren aktiven Eintrag (${which}). Solange beide aktiv sind, stünde die Zeit doppelt in den Auswertungen. Bitte den überzähligen Eintrag zuerst über „Entfernen" aus der Wertung nehmen.`
       : clash.end === null
-        ? `Für diesen Zeitraum existiert bereits ein nicht abgeschlossener Eintrag (${which}). Bitte diesen Eintrag korrigieren, statt einen neuen anzulegen — sonst stehen anschließend zwei Zeiten nebeneinander.`
+        ? `Für diesen Zeitraum existiert bereits ein nicht abgeschlossener Eintrag (${which}). Bitte diesen Eintrag korrigieren, statt einen neuen anzulegen, sonst stehen anschließend zwei Zeiten nebeneinander.`
         : `Für diesen Zeitraum existiert bereits eine erfasste ${what} (${clockRange(clash.start, clash.end)}). Bitte den vorhandenen Eintrag korrigieren, statt einen neuen anzulegen.`,
   );
 }
@@ -164,15 +160,12 @@ async function assertNoOverlap(
 /**
  * Take a recorded entry out of the reckoning.
  *
- * "Delete" in the UI sense only — the row is marked SUPERSEDED, exactly like a
- * corrected one, and stays in the raw export and the audit trail. Nothing in
- * this system hard-deletes a time record; a duplicate that was really there
- * yesterday is part of the history of the record even once it stops counting.
+ * "Delete" in the UI sense only: the row is marked SUPERSEDED, like a corrected
+ * one, and stays in the raw export and the audit trail. Nothing in this system
+ * hard-deletes a time record.
  *
- * This exists because the overlap guard alone left a trap: entries that were
- * duplicated BEFORE the guard shipped cannot be corrected at all, since every
- * correction of one of them collides with its twin. Removing the surplus row is
- * the only way out that does not involve raw SQL.
+ * Needed because duplicated entries cannot be corrected: every correction of
+ * one collides with its twin. Removing the surplus row is the only way out.
  */
 export async function adminRemoveEntry(args: {
   entryId: string;
@@ -205,7 +198,7 @@ export async function adminRemoveEntry(args: {
       data: { status: "SUPERSEDED" },
     });
     if (claimed.count === 0) {
-      throw new CorrectionError("Der Eintrag wurde zwischenzeitlich geändert — bitte erneut versuchen.");
+      throw new CorrectionError("Der Eintrag wurde zwischenzeitlich geändert. Bitte erneut versuchen.");
     }
 
     await writeAudit(tx, {
@@ -252,7 +245,7 @@ export function assertBreakWithinWork(
  * Make the recorded breaks match what the requester declared for a corrected
  * work interval.
  *
- * Any ACTIVE break overlapping the corrected shift is superseded first — a
+ * Any ACTIVE break overlapping the corrected shift is superseded first, a
  * declaration is a statement about the whole shift, so leaving a stale break
  * next to it would contradict the thing that was just approved. Nothing is
  * deleted: superseded rows keep showing up in the raw export and the log.
@@ -286,7 +279,7 @@ async function applyBreakDeclaration(
       data: { status: "SUPERSEDED" },
     });
     if (claimed.count === 0) {
-      throw new CorrectionError("Ein Pausen-Eintrag wurde zwischenzeitlich geändert — bitte erneut versuchen.");
+      throw new CorrectionError("Ein Pauseneintrag wurde zwischenzeitlich geändert. Bitte erneut versuchen.");
     }
   }
 
@@ -319,7 +312,7 @@ async function applyBreakDeclaration(
     });
   }
 
-  // Everything superseded and not replaced above is a removal — log each one so
+  // Everything superseded and not replaced above is a removal, log each one so
   // the Protokoll shows which break disappeared and on whose statement.
   for (const old of stale.slice(decl.taken ? 1 : 0)) {
     await writeAudit(tx, {
@@ -349,7 +342,7 @@ async function applyEntryChange(
     throw new CorrectionError("Das Ende muss nach dem Beginn liegen.");
   }
   // Every way a correction lands (approval, admin override, self-applied) passes
-  // here, so this is where a closed month is enforced — for the new times and,
+  // here, so this is where a closed month is enforced, for the new times and,
   // below, for the ones being replaced.
   const closedNew = await closedMonthMessage(tx, subjectUserId, proposed.start, proposed.end);
   if (closedNew) throw new CorrectionError(closedNew);
@@ -378,7 +371,7 @@ async function applyEntryChange(
     supersedesId = original.id;
     inheritedNoBreak = original.noBreak;
     // Atomically claim the original (status guard in the WHERE), so a concurrent
-    // correction of the same entry can't both supersede it — count 0 means it
+    // correction of the same entry can't both supersede it, count 0 means it
     // was already superseded by another request.
     const claimed = await tx.timeEntry.updateMany({
       where: { id: original.id, status: "ACTIVE" },
@@ -428,21 +421,16 @@ async function applyEntryChange(
 /**
  * Employee (or admin) submits a correction request.
  *
- * It stays PENDING until an admin decides — UNLESS the operator has switched
- * `correctionPolicy.selfCorrectionRequiresApproval` off, in which case a
- * correction of one's own time takes effect straight away. That setting is
- * offered in the admin parameter screen and was previously read, stored and
- * then ignored by every code path: whatever it said, a correction was queued.
- * An operator who had turned approval off saw their people file corrections
- * that never changed anything — the request simply sat in the queue.
+ * It stays PENDING until an admin decides, UNLESS
+ * `correctionPolicy.selfCorrectionRequiresApproval` is off: then a correction
+ * of one's own time takes effect straight away.
  *
- * Applying directly is not a shortcut around the audit model: the request row
- * is still written (marked APPROVED, decided by the requester), the entry is
- * still versioned rather than overwritten, and both the submission and the
- * change are in the append-only log.
+ * Applying directly does not bypass the audit model: the request row is still
+ * written (APPROVED, decided by the requester), the entry is versioned rather
+ * than overwritten, and submission and change are both in the audit log.
  *
  * Returns whether the change was applied immediately, so the UI can say which
- * of the two things actually happened.
+ * of the two happened.
  */
 export async function submitCorrectionRequest(args: {
   subjectUserId: string;
@@ -464,7 +452,7 @@ export async function submitCorrectionRequest(args: {
   }
 
   // A correction request is always about a WORK time, and the break is stated
-  // with it — never booked as an entry of its own. Booking "the break" as a
+  // with it, never booked as an entry of its own. Booking "the break" as a
   // separate entry is how a no-break day once became a six-hour break request.
   if (proposed.type !== "WORK") {
     throw new CorrectionError("Pausen werden bei der Arbeitszeit angegeben, nicht als eigener Eintrag.");
@@ -489,7 +477,7 @@ export async function submitCorrectionRequest(args: {
       throw new CorrectionError("Eintrag gehört nicht zu dieser Person.");
     }
     if (target.type !== "WORK") {
-      throw new CorrectionError("Pausen werden bei der Arbeitszeit angegeben — bitte den Arbeitseintrag wählen.");
+      throw new CorrectionError("Pausen werden bei der Arbeitszeit angegeben. Bitte den Arbeitseintrag wählen.");
     }
     if (target.status !== "ACTIVE") {
       throw new CorrectionError("Dieser Eintrag wurde bereits ersetzt.");
@@ -515,7 +503,7 @@ export async function submitCorrectionRequest(args: {
   // Tell the requester NOW that this would land on top of an existing entry.
   // applyEntryChange re-checks at approval time and is the authoritative guard;
   // without this pre-check the request is accepted, sits in the queue looking
-  // fine, and only fails when an admin tries to approve it — by which time
+  // fine, and only fails when an admin tries to approve it, by which time
   // nobody remembers what was meant.
   await assertNoOverlap(prisma, {
     userId: subjectUserId,
@@ -577,7 +565,7 @@ export async function submitCorrectionRequest(args: {
     });
   } catch (e) {
     if (isUniqueViolation(e)) {
-      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung — bitte erneut versuchen.");
+      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung. Bitte erneut versuchen.");
     }
     throw e;
   }
@@ -607,7 +595,7 @@ export async function decideCorrection(args: {
       }
 
       // Atomically claim the request (status guard in the WHERE) BEFORE applying
-      // the change, so two concurrent decisions can't both apply it — for a
+      // the change, so two concurrent decisions can't both apply it, for a
       // new-entry request there is no other unique backstop.
       const claimed = await tx.correctionRequest.updateMany({
         where: { id: correctionId, status: "PENDING" },
@@ -665,7 +653,7 @@ export async function decideCorrection(args: {
     });
   } catch (e) {
     if (isUniqueViolation(e)) {
-      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung — bitte erneut versuchen.");
+      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung. Bitte erneut versuchen.");
     }
     throw e;
   }
@@ -674,31 +662,26 @@ export async function decideCorrection(args: {
 /**
  * How long an entry must have been running before its owner may close it with
  * a stated end time. Before that it is an ordinary running shift, ended with the
- * clock — which records how the punch arrived, while this path does not.
+ * clock, which records how the punch arrived, while this path does not.
  */
 export const RESOLVE_OPEN_AFTER_MS = 16 * 3_600_000;
 
 /**
  * Close a forgotten, still-running entry at a stated end time.
  *
- * This is the escape hatch from the lockout the review found: a partial unique
- * index allows only one open ACTIVE entry per (user, type), so an entry that was
- * never clocked out blocks every future clock-in. The live status flips to
- * ANOMALY after 16 h, the clock card then renders no buttons at all, and the
- * correction form used to exclude running entries — leaving the employee with
- * no path back in. Only raw SQL could fix it.
+ * The escape hatch from a lockout: only one open ACTIVE entry per (user, type)
+ * is allowed, so an entry that was never clocked out blocks every future
+ * clock-in, and after 16 h the clock card renders no buttons (ANOMALY).
  *
  * Completing an unfinished record is NOT a retroactive alteration of a logged
- * time (the same reasoning the clock-out path already documents), so it applies
- * immediately rather than waiting for approval — otherwise the employee stays
- * locked out until an admin happens to look. It is still versioned (a new row
- * supersedes the open one), carries a mandatory reason, and is written to the
- * audit trail under its own action so the Protokoll shows every self-resolution.
+ * time, so it applies immediately instead of waiting for approval. It is still
+ * versioned (a new row supersedes the open one), needs a reason, and is audited
+ * under its own action so the Protokoll shows every self-resolution.
  */
 export async function resolveOpenEntry(args: {
   entryId: string;
   actorId: string;
-  /** Subject employee — for a self-service fix this equals actorId. */
+  /** Subject employee, for a self-service fix this equals actorId. */
   subjectUserId: string;
   isAdmin: boolean;
   end: Date;
@@ -735,7 +718,7 @@ export async function resolveOpenEntry(args: {
   }
   const closed = await closedMonthMessage(prisma, original.userId, original.start, end);
   if (closed) throw new CorrectionError(closed);
-  // Refuse a future end — a record may be completed, never predated forward.
+  // Refuse a future end, a record may be completed, never predated forward.
   if (end.getTime() > asOf.getTime() + 60_000) {
     throw new CorrectionError("Das Ende darf nicht in der Zukunft liegen.");
   }
@@ -778,13 +761,13 @@ export async function resolveOpenEntry(args: {
     });
   } catch (e) {
     if (isUniqueViolation(e)) {
-      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung — bitte erneut versuchen.");
+      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung. Bitte erneut versuchen.");
     }
     throw e;
   }
 }
 
-/** Every still-open ACTIVE entry for a user — the set that can block a clock-in. */
+/** Every still-open ACTIVE entry for a user, the set that can block a clock-in. */
 export async function getOpenEntries(userId: string) {
   return prisma.timeEntry.findMany({
     where: { userId, status: "ACTIVE", end: null },
@@ -793,7 +776,7 @@ export async function getOpenEntries(userId: string) {
   });
 }
 
-/** Admin makes a direct correction (no request) — still versioned + audited. */
+/** Admin makes a direct correction (no request), still versioned + audited. */
 export async function adminCorrectEntry(args: {
   subjectUserId: string;
   proposed: ProposedEntry;
@@ -807,7 +790,7 @@ export async function adminCorrectEntry(args: {
     });
   } catch (e) {
     if (isUniqueViolation(e)) {
-      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung — bitte erneut versuchen.");
+      throw new CorrectionError("Konflikt bei gleichzeitiger Bearbeitung. Bitte erneut versuchen.");
     }
     throw e;
   }
@@ -866,7 +849,7 @@ async function currentStates(
 }
 
 /**
- * Open requests, each with the record as it stands now — an approver has to
+ * Open requests, each with the record as it stands now, an approver has to
  * see what is being replaced, not only the proposal.
  */
 export async function getPendingCorrections() {

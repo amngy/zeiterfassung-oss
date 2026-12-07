@@ -36,7 +36,7 @@ export async function authenticate(
       return { step: "code", email, error: CODE_ERRORS[error.code] };
     }
     if (error instanceof AuthError) {
-      // Generic message — never reveal whether the account exists.
+      // Generic message, never reveal whether the account exists.
       return {
         error: "E-Mail-Adresse oder Passwort ist falsch.",
         ...(code ? { step: "code" as const, email } : {}),

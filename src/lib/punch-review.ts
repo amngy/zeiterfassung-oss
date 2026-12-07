@@ -1,6 +1,6 @@
 // Remote punches flagged for an admin's look (#32). The flag is computed on
-// every read from the stored punches, entries and schedule — so a later
-// correction or a changed threshold is reflected at once — and only the
+// every read from the stored punches, entries and schedule, so a later
+// correction or a changed threshold is reflected at once, and only the
 // admin's "geprüft" is stored (PunchReview), together with an audit record.
 
 import { Prisma } from "@/generated/prisma/client";
@@ -29,7 +29,7 @@ export interface RemoteReviewFlag {
 
 /**
  * Days in [fromKey, toKey] that a remote clock-out closed more than the
- * configured minutes over the Soll — reviewed or not, oldest first.
+ * configured minutes over the Soll, reviewed or not, oldest first.
  *
  * A clock-out only counts while it still stands as punched (its entry is
  * ACTIVE and still ends at that instant) and if it was the day's last

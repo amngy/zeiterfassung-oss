@@ -32,7 +32,7 @@ export default async function NachtragenPage() {
         <h1 className="text-2xl font-medium tracking-tight text-ink">Alle Zeiten</h1>
         <SectionTabs tabs={TIMES_TABS} active="/admin/nachtragen" />
         <p className="text-sm text-muted">
-          Arbeitszeiten für zurückliegende Tage gesammelt nachtragen — mit Vorschau und Begründung.
+          Arbeitszeiten für zurückliegende Tage gesammelt nachtragen, mit Vorschau und Begründung.
         </p>
       </header>
 
@@ -44,7 +44,7 @@ export default async function NachtragenPage() {
             Zeit erfasst ist, werden übersprungen und in der Vorschau aufgeführt.
           </li>
           <li>
-            Es werden <strong>nur zurückliegende Tage</strong> erfasst — der heutige Tag
+            Es werden <strong>nur zurückliegende Tage</strong> erfasst; der heutige Tag
             und die Zukunft bleiben ausgenommen.
           </li>
           <li>
@@ -52,7 +52,7 @@ export default async function NachtragenPage() {
             trägt den angegebenen Grund und steht im Änderungsprotokoll.
           </li>
           <li>
-            Der gesamte Vorgang erhält eine <strong>Sammel-Kennung</strong> und kann darüber
+            Der gesamte Vorgang erhält eine <strong>Sammelkennung</strong> und kann darüber
             wieder zurückgenommen werden (die Einträge werden dann als ersetzt markiert,
             nicht gelöscht).
           </li>
@@ -64,13 +64,13 @@ export default async function NachtragenPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Letzte Sammel-Nachträge</CardTitle>
+            <CardTitle className="text-base">Letzte Sammelnachträge</CardTitle>
           </div>
         </CardHeader>
         <CardContent>
           {batches.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">
-              Bisher wurden keine Sammel-Nachträge durchgeführt.
+              Bisher wurden keine Sammelnachträge durchgeführt.
             </p>
           ) : (
             <div className="overflow-x-auto">

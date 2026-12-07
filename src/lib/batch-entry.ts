@@ -1,21 +1,17 @@
-// Admin batch backfill of working time for PAST dates.
+// Admin batch backfill of working time for PAST dates: reconstructs a whole
+// period in one reviewed, audited operation instead of many single-day
+// correction requests.
 //
-// Why this exists: employees who lose several days (a forgotten clock-out used
-// to lock them out entirely, and the correction form only ever offered one day
-// at a time) had no realistic way back. Filing twenty single-day correction
-// requests is not a workflow. This tool lets an admin reconstruct a whole period
-// in one reviewed, audited operation.
-//
-// Non-negotiables baked in here:
+// Rules:
 //  - PREVIEW FIRST. Nothing is written until the admin has seen the exact list
 //    of days, including everything that will be skipped and why.
-//  - NEVER overwrite. A day that already has an ACTIVE entry is skipped, not
-//    replaced. Changing an existing record stays the correction flow's job.
+//  - NEVER overwrite. A day that already has an ACTIVE entry is skipped;
+//    changing an existing record stays the correction flow's job.
 //  - Past only. A backfill cannot create entries in the future.
 //  - Every row is a normal versioned TimeEntry (source MANUAL) carrying the
 //    admin's id, a shared batchId, and its own audit record with the reason.
-//  - The employee's own schedule, public holidays and approved absences decide
-//    which days are eligible, using the SAME calc the rest of the app uses.
+//  - The employee's schedule, public holidays and approved absences decide
+//    which days are eligible, using the SAME calc as the rest of the app.
 
 import { randomUUID } from "node:crypto";
 import { fromZonedTime } from "date-fns-tz";
@@ -94,14 +90,14 @@ export interface BatchInput {
   breakEndTime?: string | null;
   /** Skip days that fall on a public/gifted holiday (default true). */
   skipHolidays?: boolean;
-  /** Skip days covered by an approved absence — holiday or sick (default true). */
+  /** Skip days covered by an approved absence, holiday or sick (default true). */
   skipAbsences?: boolean;
   /** Only write days the employee is contracted to work (default true). */
   onlyContractedDays?: boolean;
 }
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const MAX_BATCH_DAYS = 186; // ~6 months — a backfill, not a data migration
+const MAX_BATCH_DAYS = 186; // ~6 months, a backfill, not a data migration
 
 function assertHhmm(value: string, label: string): void {
   if (!HHMM.test(value)) throw new BatchEntryError(`${label} muss im Format HH:MM vorliegen.`);
@@ -109,7 +105,7 @@ function assertHhmm(value: string, label: string): void {
 
 /**
  * Build a Berlin-local instant for a day + "HH:mm". Uses berlinDayRange as the
- * anchor so the offset is the one actually in force on that date — a fixed +01:00
+ * anchor so the offset is the one actually in force on that date, a fixed +01:00
  * assumption would shift every summer entry by an hour.
  */
 function berlinAt(dayKey: string, hhmm: string): Date {
@@ -135,7 +131,7 @@ function mapSchedules(
 
 /**
  * Work out exactly what a batch would write, and why every other day is skipped.
- * Pure read — safe to call as often as the admin edits the form.
+ * Pure read, safe to call as often as the admin edits the form.
  */
 export async function previewBatch(
   input: BatchInput,
@@ -151,14 +147,14 @@ export async function previewBatch(
   assertHhmm(endTime, "Ende");
   if (endTime <= startTime) {
     throw new BatchEntryError(
-      "Das Ende muss nach dem Beginn liegen. Schichten über Mitternacht sind im Sammel-Nachtrag nicht vorgesehen — bitte einzeln nachtragen.",
+      "Das Ende muss nach dem Beginn liegen. Schichten über Mitternacht sind im Sammelnachtrag nicht vorgesehen, bitte einzeln nachtragen.",
     );
   }
   // A half-filled break used to be dropped without a word, so a batch could be
   // written with no break at all while the admin believed one was set.
   if (!!breakStartTime !== !!breakEndTime) {
     throw new BatchEntryError(
-      "Pausenbeginn und Pausenende müssen beide angegeben werden — oder beide leer bleiben, um ohne Pause nachzutragen.",
+      "Pausenbeginn und Pausenende müssen beide angegeben werden oder beide leer bleiben, um ohne Pause nachzutragen.",
     );
   }
   const hasBreak = !!(breakStartTime && breakEndTime);
@@ -219,7 +215,7 @@ export async function previewBatch(
   const warnings: string[] = [];
   if (schedules.length === 0) {
     warnings.push(
-      "Für diese Person ist kein Arbeitszeitmodell hinterlegt — das Soll ist überall 0, und ohne Modell kann nicht geprüft werden, welche Tage Arbeitstage sind.",
+      "Für diese Person ist kein Arbeitszeitmodell hinterlegt. Das Soll ist überall 0, und ohne Modell kann nicht geprüft werden, welche Tage Arbeitstage sind.",
     );
   }
   if (!user.active) warnings.push("Diese Person ist als inaktiv markiert.");
@@ -258,7 +254,7 @@ export async function previewBatch(
       skipped.push({
         dayKey,
         reason: "ALREADY_RECORDED",
-        detail: "Es existiert bereits eine erfasste Zeit — vorhandene Einträge werden nie überschrieben.",
+        detail: "Es existiert bereits eine erfasste Zeit; vorhandene Einträge werden nie überschrieben.",
       });
       continue;
     }
@@ -315,7 +311,7 @@ export async function previewBatch(
   if (days.length > 0) {
     if (net > rules.maxHoursPerDay) {
       warnings.push(
-        `Die eingetragene Netto-Arbeitszeit (${fmt(net)} Std.) überschreitet die im Regelprofil hinterlegte Tageshöchstarbeitszeit von ${fmt(rules.maxHoursPerDay)} Std. (§3 ArbZG).`,
+        `Die eingetragene Nettoarbeitszeit (${fmt(net)} Std.) überschreitet die im Regelprofil hinterlegte Tageshöchstarbeitszeit von ${fmt(rules.maxHoursPerDay)} Std. (§3 ArbZG).`,
       );
     }
     const requiredBreak =
@@ -327,7 +323,7 @@ export async function previewBatch(
           berlinAt(days[0]!.dayKey, breakStartTime!).getTime()) / 60_000
       : 0;
     if (requiredBreak > givenBreak) {
-      // Say what will HAPPEN to the difference, not only that there is one — with
+      // Say what will HAPPEN to the difference, not only that there is one, with
       // the Pausenautomatik on, the missing minutes are booked at calculation
       // time, so the net hours previewed above are not what the timesheet ends up
       // showing, and an admin should not have to discover that afterwards.
@@ -335,7 +331,7 @@ export async function previewBatch(
       // and the day carries the §4 finding. With too short a break the
       // Pausenautomatik tops it up at calculation time.
       const consequence = !hasBreak
-        ? ` Es wird „ohne Pause“ vermerkt: die volle Zeit zählt, der Tag erhält einen Arbeitszeit-Hinweis.`
+        ? ` Es wird „ohne Pause“ vermerkt: die volle Zeit zählt, der Tag erhält einen Arbeitszeithinweis.`
         : rating.breakPolicy.enabled
           ? ` Die Pausenautomatik ergänzt die fehlende Pausenzeit bei der Berechnung; gutgeschrieben wird entsprechend weniger.`
           : "";
@@ -363,7 +359,7 @@ export async function previewBatch(
 
 /**
  * Apply a previewed batch. Re-runs the preview inside the call so the write is
- * based on freshly-read state, never on numbers the browser sent back — and so a
+ * based on freshly-read state, never on numbers the browser sent back, and so a
  * day that gained an entry between preview and submit is still skipped.
  */
 export async function applyBatch(args: {
@@ -478,7 +474,7 @@ export async function applyBatch(args: {
 }
 
 /**
- * Reverse a batch. The rows are not deleted — they are marked SUPERSEDED, which
+ * Reverse a batch. The rows are not deleted, they are marked SUPERSEDED, which
  * is what "immutable record" means here: a mistaken backfill stays visible in the
  * history and in the raw export, it just stops counting.
  */
@@ -497,7 +493,7 @@ export async function revertBatch(args: {
     select: { id: true, userId: true, start: true, end: true },
     orderBy: { start: "asc" },
   });
-  if (rows.length === 0) throw new BatchEntryError("Kein aktiver Sammel-Nachtrag mit dieser Kennung.");
+  if (rows.length === 0) throw new BatchEntryError("Kein aktiver Sammelnachtrag mit dieser Kennung.");
   await assertNotOwnDecision(actorId, rows[0]!.userId, (m) => new BatchEntryError(m));
 
   await prisma.$transaction(async (tx) => {

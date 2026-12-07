@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
-const POPOVER_WIDTH = 288; // px — matches the Tailwind w-72 bubble
+const POPOVER_WIDTH = 288; // px, matches the Tailwind w-72 bubble
 const VIEWPORT_MARGIN = 8; // px kept clear of the viewport edges
 const GAP = 8; // px between the trigger and the bubble
 
@@ -29,7 +29,7 @@ interface InfoHintProps {
  * uses fixed positioning so it never gets clipped by a card's rounded corners,
  * and flips above the trigger when there isn't room below.
  *
- * Purely explanatory — it changes nothing about the control it annotates.
+ * Purely explanatory, it changes nothing about the control it annotates.
  */
 export function InfoHint({
   children,

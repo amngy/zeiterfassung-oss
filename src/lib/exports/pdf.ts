@@ -1,7 +1,7 @@
 // Payroll-ready monthly PDF for one employee, drawn with pdf-lib (pure JS, no
 // native deps, bundles cleanly in a Next route handler). Standard Helvetica uses
 // WinAnsi encoding, which covers German umlauts/ß/€ but NOT the typographic minus
-// (U+2212) or ≥/≤ — so all text is run through `san()` before drawing.
+// (U+2212) or ≥/≤, so all text is run through `san()` before drawing.
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { BRAND } from "@/config/brand";
@@ -58,7 +58,7 @@ interface Cols {
 
 // Widths are measured against the widest real value at 9pt Helvetica ("Mo,
 // 16.06.2026" = 62.2pt, "08:00 – 16:30" = 55.0pt, "+123,45" = 32.8pt), so the
-// left-over space can go to "Hinweis" — the only free-text column.
+// left-over space can go to "Hinweis", the only free-text column.
 //
 // "Abw." holds the paid time credited for leave or sickness. It earns a column
 // of its own because the Soll column still states the contract: without it a
@@ -237,7 +237,7 @@ export async function monthlyReportPdf(report: MonthlyReport): Promise<Uint8Arra
   // ── Header ──
   c.text(report.companyName, { bold: true, size: 16, color: TEAL });
   c.move(20);
-  c.text(`Monatsabrechnung — ${report.monthLabel}`, { bold: true, size: 12 });
+  c.text(`Monatsabrechnung ${report.monthLabel}`, { bold: true, size: 12 });
   c.move(16);
   c.text(`${report.user.name}  ·  ${report.user.email}`, { size: 10, color: MUTED });
   c.move(12);
@@ -325,7 +325,7 @@ export async function monthlyReportPdf(report: MonthlyReport): Promise<Uint8Arra
   if (totals.balanceToDateHours !== null) {
     c.cell("Saldo = Ist + Abw. - Soll (ganzer Monat)", noteCol, { size: 7.5, color: MUTED });
     // Mid-month, the running balance is not Ist + Abw − Soll (days not yet owed
-    // are in the Soll column) — its own labelled row instead of overloading it.
+    // are in the Soll column), its own labelled row instead of overloading it.
     c.move(12);
     c.cell("Saldo (Stand heute)", COLUMNS[0]!, { size: 9, color: MUTED });
     c.cell(signedDec(totals.balanceToDateHours), COLUMNS[6]!, {
@@ -354,7 +354,7 @@ export async function monthlyReportPdf(report: MonthlyReport): Promise<Uint8Arra
   // ── Violations ──
   if (report.violations.length > 0) {
     c.ensure(40);
-    c.text("ArbZG-Hinweise", { bold: true, size: 11, color: TEAL });
+    c.text("Hinweise nach ArbZG", { bold: true, size: 11, color: TEAL });
     c.move(15);
     for (const v of report.violations) {
       c.ensure(13);
@@ -387,7 +387,7 @@ export async function monthlyReportPdf(report: MonthlyReport): Promise<Uint8Arra
   // ── MiLoG §17 (Minijob) ──
   if (report.recordingIssues.length > 0) {
     c.ensure(40);
-    c.text("MiLoG §17 – Aufzeichnungsfrist", { bold: true, size: 11, color: TEAL });
+    c.text("MiLoG §17: Aufzeichnungsfrist", { bold: true, size: 11, color: TEAL });
     c.move(15);
     for (const r of report.recordingIssues) {
       c.ensure(13);
@@ -406,7 +406,7 @@ export async function monthlyReportPdf(report: MonthlyReport): Promise<Uint8Arra
   c.hline();
   c.move(12);
   c.text(
-    `Erzeugt mit ${BRAND.appName}. Arbeitszeit-Hinweise beruhen auf einem konfigurierbaren Regelprofil und sind`,
+    `Erzeugt mit ${BRAND.appName}. Arbeitszeithinweise beruhen auf einem konfigurierbaren Regelprofil und sind`,
     { size: 7.5, color: MUTED },
   );
   c.move(9);
@@ -426,7 +426,7 @@ export interface LeaveNotice {
   days: number;
   /** Of those, carried over from the previous year. */
   carryOverDays: number;
-  /** "31.03." — when carried-over leave lapses. */
+  /** "31.03.", when carried-over leave lapses. */
   cutoffLabel: string;
   /** "15.10.2026" */
   dateLabel: string;
@@ -437,11 +437,11 @@ const daysDe = (n: number) => String(n).replace(".", ",");
 /**
  * The statutory notice to take this year's leave (Mitwirkungsobliegenheit,
  * BAG 9 AZR 541/15): concrete days, a request to take them in time, and what
- * happens otherwise. Text form — hand it over or send it.
+ * happens otherwise. Text form, hand it over or send it.
  */
 export async function leaveNoticePdf(n: LeaveNotice): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Hinweis Resturlaub ${n.year} – ${n.name}`);
+  doc.setTitle(`Hinweis Resturlaub ${n.year}, ${n.name}`);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const c = new Cursor(doc, font, bold);
@@ -452,7 +452,7 @@ export async function leaveNoticePdf(n: LeaveNotice): Promise<Uint8Array> {
   c.move(34);
   c.text(n.name, { size: 11 });
   c.move(40);
-  c.text(`Ihr Resturlaub ${n.year} – bitte rechtzeitig nehmen`, { bold: true, size: 12 });
+  c.text(`Ihr Resturlaub ${n.year}: bitte rechtzeitig nehmen`, { bold: true, size: 12 });
   c.move(26);
 
   const carry =

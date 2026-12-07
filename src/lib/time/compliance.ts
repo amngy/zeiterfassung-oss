@@ -1,4 +1,4 @@
-// ArbZG (Arbeitszeitgesetz) compliance checks — pure functions over the day/
+// ArbZG (Arbeitszeitgesetz) compliance checks, pure functions over the day/
 // period summaries. Thresholds come from the configurable, date-effective rule
 // profile (NOT hard-coded). Findings are hints: nothing is ever blocked, because
 // §16(2) ArbZG wants the time that was actually worked on record.
@@ -53,7 +53,7 @@ export type ViolationCode =
   | "BREAK_INSUFFICIENT"
   /** §4: enough total break time, but not in blocks of ≥ 15 minutes. */
   | "BREAK_FRAGMENTED"
-  /** No (or too little) break recorded — the Pausenautomatik booked one. */
+  /** No (or too little) break recorded, the Pausenautomatik booked one. */
   | "BREAK_AUTO_APPLIED"
   /** A break was started and never ended; it was counted at its fixed length. */
   | "BREAK_UNFINISHED"
@@ -76,9 +76,9 @@ function fmtH(ms: number): string {
 /**
  * Hints for the two things the Pausenautomatik did to a record.
  *
- * Neither is a breach of the ArbZG — the break has been booked and §4 is
+ * Neither is a breach of the ArbZG, the break has been booked and §4 is
  * satisfied. What is incomplete is the RECORD, and §16(2) wants the actual
- * times in it, so both hints say how to put the real break on file — or to say
+ * times in it, so both hints say how to put the real break on file, or to say
  * there was none.
  */
 function autoBreakNotices(
@@ -100,7 +100,7 @@ function autoBreakNotices(
     out.push({
       code: "BREAK_AUTO_APPLIED",
       date,
-      message: `Keine ausreichende Pause erfasst — ${Math.round(
+      message: `Keine ausreichende Pause erfasst: ${Math.round(
         autoBreakMs / MIN_MS,
       )} min wurden automatisch abgezogen (§4 ArbZG). Über „Pause angeben“ die tatsächliche Pause eintragen oder angeben, dass keine stattfand.`,
     });
@@ -110,7 +110,7 @@ function autoBreakNotices(
 
 /**
  * Per-day ArbZG checks: daily max hours, mandatory break sufficiency, and
- * work on a Sunday / public holiday (§9 ArbZG — generally work-free).
+ * work on a Sunday / public holiday (§9 ArbZG, generally work-free).
  * Rest-between-days and weekly-cap checks span days and live in checkPeriod.
  */
 export function checkDay(
@@ -124,14 +124,14 @@ export function checkDay(
 
   // Hoisted above the guard below: these two do not judge the day, they REPORT
   // what the calculation did to it. A day can carry an automatic break and an
-  // unrelated open entry at once, and the deduction still has to be explained —
+  // unrelated open entry at once, and the deduction still has to be explained,
   // a figure the employee cannot account for is exactly what this must avoid.
   // (Both are 0 on a running day, so nothing is emitted there.)
   if (!shiftBased) {
     out.push(...autoBreakNotices(day.date, day.autoBreakMs, day.unfinishedBreakMs));
   }
 
-  // Don't flag an in-progress day or one with an unresolved open entry — the
+  // Don't flag an in-progress day or one with an unresolved open entry, the
   // numbers aren't final yet.
   if (day.isRunning || day.hasOpenAnomaly) return out;
 
@@ -154,7 +154,7 @@ export function checkDay(
       out.push({
         code: "BREAK_INSUFFICIENT",
         date: day.date,
-        message: `Pause von ${actualMin} min ist zu kurz — bei ${fmtH(day.workedMs)} h Arbeit sind mindestens ${requiredMin} min vorgeschrieben.`,
+        message: `Pause von ${actualMin} min ist zu kurz: bei ${fmtH(day.workedMs)} h Arbeit sind mindestens ${requiredMin} min vorgeschrieben.`,
       });
     }
   }
@@ -196,10 +196,9 @@ function workBounds(day: DaySummary): { first: Date; last: Date; running: boolea
 /**
  * §3 and §4 for one reconstructed shift, attributed to the day it BEGINS on.
  *
- * This is what makes a night shift visible. A single 18:00→06:00 shift is 12 h
- * of working time under §3 regardless of the midnight boundary, and it needs the
- * 45-minute break §4 attaches to more than 9 hours — neither of which the old
- * day-clipped check could ever see.
+ * This makes a night shift visible: 18:00→06:00 is 12 h of working time under
+ * §3 regardless of midnight, and needs the 45-minute break §4 attaches to more
+ * than 9 hours. A day-clipped check sees neither.
  */
 export function checkShift(shift: Shift, rules: ArbZgRules): Violation[] {
   const out: Violation[] = [];
@@ -231,15 +230,15 @@ export function checkShift(shift: Shift, rules: ArbZgRules): Violation[] {
         out.push({
           code: "BREAK_FRAGMENTED",
           date: shift.dayKey,
-          message: `Pausen von insgesamt ${totalMin} min liegen vor, davon zählen nur ${countableMin} min — anrechenbar sind nach §4 ArbZG nur Abschnitte von mindestens ${MIN_COUNTABLE_BREAK_MINUTES} min. Erforderlich sind ${requiredMin} min.`,
+          message: `Pausen von insgesamt ${totalMin} min liegen vor, davon zählen nur ${countableMin} min. Anrechenbar sind nach §4 ArbZG nur Abschnitte von mindestens ${MIN_COUNTABLE_BREAK_MINUTES} min. Erforderlich sind ${requiredMin} min.`,
         });
       } else {
         out.push({
           code: "BREAK_INSUFFICIENT",
           date: shift.dayKey,
           message: shift.noBreak && countableMin === 0
-            ? `Laut bestätigter Angabe keine Pause — bei ${fmtH(shift.workedMs)} h Arbeit sind mindestens ${requiredMin} min vorgeschrieben (§4 ArbZG).`
-            : `Pause von ${countableMin} min ist zu kurz — bei ${fmtH(shift.workedMs)} h Arbeit sind mindestens ${requiredMin} min vorgeschrieben (§4 ArbZG).`,
+            ? `Laut bestätigter Angabe keine Pause: bei ${fmtH(shift.workedMs)} h Arbeit sind mindestens ${requiredMin} min vorgeschrieben (§4 ArbZG).`
+            : `Pause von ${countableMin} min ist zu kurz: bei ${fmtH(shift.workedMs)} h Arbeit sind mindestens ${requiredMin} min vorgeschrieben (§4 ArbZG).`,
         });
       }
     }
@@ -251,11 +250,9 @@ export function checkShift(shift: Shift, rules: ArbZgRules): Violation[] {
 /**
  * §5 ArbZG rest between consecutive shifts.
  *
- * Measuring shift-to-shift rather than day-to-day fixes two blind spots at once:
- * a gap that sits INSIDE one calendar day (night shift ending 06:00, back at
- * 14:00 — 8 h rest) used to be invisible because only day boundaries were
- * compared, and a continuous cross-midnight shift used to be compared against
- * itself and skipped via a `gapMs > 0` guard.
+ * Measured shift to shift, not day to day. That catches a gap INSIDE one
+ * calendar day (night shift ending 06:00, back at 14:00: 8 h rest) and never
+ * compares a continuous cross-midnight shift against itself.
  */
 export function checkRestBetweenShifts(shifts: Shift[], rules: RulesSource): Violation[] {
   const rulesFor = resolveRules(rules);
@@ -333,7 +330,7 @@ export function checkPeriod(
       if (v.date >= period.from && v.date <= period.to) out.push(v);
     }
   } else {
-    // Legacy day-based rest check — retained for callers that cannot supply raw
+    // Legacy day-based rest check, retained for callers that cannot supply raw
     // entries. It cannot see intra-day gaps or cross-midnight shifts.
     const worked = period.days
       .map((d) => ({ day: d, b: workBounds(d) }))
@@ -354,7 +351,7 @@ export function checkPeriod(
     }
   }
 
-  // Weekly cap (JArbSchG §8: 40 h) — evaluated per ISO week, so a month-scoped
+  // Weekly cap (JArbSchG §8: 40 h), evaluated per ISO week, so a month-scoped
   // period cannot falsely trip it. The in-progress (running) day is excluded so
   // the cap isn't tripped by a partial.
   const byWeek = new Map<string, { worked: number; lastDate: string }>();

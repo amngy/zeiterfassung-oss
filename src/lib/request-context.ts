@@ -16,7 +16,7 @@ export async function punchDeviceLabel(): Promise<string | null> {
 }
 
 /**
- * Absolute origin for links that leave the browser — a QR code, a pairing
+ * Absolute origin for links that leave the browser, a QR code, a pairing
  * link. AUTH_URL wins when set; otherwise the proxy's forwarded host/proto.
  */
 export async function requestOrigin(): Promise<string> {

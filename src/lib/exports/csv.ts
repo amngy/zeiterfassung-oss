@@ -19,7 +19,7 @@ import { ABSENCE_LABEL } from "@/lib/time/absence-kinds";
  * Escape one field for semicolon-delimited CSV.
  *
  * Also neutralises spreadsheet formula injection. Excel and LibreOffice evaluate
- * a leading `=`, `+`, `-` or `@` on import — even inside quotes — so a free-text
+ * a leading `=`, `+`, `-` or `@` on import, even inside quotes, so a free-text
  * note or an employee name is an injection vector into the payroll file that an
  * admin opens. Prefixing a single quote makes the cell inert and is the standard
  * OWASP mitigation; the visible text is unchanged in the spreadsheet.
@@ -60,10 +60,10 @@ export function monthlyReportCsv(report: MonthlyReport): string {
   lines.push(row(["E-Mail", report.user.email]));
   if (report.user.isMinijob) lines.push(row(["Beschäftigung", "Minijob (MiLoG §17)"]));
   lines.push(row(["Erstellt am", formatDayKey(report.generatedAtKey)]));
-  // A forgotten clock-out means a worked day is missing from the figures below —
+  // A forgotten clock-out means a worked day is missing from the figures below,
   // say so at the top, not only in the affected row.
   if (report.hasOpenAnomaly) lines.push(row(["WARNUNG", OPEN_ENTRY_WARNING]));
-  // Pause/Ist then contain time nobody clocked — say so on the document itself.
+  // Pause/Ist then contain time nobody clocked, say so on the document itself.
   if (report.hasAutoBreak) lines.push(row(["HINWEIS", AUTO_BREAK_WARNING]));
   lines.push("");
 
@@ -94,7 +94,7 @@ export function monthlyReportCsv(report: MonthlyReport): string {
         deci(h.absence),
         deci(h.expected),
         deci(h.balance),
-        dayNote(d, "ArbZG-Hinweis"),
+        dayNote(d, "Hinweis nach ArbZG"),
       ]),
     );
   }
@@ -116,7 +116,7 @@ export function monthlyReportCsv(report: MonthlyReport): string {
     ]),
   );
   // Mid-month the running balance differs from Ist − Soll (future days are not
-  // owed yet) — report it as its own labelled figure instead of overloading "Saldo".
+  // owed yet), report it as its own labelled figure instead of overloading "Saldo".
   if (totals.balanceToDateHours !== null) {
     lines.push(
       row([
@@ -149,7 +149,7 @@ export function monthlyReportCsv(report: MonthlyReport): string {
 
   if (report.violations.length > 0) {
     lines.push("");
-    lines.push(row(["ArbZG-Hinweise"]));
+    lines.push(row(["Hinweise nach ArbZG"]));
     for (const v of report.violations) {
       lines.push(row([formatDayKey(v.date), v.message]));
     }
@@ -169,7 +169,7 @@ export function monthlyReportCsv(report: MonthlyReport): string {
 
   if (report.recordingIssues.length > 0) {
     lines.push("");
-    lines.push(row(["MiLoG §17 – Aufzeichnungsfrist"]));
+    lines.push(row(["MiLoG §17: Aufzeichnungsfrist"]));
     for (const r of report.recordingIssues) {
       lines.push(row([formatDayKey(r.dayKey), RECORDING_STATE_LABEL[r.state], recordingIssueText(r)]));
     }

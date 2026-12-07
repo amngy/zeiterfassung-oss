@@ -23,8 +23,8 @@ function PairLinkPanel({ pair }: { pair: PairLink }) {
   return (
     <div className="space-y-3 rounded-xl border border-teal/20 bg-teal/5 p-4">
       <p className="text-sm text-ink">
-        Kopplungslink für <strong>„{pair.label}“</strong> — einmal verwendbar, gültig bis {until} Uhr.
-        Auf dem Terminal-Gerät öffnen (z. B. diesen Code mit dessen Kamera scannen) und dort
+        Kopplungslink für <strong>„{pair.label}“</strong>: einmal verwendbar, gültig bis {until} Uhr.
+        Auf dem Terminalgerät öffnen (z. B. diesen Code mit dessen Kamera scannen) und dort
         bestätigen.
       </p>
       <div className="flex flex-wrap items-start gap-4">

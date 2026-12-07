@@ -101,7 +101,7 @@ export function BatchForm({
                 label="Bis"
                 htmlFor="b-to"
                 required
-                info={`Einschließlich. Tage ab heute werden nie nachgetragen — der Nachtrag ist ausschließlich rückwirkend.`}
+                info={`Einschließlich. Tage ab heute werden nie nachgetragen.`}
               >
                 <Input id="b-to" name="toKey" type="date" defaultValue={defaultTo} required />
               </Field>
@@ -127,7 +127,7 @@ export function BatchForm({
                 />
                 <span className="inline-flex items-center gap-1">
                   Pause eintragen
-                  <InfoHint>{`Abwählen, um ohne Pausenzeit nachzutragen — dann wird kein Pausen-Eintrag erzeugt und die volle Zeit zwischen Beginn und Ende zählt als Arbeitszeit. Die Vorschau weist weiterhin darauf hin, wenn nach §4 ArbZG eine Ruhepause vorgeschrieben wäre.`}</InfoHint>
+                  <InfoHint>{`Abwählen, um ohne Pause nachzutragen: Die volle Zeit zwischen Beginn und Ende zählt dann als Arbeitszeit. Die Vorschau warnt weiterhin, wenn nach §4 ArbZG eine Pause vorgeschrieben wäre.`}</InfoHint>
                 </span>
               </label>
 
@@ -160,7 +160,7 @@ export function BatchForm({
 
               {!withBreak && (
                 <p className="text-xs text-muted">
-                  Es wird kein Pausen-Eintrag erzeugt — die Tage werden ohne Pause nachgetragen.
+                  Es wird kein Pauseneintrag erzeugt; die Tage werden ohne Pause nachgetragen.
                 </p>
               )}
             </fieldset>
@@ -191,7 +191,7 @@ export function BatchForm({
 
             <div className="flex items-center justify-end gap-2">
               <span className="text-sm text-muted">
-                Es wird zunächst nur eine Vorschau berechnet — noch nichts gespeichert.
+                Es wird zunächst nur eine Vorschau berechnet, noch nichts gespeichert.
               </span>
               <Button type="submit" disabled={pending}>
                 Vorschau berechnen
@@ -206,7 +206,7 @@ export function BatchForm({
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">
-                Vorschau — {preview.userName}, {dmy(preview.fromKey)} bis {dmy(preview.toKey)}
+                Vorschau: {preview.userName}, {dmy(preview.fromKey)} bis {dmy(preview.toKey)}
               </CardTitle>
               <div className="flex items-center gap-2">
                 <Badge tone={preview.days.length > 0 ? "lime" : "neutral"}>
@@ -283,7 +283,7 @@ export function BatchForm({
                   {preview.skipped.map((s) => (
                     <li key={s.dayKey}>
                       <span className="font-mono tabular-nums">{dmy(s.dayKey)}</span>{" "}
-                      — {SKIP_LABEL[s.reason]}
+                      {SKIP_LABEL[s.reason]}
                       {s.detail ? ` (${s.detail})` : ""}
                     </li>
                   ))}
@@ -318,7 +318,7 @@ export function BatchForm({
                   label="Grund des Nachtrags"
                   htmlFor="b-reason"
                   required
-                  info={`Pflichtangabe. Wird an jedem erzeugten Eintrag und im Änderungsprotokoll dauerhaft gespeichert — die Nachtragung bleibt so revisionssicher nachvollziehbar (GoBD/ArbZG).`}
+                  info={`Pflichtangabe. Wird an jedem erzeugten Eintrag und im Änderungsprotokoll dauerhaft gespeichert.`}
                 >
                   <Textarea
                     id="b-reason"
@@ -345,7 +345,7 @@ export function BatchForm({
                     <Button type="submit" disabled={applying}>
                       {preview.days.length} Tag(e) verbindlich nachtragen
                     </Button>
-                    <InfoHint>{`Erzeugt je Tag einen manuellen Arbeitszeit-Eintrag (und ggf. einen Pausen-Eintrag). Vorhandene Zeiten werden nie überschrieben. Der gesamte Nachtrag erhält eine Sammel-Kennung und kann darüber wieder zurückgenommen werden.`}</InfoHint>
+                    <InfoHint>{`Erzeugt je Tag einen manuellen Arbeitszeiteintrag, ggf. mit Pause. Vorhandene Zeiten werden nie überschrieben. Der Nachtrag lässt sich als Ganzes wieder zurücknehmen.`}</InfoHint>
                   </span>
                 </div>
               </form>

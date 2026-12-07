@@ -3,7 +3,7 @@ import type { Role } from "@/generated/prisma/client";
 
 /**
  * Edge-safe Auth.js configuration shared by the middleware and the full Node
- * config. It must NOT import Prisma, argon2, or any other Node-only module —
+ * config. It must NOT import Prisma, argon2, or any other Node-only module,
  * the middleware runs on the Edge runtime.
  */
 export const authConfig = {
@@ -15,7 +15,7 @@ export const authConfig = {
     updateAge: 60 * 60 * 24, // refresh once per day
   },
   callbacks: {
-    // Route protection — runs in middleware for every matched request.
+    // Route protection, runs in middleware for every matched request.
     authorized({ auth, request }) {
       const { nextUrl } = request;
       const path = nextUrl.pathname;

@@ -1,7 +1,7 @@
 // Server-side data layer for time tracking: reads TimeEntry/WorkSchedule rows
 // from the database and feeds them to the PURE calc module in @/lib/time.
 //
-// Keep the impure (Prisma) code here and the maths in @/lib/time — the boundary
+// Keep the impure (Prisma) code here and the maths in @/lib/time, the boundary
 // is what lets the calculation logic be unit-tested without a database.
 
 import { prisma } from "@/lib/db";
@@ -65,7 +65,7 @@ interface RuleContext {
   absences: Map<string, AbsenceEffect>;
 }
 
-/** Memoise a per-day resolver — it is asked once per day and per shift. */
+/** Memoise a per-day resolver, it is asked once per day and per shift. */
 function perDay<T>(fn: (dayKey: string) => T): (dayKey: string) => T {
   const cache = new Map<string, T>();
   return (dayKey) => {
@@ -159,7 +159,7 @@ async function loadEntries(
   return rows;
 }
 
-/** All currently-open ACTIVE entries (any age) — for the live status. */
+/** All currently-open ACTIVE entries (any age), for the live status. */
 async function loadOpenEntries(userId: string): Promise<EntryInput[]> {
   const rows = await prisma.timeEntry.findMany({
     where: { userId, status: "ACTIVE", end: null },
@@ -350,7 +350,7 @@ export async function getTimesheet(
 
 /**
  * A period and its ArbZG findings, rated exactly like the person's own
- * timesheet — for the statistics, so the admin's figures can never differ from
+ * timesheet, for the statistics, so the admin's figures can never differ from
  * what the employee and the exports show.
  */
 export async function getPeriodReport(

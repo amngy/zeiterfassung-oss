@@ -1,4 +1,4 @@
-// DSGVO Art. 15 (Auskunft) — full personal-data export for one subject, as JSON.
+// DSGVO Art. 15 (Auskunft), full personal-data export for one subject, as JSON.
 //   GET /api/admin/export/dsgvo?user=<id>
 
 import { requireAdminApi, attachment } from "@/lib/admin-api";

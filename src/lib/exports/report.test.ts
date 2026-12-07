@@ -129,7 +129,7 @@ function cells(line: string): string[] {
 
 // ── the raw-entries window is a Berlin month ────────────────────────────────
 
-describe("loadRawEntries — month window", () => {
+describe("loadRawEntries: month window", () => {
   // Braces matter: an arrow returning the mock would be taken for a cleanup hook.
   beforeEach(() => {
     findMany.mockReset();
@@ -185,9 +185,9 @@ describe("loadRawEntries — month window", () => {
 
 // ── the Summe row reconciles ────────────────────────────────────────────────
 
-describe("displayTotals — the Summe row adds up", () => {
+describe("displayTotals: the Summe row adds up", () => {
   it("equals the sum of the PRINTED day values, not the raw sum", () => {
-    // 7.496 h prints as 7,50 — twenty of them read as 150,00 in the column while
+    // 7.496 h prints as 7,50, twenty of them read as 150,00 in the column while
     // the raw sum is 149,92. The printed total has to match the printed column.
     const days = Array.from({ length: 20 }, (_, i) =>
       day({ dayKey: `2026-07-${String(i + 1).padStart(2, "0")}`, workedMs: 7.496 * HOUR_MS }),
@@ -251,7 +251,7 @@ describe("displayTotals — the Summe row adds up", () => {
 
 // ── a forgotten clock-out must be visible ───────────────────────────────────
 
-describe("overtimeLines — the Arbeitszeitkonto block adds up", () => {
+describe("overtimeLines: the Arbeitszeitkonto block adds up", () => {
   const booking = (dayKey: string, minutes: number, extra: Partial<{ kind: "PAYOUT" | "ADJUSTMENT"; reversesId: string }> = {}) => ({
     id: dayKey,
     kind: extra.kind ?? ("PAYOUT" as const),
@@ -323,8 +323,8 @@ describe("open entries (forgotten clock-out)", () => {
     const notWorked = day({ dayKey: "2026-07-06", expectedMs: 8 * HOUR_MS, balanceMs: -8 * HOUR_MS });
     const open = day({ ...notWorked, dayKey: "2026-07-07", hasOpenAnomaly: true });
 
-    expect(dayNote(notWorked, "ArbZG-Hinweis")).toBe("");
-    expect(dayNote(open, "ArbZG-Hinweis")).toBe(OPEN_ENTRY_NOTE);
+    expect(dayNote(notWorked, "Hinweis nach ArbZG")).toBe("");
+    expect(dayNote(open, "Hinweis nach ArbZG")).toBe(OPEN_ENTRY_NOTE);
   });
 
   it("keeps holiday and ArbZG markers alongside it", () => {

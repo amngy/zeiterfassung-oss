@@ -1,7 +1,7 @@
 // Coarse device label for a punch, e.g. "iPhone · Safari" or "Windows · Edge".
 //
 // Deliberately coarse (data minimisation): it answers "phone or office PC, which
-// browser" and nothing finer — no versions, no raw header. It is an indicator,
+// browser" and nothing finer, no versions, no raw header. It is an indicator,
 // not proof: any client can send any User-Agent. Verified device identity is the
 // job of passkeys, not of this string.
 

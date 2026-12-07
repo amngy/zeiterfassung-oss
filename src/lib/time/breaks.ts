@@ -1,32 +1,23 @@
-// Pausenautomatik — the fixed break the system books when the record does not
+// Pausenautomatik: the fixed break the system books when the record does not
 // contain one.
 //
-// WHY THIS MODULE EXISTS
-// Two situations used to overstate paid working time, both silently:
+// Two situations would otherwise overstate paid working time:
 //
-//   a) A break was STARTED but never ended ("nie zurückgemeldet"). An open BREAK
-//      cannot be measured, so the calc layer dropped it entirely: the employee
-//      who went to lunch at 12:00 and never came back was credited the lunch as
-//      work as soon as somebody closed the surrounding work session.
-//   b) NO break was recorded at all on a day that requires one under §4 ArbZG.
-//      That produced a warning and nothing else — the unbroken presence was
-//      counted, and paid, in full.
+//   a) A break was STARTED but never ended. An open BREAK cannot be measured,
+//      so without a fixed length the lunch would be credited as work.
+//   b) NO break was recorded on a day that requires one under §4 ArbZG.
 //
-// This module supplies the missing break in both cases. Two principles hold it
-// inside the design of the rest of the app:
+// Two principles:
 //
-//   - The RAW PUNCHES ARE NEVER TOUCHED. TimeEntry stays immutable, the raw-entry
-//     export still shows exactly what was clocked, and an open entry stays open
-//     until a human corrects it. The break is derived at calculation time.
-//   - NOTHING IS DEDUCTED SILENTLY. The added minutes are reported separately as
-//     `autoBreakMs` / `unfinishedBreakMs` and raise their own ArbZG hint, so the
-//     figure is always traceable back to "the system booked this, nobody did".
+//   - The RAW PUNCHES ARE NEVER TOUCHED. TimeEntry stays immutable, the raw
+//     export shows exactly what was clocked, and an open entry stays open until
+//     a human corrects it. The break is derived at calculation time.
+//   - NOTHING IS DEDUCTED SILENTLY. The added minutes are reported separately
+//     as `autoBreakMs` / `unfinishedBreakMs` and raise their own ArbZG hint.
 //
 // The automatic deduction is a company policy, not a legal fact: §16(2) ArbZG
 // wants the ACTUAL times recorded. It is therefore configurable, off by default
-// in this pure module (a caller that passes no policy gets the previous
-// behaviour byte for byte), and always accompanied by a prompt to correct the
-// record.
+// in this pure module, and always accompanied by a prompt to correct the record.
 
 import type { CalcOptions, EntryInput } from "./types";
 import { berlinDayKey } from "./tz";
@@ -66,15 +57,13 @@ export interface AutoBreakPolicy {
   unfinishedBreakMinutes: number;
   /**
    * Whether the §4 top-up is booked at all when too little break was recorded.
-   * Undefined or true → yes, the company policy applies (every existing caller).
+   * Undefined or true → yes, the company policy applies.
    *
-   * False exempts ONE person from that top-up — the case it exists for is a
-   * contract whose daily target sits at or below the six-hour threshold: an
-   * occasional overrun would otherwise cost them the automatic 30 minutes even
-   * though the hours they are paid for never required a break. It deliberately
-   * does NOT switch off {@link closeUnfinishedBreaks}: a break somebody started
-   * and forgot to end really happened, and dropping it would credit lunch as
-   * work — which is the opposite of what an exemption is meant to fix.
+   * False exempts ONE person: meant for a contract whose daily target is at or
+   * below the six-hour threshold, where an occasional overrun would otherwise
+   * cost the automatic 30 minutes. It does NOT switch off
+   * {@link closeUnfinishedBreaks}: a break somebody started and forgot to end
+   * really happened, and dropping it would credit lunch as work.
    */
   deductMissingBreak?: boolean;
   /** The §4 thresholds of the profile in force on the day being calculated. */
@@ -82,7 +71,7 @@ export interface AutoBreakPolicy {
 }
 
 /**
- * Either one policy for every day, or a resolver keyed by Berlin day — the
+ * Either one policy for every day, or a resolver keyed by Berlin day, the
  * applicable profile is a property of the DAY, not of "today", so an employee
  * who turns 18 mid-period is judged under JArbSchG before their birthday and
  * under the ArbZG profile after it.
@@ -102,18 +91,16 @@ export function resolveAutoBreak(
 /**
  * How much break time the Pausenautomatik adds on top of what was recorded.
  *
- * `workedMs` is the working time AS RECORDED — presence minus the breaks that
- * were actually booked — and `recordedBreakMs` is that booked break time.
+ * `workedMs` is the working time AS RECORDED (presence minus booked breaks);
+ * `recordedBreakMs` is that booked break time.
  *
  * SLIDING, never past the threshold. §4 ArbZG attaches the break to working
- * time, and §2(1) defines working time WITHOUT the breaks. So a deduction that
- * takes the day below the threshold that made the break owed has no basis in
- * §4: 6:05 h minus 30 min is 5:35 h, and 5:35 h needs no break at all. The
- * deduction therefore stops at the threshold — 6:05 → 6:00, 6:20 → 6:00, from
- * 6:30 the full 30 min; likewise 9:40 → 9:00 and from 9:45 the full 45 min.
- * Without that, staying five minutes longer cost 25 minutes of credited time.
- * An automatic deduction is no proof that a break was taken (BAG 12.02.2025,
- * 5 AZR 51/24, Rn. 15), so it takes no more than §4 can justify.
+ * time, and §2(1) defines working time WITHOUT breaks. A deduction that takes
+ * the day below the threshold has no basis in §4: 6:05 h minus 30 min is
+ * 5:35 h, which needs no break. So it stops at the threshold: 6:05 → 6:00,
+ * 6:20 → 6:00, from 6:30 the full 30 min; likewise 9:40 → 9:00 and from 9:45
+ * the full 45 min. An automatic deduction is no proof that a break was taken
+ * (BAG 12.02.2025, 5 AZR 51/24, Rn. 15), so it takes no more than §4 justifies.
  *
  * Returns 0 whenever no break is owed, so a four-hour shift is never touched.
  */
@@ -143,16 +130,14 @@ export function autoBreakDeductionMs(
 }
 
 /**
- * Give every unfinished BREAK a fixed end, so a pause somebody started and never
- * came back from is neither dropped from the figures nor left running for ever.
+ * Give every unfinished BREAK a fixed end, so a pause somebody never came back
+ * from is neither dropped from the figures nor left running for ever.
  *
- * Only breaks that can no longer be live are settled. While a work session that
- * began BEFORE the break is still open and within the plausibility cap, the
- * employee may genuinely still be on that break and the live view has to keep
- * counting it — cutting it short there would start crediting work time to
- * somebody sitting at lunch. Once the work session is closed, or has itself run
- * past the cap (a forgotten clock-out), the break is settled at the configured
- * length.
+ * Only breaks that can no longer be live are settled. While a work session
+ * that began BEFORE the break is still open and within the plausibility cap,
+ * the employee may still be on that break and the live view keeps counting it.
+ * Once the work session is closed, or has itself run past the cap, the break
+ * is settled at the configured length.
  *
  * The returned entries are copies; the input array is never mutated, and the
  * stored TimeEntry rows keep their open end until a human corrects them.

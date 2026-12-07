@@ -14,7 +14,7 @@ export function LoginForm({ next }: { next: string | null }) {
     FormData
   >(authenticate, undefined);
   const [showPassword, setShowPassword] = useState(false);
-  // What was typed in step 1, kept for the code step (#14) — React resets the
+  // What was typed in step 1, kept for the code step (#14), React resets the
   // form after each action. Without JavaScript the step simply asks again.
   const [typed, setTyped] = useState<{ email: string; password: string; remember: boolean } | null>(null);
   const codeStep = state?.step === "code";
@@ -114,7 +114,7 @@ export function LoginForm({ next }: { next: string | null }) {
           label="Code aus der Authenticator-App"
           htmlFor="code"
           required
-          info={`Der sechsstellige Code aus der App, die Sie bei der Einrichtung der Zwei-Faktor-Anmeldung verbunden haben. Ohne Handy: einen Ihrer Wiederherstellungscodes eingeben (jeder gilt einmal). Sind beide verloren, kann die Verwaltung die Zwei-Faktor-Anmeldung zurücksetzen.`}
+          info={`Der sechsstellige Code aus Ihrer Authenticator-App. Ohne Handy: einen Wiederherstellungscode eingeben (jeder gilt einmal). Ist beides verloren, kann die Verwaltung die Zwei-Faktor-Anmeldung zurücksetzen.`}
         >
           <Input
             id="code"

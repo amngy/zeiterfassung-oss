@@ -14,22 +14,16 @@ import { verifySecondFactor } from "@/lib/two-factor";
 import { SecondFactorBlocked, SecondFactorInvalid, SecondFactorRequired } from "@/lib/auth-errors";
 
 /**
- * Decoy hash, verified against whenever there is no real hash to verify.
+ * Decoy hash, verified whenever there is no real hash to verify.
  *
- * Without it the login endpoint is a timing oracle: an unknown / inactive /
- * locked account returned after a single indexed lookup (~1–3 ms) while a
- * known-active-unlocked account fell through to argon2id (~25 ms with the
- * configured 19456 KiB, t=2, p=1). An unauthenticated attacker POSTing to
- * /api/auth/callback/credentials and timing the response could enumerate which
- * corporate addresses exist, which are still active, and whether a lockout
- * attack had landed — all without ever guessing a password.
+ * Without it the login endpoint is a timing oracle: an unknown, inactive or
+ * locked account returns after one lookup (~1 to 3 ms), a valid one after
+ * argon2id (~25 ms). Timing the response would reveal which addresses exist.
  *
- * This is an argon2id hash of a random 32-byte secret that was discarded when it
- * was generated, so it matches no password and belongs to no account; publishing
- * it costs nothing. It is a constant rather than a value hashed at import time so
- * that it cannot fail, cannot delay start-up, and cannot vary between processes.
- * Its parameters must stay in sync with ARGON2_OPTIONS in @/lib/password so that
- * a decoy verification costs exactly as much as a real one.
+ * It is an argon2id hash of a discarded random secret, so it matches no
+ * password. A constant, so it cannot fail, delay start-up or vary between
+ * processes. Its parameters must stay in sync with ARGON2_OPTIONS in
+ * @/lib/password so a decoy verification costs as much as a real one.
  */
 const DECOY_PASSWORD_HASH =
   "$argon2id$v=19$m=19456,t=2,p=1$BFDyFnHCsnMuNWPxZw2beQ$n/yUXXzYvnJgJVJzbMVhWrqQ4Sv9lrs59MTrMZrdbes";
@@ -46,7 +40,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       authorize: async (raw, request) => {
         const parsed = credentialsSchema.safeParse(raw);
         // Malformed input: rejected before any lookup. This leaks nothing about
-        // accounts — it depends only on the shape of what was submitted.
+        // accounts, it depends only on the shape of what was submitted.
         if (!parsed.success) return null;
 
         // Source throttle first, so a blocked attacker never reaches the
@@ -59,7 +53,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // A user we are willing to check a password for. Inactive and locked
         // accounts are excluded here rather than returned early, so that they
-        // take the identical code path — including the argon2 cost — below.
+        // take the identical code path, including the argon2 cost, below.
         const candidate =
           user &&
           user.active &&
@@ -86,7 +80,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // Second factor (#14), checked in the same request as the password so
         // there is no half-signed-in state. Reaching this line already tells
-        // the caller the password was right — inherent to any second step.
+        // the caller the password was right, inherent to any second step.
         // Wrong codes are counted per account inside verifySecondFactor.
         if (candidate.totpEnabledAt) {
           const code = parsed.data.code?.trim();

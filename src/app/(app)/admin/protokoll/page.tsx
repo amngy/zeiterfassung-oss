@@ -38,7 +38,7 @@ export default async function AuditLogPage() {
         <h1 className="text-2xl font-medium tracking-tight text-ink">Einstellungen</h1>
         <SectionTabs tabs={SETTINGS_TABS} active="/admin/protokoll" />
         <p className="max-w-2xl text-sm text-muted">
-          Wer hat wann was geändert – und warum. Einträge werden nur angefügt, nie geändert oder gelöscht.
+          Wer hat wann was geändert und warum. Einträge werden nur angefügt, nie geändert oder gelöscht.
         </p>
         {rows.length > 0 && (
           <p className="text-xs text-muted">

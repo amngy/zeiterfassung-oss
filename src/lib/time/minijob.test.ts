@@ -42,10 +42,10 @@ describe("recordingIssueText", () => {
 
   it("names the last day for recording", () => {
     expect(recordingIssueText({ ...base, end: null, state: "open", completedAt: null })).toBe(
-      "Arbeit 08:00–offen — Ende fehlt, nachtragen bis Mo, 12.10.2026",
+      "Arbeit 08:00–offen, Ende fehlt, nachtragen bis Mo, 12.10.2026",
     );
     expect(recordingIssueText({ ...base, end: null, state: "overdue", completedAt: null })).toBe(
-      "Arbeit 08:00–offen — Ende fehlt, Frist am Mo, 12.10.2026 abgelaufen",
+      "Arbeit 08:00–offen, Ende fehlt, Frist am Mo, 12.10.2026 abgelaufen",
     );
   });
 
@@ -56,6 +56,6 @@ describe("recordingIssueText", () => {
       state: "late",
       completedAt: new Date("2026-10-14T09:00:00Z"),
     });
-    expect(text).toBe("Arbeit 08:00–12:30 — erst am Mi, 14.10.2026 vollständig erfasst, Frist war Mo, 12.10.2026");
+    expect(text).toBe("Arbeit 08:00–12:30, erst am Mi, 14.10.2026 vollständig erfasst, Frist war Mo, 12.10.2026");
   });
 });

@@ -2,7 +2,7 @@
 // credited absence − Soll) summed from the account's first day, plus bookings:
 // an opening balance, payouts, forfeitures, corrections and the carry forward
 // the retention purge writes before deleting old records. Time off in lieu
-// needs no booking — a Freizeitausgleich day credits nothing, so its Soll comes
+// needs no booking, a Freizeitausgleich day credits nothing, so its Soll comes
 // out of the balance by itself.
 //
 // Caps are warnings only. Whether hours above a cap are paid out or forfeited
@@ -23,11 +23,11 @@ export const OVERTIME_KIND_LABEL: Record<OvertimeKind, string> = {
 export const MANUAL_OVERTIME_KINDS = ["PAYOUT", "FORFEIT", "ADJUSTMENT"] as const;
 export type ManualOvertimeKind = (typeof MANUAL_OVERTIME_KINDS)[number];
 
-/** Largest booking accepted, in hours — a typo guard, not a legal limit. */
+/** Largest booking accepted, in hours, a typo guard, not a legal limit. */
 export const MAX_BOOKING_HOURS = 2000;
 
 /**
- * Hours as typed — "12:30", "-1:15", "+2,5", "3" — to signed whole minutes.
+ * Hours as typed, "12:30", "-1:15", "+2,5", "3", to signed whole minutes.
  * Null when it is not a number of hours.
  */
 export function parseHoursInput(raw: string): number | null {

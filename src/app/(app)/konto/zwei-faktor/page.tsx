@@ -24,7 +24,7 @@ export default async function TwoFactorPage() {
         <p className="text-sm text-muted">
           {status.required
             ? "Für Konten mit Verwaltungsrechten ist sie Pflicht."
-            : "Freiwillig — schützt Ihr Konto, falls jemand Ihr Passwort kennt."}
+            : "Freiwillig. Schützt Ihr Konto, falls jemand Ihr Passwort kennt."}
         </p>
       </header>
 

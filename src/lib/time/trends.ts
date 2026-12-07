@@ -46,7 +46,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The first day a person's trend counts: the overtime account start if one is
- * kept, otherwise the first recorded day — never before the employment start.
+ * kept, otherwise the first recorded day, never before the employment start.
  * Soll before that day would only be the months before the app was in use.
  * Null when nothing has been recorded yet.
  */
@@ -61,12 +61,12 @@ export function trendStartKey(p: {
 }
 
 /**
- * Fold day summaries into weekly points, aligned with `weeks`; a week that
- * has not begun, or ends before `startKey` (where this person's figures start),
- * is null, and days before `startKey` count nothing. Absence days are counted the way the timesheet badges
- * them: a contracted day that still owes hours, or a working day an unpaid
- * absence took out of the Soll. Hours-based absences (a doctor's visit) are not
- * days and only show in the hours.
+ * Fold day summaries into weekly points, aligned with `weeks`. A week that has
+ * not begun, or ends before `startKey` (where this person's figures start), is
+ * null; days before `startKey` count nothing. Absence days are counted the way
+ * the timesheet badges them: a contracted day that still owes hours, or a
+ * working day an unpaid absence took out of the Soll. Hours-based absences (a
+ * doctor's visit) are not days and only show in the hours.
  */
 export function weeklyTrendPoints(
   weeks: TrendWeek[],

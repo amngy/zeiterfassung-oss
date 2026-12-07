@@ -1,6 +1,6 @@
 // Per-year leave bookings: what moves a year's leave account besides the
 // entitlement and the days taken. One-off days live here, never in the
-// contract value — an extra day for 2026 must not quietly reappear in 2027.
+// contract value, an extra day for 2026 must not quietly reappear in 2027.
 
 export type LeaveBookingKind = "CARRY_OVER" | "BONUS" | "REDUCTION" | "PAYOUT" | "FORFEIT" | "CORRECTION";
 
@@ -21,7 +21,7 @@ export const LEAVE_BOOKING_HINT: Record<LeaveBookingKind, string> = {
     "Kürzung des Anspruchs, z. B. um 1/12 je vollem Monat Elternzeit (§17 BEEG, Erklärung nötig) oder für unbezahlten Sonderurlaub.",
   PAYOUT: "Nicht genommener Urlaub wird bei Austritt ausbezahlt (§7 Abs. 4 BUrlG).",
   FORFEIT:
-    "Verfall von Resturlaub nach dem Stichtag — nur, wenn die Person rechtzeitig und konkret auf den Verfall hingewiesen wurde.",
+    "Verfall von Resturlaub nach dem Stichtag, nur wenn die Person rechtzeitig und konkret auf den Verfall hingewiesen wurde.",
   CORRECTION: "Korrektur in beide Richtungen: −1,5 zieht ab, 2 schreibt gut.",
 };
 

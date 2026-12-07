@@ -127,7 +127,7 @@ export const RECOVERY_CODE_COUNT = 10;
 
 /**
  * Ten codes like "K7QX-M2PA-RT5D": 60 random bits each. They are stored as a
- * plain SHA-256 — with that much entropy a slow hash adds nothing, and the
+ * plain SHA-256, with that much entropy a slow hash adds nothing, and the
  * login path stays cheap.
  */
 export function generateRecoveryCodes(count: number = RECOVERY_CODE_COUNT): string[] {
