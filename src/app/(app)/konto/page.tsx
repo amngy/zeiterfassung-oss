@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, ShieldCheck } from "lucide-react";
+import { CalendarDays, KeyRound, ShieldCheck } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { hasFeedToken } from "@/lib/access-tokens";
 import { getAppSettings } from "@/lib/settings";
 import { getTwoFactorStatus } from "@/lib/two-factor";
+import { listSsoAccounts } from "@/lib/sso-accounts";
+import { enabledProviders, providerLabel } from "@/lib/sso";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -14,17 +17,21 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ChangePasswordForm } from "./account-form";
+import { startSsoLinkAction, unlinkOwnSsoAction } from "./actions";
 import { CalendarFeedForm } from "./calendar-feed-form";
 
 export const metadata: Metadata = { title: "Mein Konto" };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ linked?: string }> }) {
+  const { linked } = await searchParams;
   const user = await requireUser();
-  const [twoFactor, hasFeed, settings] = await Promise.all([
+  const [twoFactor, hasFeed, settings, ssoAccounts] = await Promise.all([
     getTwoFactorStatus(user.id),
     hasFeedToken(user.id),
     getAppSettings(),
+    listSsoAccounts(user.id),
   ]);
+  const showSso = enabledProviders.length > 0 || ssoAccounts.length > 0;
   // Same rule as the feed itself: admins and, if switched on, employees get the team.
   const feedScope = user.role === "ADMIN" || settings.calendarFeed.teamForEmployees ? "team" : "own";
 
@@ -65,6 +72,55 @@ export default async function AccountPage() {
           </Link>
         </CardContent>
       </Card>
+
+      {showSso && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <KeyRound className="h-4 w-4 text-teal" /> Anmeldung mit Single Sign-on
+            </CardTitle>
+            <CardDescription>
+              Melden Sie sich mit dem Konto Ihrer Organisation an. Die Verknüpfung wird einmalig hergestellt; danach
+              zählt die Kennung des Anbieters, nicht Ihre E-Mail-Adresse. Das Passwort bleibt als Notzugang bestehen.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {linked === "1" && <p className="text-sm text-teal">Die Verknüpfung wurde hergestellt.</p>}
+            {linked === "0" && (
+              <p className="text-sm text-red-700">
+                Die Verknüpfung war nicht möglich. Möglicherweise ist das Konto beim Anbieter bereits einem anderen
+                Konto zugeordnet. Bitte wenden Sie sich an die Administration.
+              </p>
+            )}
+            {[...new Set([...enabledProviders.map((p) => p.id), ...ssoAccounts.map((a) => a.provider)])].map((id) => {
+              const account = ssoAccounts.find((a) => a.provider === id);
+              const enabled = enabledProviders.some((p) => p.id === id);
+              return (
+                <div key={id} className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-sm">
+                    <span className="font-medium text-ink">Anmeldung mit {providerLabel(id)}</span>{" "}
+                    {account ? <Badge tone="lime">verknüpft</Badge> : <Badge tone="neutral">nicht verknüpft</Badge>}
+                    {account?.email && <p className="text-xs text-muted">{account.email}</p>}
+                  </div>
+                  {account ? (
+                    <form action={unlinkOwnSsoAction}>
+                      <input type="hidden" name="provider" value={id} />
+                      <Button type="submit" variant="outline" size="sm">Verknüpfung lösen</Button>
+                    </form>
+                  ) : (
+                    enabled && (
+                      <form action={startSsoLinkAction}>
+                        <input type="hidden" name="provider" value={id} />
+                        <Button type="submit" variant="outline" size="sm">Verknüpfen</Button>
+                      </form>
+                    )
+                  )}
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

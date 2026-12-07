@@ -119,6 +119,100 @@ All configuration is read from environment variables.
 Working-time rules, break policy, holidays, retention and terminals are
 configured in the app under *Einstellungen*.
 
+### Single sign-on (optional)
+
+Employees can sign in with their company account: Microsoft Entra ID, Google
+Workspace, or any OpenID Connect provider. Nothing changes until you set the
+variables for a provider. Password login and the second factor keep working
+next to it.
+
+The rules do not change with SSO:
+
+- **SSO never creates accounts.** An administrator creates the person first.
+  SSO signs in only active accounts that already exist; everyone else gets the
+  same generic message, and the reason is written to the audit log only.
+- **The provider's subject identifies the person** after the first login.
+  E-mail addresses change hands, so an address is used once, for the first link,
+  and never again.
+- **Administrators are never linked by e-mail address.** They link manually
+  under *Mein Konto*. Employees are linked automatically on their first SSO
+  sign-in, by a verified address that matches exactly one account.
+- **Deactivated accounts are refused**, even with a valid provider login.
+- **SSO sessions end after `AUTH_SSO_SESSION_HOURS`** (default 12), whatever
+  *Angemeldet bleiben* says.
+- The app requests the scopes `openid email profile` only. It calls no Microsoft
+  Graph or Google Workspace API.
+
+Each provider is enabled by setting all of its variables. The callback URL to
+register at the provider is `<AUTH_URL>/api/auth/callback/<id>`:
+
+| Provider | `<id>` | Variables |
+|---|---|---|
+| Microsoft Entra ID | `microsoft-entra-id` | `AUTH_MICROSOFT_ENTRA_ID_ID`, `AUTH_MICROSOFT_ENTRA_ID_SECRET`, `AUTH_MICROSOFT_ENTRA_ID_ISSUER` |
+| Google Workspace | `google` | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_GOOGLE_HD` |
+| Any OIDC provider | `oidc` | `AUTH_OIDC_ID`, `AUTH_OIDC_SECRET`, `AUTH_OIDC_ISSUER`, optional `AUTH_OIDC_NAME` (button label, default `SSO`) |
+
+Optional: `AUTH_SSO_SESSION_HOURS` (1 to 720, default 12).
+[`.env.example`](.env.example) lists all of them, commented out.
+
+**Microsoft Entra ID**
+
+1. Register an app in your tenant with the platform *Web* and the redirect URI
+   above. Create a client secret.
+2. Use the tenant GUID in the issuer, `https://login.microsoftonline.com/<tenant-guid>/v2.0`.
+   `common`, `organizations` and `consumers` are refused at start-up, because
+   they accept accounts from other tenants.
+3. Set *Assignment required* on the enterprise application and assign the
+   employees. This is strongly recommended: without it, a guest from another
+   organisation can sign in if an administrator created an account with their
+   address.
+4. Enforce MFA for the app with Conditional Access. The app does not ask for its
+   own authenticator code on an SSO sign-in.
+
+**Google Workspace**
+
+1. Create an OAuth client of type *Web application* with the redirect URI above.
+2. Set the user type of the consent screen to *Internal*.
+3. `AUTH_GOOGLE_HD` is required: your Workspace domain, e.g. `firma.de`. Every
+   login must carry a matching `hd` claim and a verified address.
+4. Enforce 2-Step Verification in the Workspace admin console.
+
+**Any OIDC provider** (Keycloak, Okta, Authentik, …)
+
+The provider must support the authorization code flow with PKCE, and must send
+`sub`, and `email` with `email_verified: true` for the first link. The issuer
+must be `https://` (plain `http://` only for a loopback test server). Enforce MFA
+at the provider.
+
+**Railway:** add the variables to the app service, then redeploy. The identity
+provider's origin is written into the Content-Security-Policy at build time, so
+a redeploy (rebuild) is required after every change to the SSO variables. Use
+`https://<your-domain>/api/auth/callback/<id>` as the redirect URI, and set
+`AUTH_URL` to the same domain.
+
+**Rollout on an existing installation**
+
+1. Check that each employee's address in the app equals their address at the
+   provider. The first link uses it once.
+2. Set the variables and redeploy. With no variables set, nothing changes.
+3. Employees: the first SSO sign-in links the account automatically. Their
+   password, second factor and existing sessions keep working.
+4. Administrators: sign in with password and second factor, open *Mein Konto*,
+   and choose *Verknüpfen* under *Anmeldung mit …*.
+   Administrators still need the app's second factor set up: without it, an
+   administrator acts as an employee, whichever way they signed in.
+5. Optional, once everyone is linked: under *Einstellungen*, switch on
+   *Passwort-Login nur für Administration*. Then only administrators can sign in
+   with a password (the break-glass path). Employees who have not signed in
+   through SSO yet must do so first, which links them.
+
+**Rollback:** unset the variables and redeploy. Links stay in the database and
+the buttons disappear. The admin-only password setting is ignored while no
+provider is configured, so a rollback cannot lock anyone out.
+
+**Removing a link:** on the user's page under *Mitarbeitende*, *Verknüpfung
+lösen*. The next SSO sign-in is then treated as a first login again.
+
 ### Branding
 
 Everything that identifies an organisation lives in
@@ -157,7 +251,8 @@ Nixpacks, runs `npx prisma migrate deploy` as a pre-deploy step and uses
 4. Deploy.
 5. Seed the first admin once: open a shell on the service and run
    `npm run db:seed` with `SEED_ADMIN_PASSWORD` set.
-6. Optionally attach a custom domain.
+6. Optionally attach a custom domain. Then set `AUTH_URL` to it and register
+   the SSO callback URLs, if you use [single sign-on](#single-sign-on-optional).
 
 ### First admin
 
@@ -201,12 +296,16 @@ open a public issue.
   second factor. If the last admin has lost both phone and codes, run
   `npm run db:reset-two-factor -- <email> --yes` on the server.
 - **Sessions** use HttpOnly, Secure, SameSite=Lax cookies (Auth.js).
+- **Single sign-on** (optional, see above) signs in only existing, active
+  accounts and links by the provider's subject. SSO sessions expire after
+  `AUTH_SSO_SESSION_HOURS`. The identity provider must enforce MFA.
 - **CSRF.** Mutations go through same-origin-protected server actions or
   guarded route handlers, never unauthenticated GETs.
 - **Security headers** (CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy,
   Permissions-Policy) are set in [`next.config.mjs`](next.config.mjs). The CSP
   is self-only: no external CDNs, fonts or analytics. It currently allows the
-  inline scripts and styles that Next.js injects.
+  inline scripts and styles that Next.js injects, and `form-action` additionally
+  allows the origins of the enabled identity providers.
 - **Role-based access.** Employees only ever see their own data. Admin routes
   are guarded server-side and re-validate the account on every write.
 - **No biometric data, no location tracking.** Each punch records its channel
@@ -317,6 +416,15 @@ npm run build
 npx playwright install chromium   # once
 npm run test:e2e                  # starts the app on port 3123 itself
 ```
+
+The single sign-on spec (`e2e/13-sso.spec.ts`) needs no extra step. It starts
+[oauth2-mock-server](https://github.com/axa-group/oauth2-mock-server) itself on
+port 9100 (`E2E_SSO_PORT` to change it) and plays the generic OIDC provider.
+`playwright.config.ts` passes the matching `AUTH_OIDC_*` and `AUTH_URL` to the
+app it starts, so the app is reached as `http://localhost:3123` in that spec.
+Because the provider is registered when the app starts, an app you started
+yourself (Playwright reuses a running server outside CI) must have been started
+with the same variables, or the SSO spec fails.
 
 CI runs both suites on every pull request.
 

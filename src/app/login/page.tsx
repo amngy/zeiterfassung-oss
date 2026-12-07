@@ -4,16 +4,22 @@ import { Logo } from "@/components/brand/logo";
 import { BRAND } from "@/config/brand";
 import { safeInternalPath } from "@/lib/safe-redirect";
 import { LoginForm } from "./login-form";
+import { SsoButtons } from "./sso-buttons";
 
 export const metadata: Metadata = { title: "Anmelden" };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; error?: string }>;
 }) {
+  const { callbackUrl, error } = await searchParams;
   // Back to the page that sent them here (e.g. a scanned terminal code).
-  const next = safeInternalPath((await searchParams).callbackUrl);
+  const next = safeInternalPath(callbackUrl);
+  // Auth.js sends every failed SSO sign-in here (`sso`), and an identity
+  // provider's own errors as another value. All of them get the same generic
+  // text: the reason is never shown, it is in the audit trail.
+  const ssoFailed = typeof error === "string" && error !== "";
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
       {/* Brand panel, hidden on small screens */}
@@ -76,6 +82,17 @@ export default async function LoginPage({
           <p className="mt-1.5 text-sm text-muted">
             Melden Sie sich mit Ihrer geschäftlichen E-Mail-Adresse an.
           </p>
+
+          {ssoFailed && (
+            <p
+              role="alert"
+              className="mt-6 rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-sm font-medium text-danger"
+            >
+              Anmeldung nicht möglich. Bitte wenden Sie sich an die Administration.
+            </p>
+          )}
+
+          <SsoButtons next={next} />
 
           <LoginForm next={next} />
 

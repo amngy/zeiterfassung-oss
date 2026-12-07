@@ -11,6 +11,7 @@ import {
   berlinDayKey,
   formatClock,
   formatDayKey,
+  formatDayKeyLong,
   formatDays,
   formatHm,
   formatSigned,
@@ -19,6 +20,8 @@ import {
 } from "@/lib/time";
 import { getOvertimeAccount } from "@/lib/overtime";
 import { getAppSettings } from "@/lib/settings";
+import { listSsoAccounts } from "@/lib/sso-accounts";
+import { providerLabel, ssoEnabled } from "@/lib/sso";
 import { OvertimeBookings } from "@/components/overtime-bookings";
 import {
   Card,
@@ -30,7 +33,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ProfileForm, ScheduleForm, ResetPasswordForm, KioskPinForm } from "../forms";
-import { toggleActiveAction, anonymizeUserAction, resetTwoFactorAction, removeKioskPinAction } from "../actions";
+import {
+  toggleActiveAction,
+  anonymizeUserAction,
+  resetTwoFactorAction,
+  removeKioskPinAction,
+  unlinkSsoAccountAction,
+} from "../actions";
 import { BookOvertimeForm, ReverseBookingForm, StartOvertimeForm } from "../overtime-forms";
 import { EntitlementForm, LeaveBookingForm, LeaveReminderForm, ReverseLeaveBookingForm } from "../leave-forms";
 
@@ -67,10 +76,11 @@ export default async function AdminEmployeeDetailPage({
   // that applies today; every older row only covers its own past period.
   const currentScheduleId = user.schedules.find((s) => s.effectiveFrom <= todayKey)?.id;
   const year = Number(todayKey.slice(0, 4));
-  const [account, overtime, settings] = await Promise.all([
+  const [account, overtime, settings, ssoAccounts] = await Promise.all([
     getVacationAccount(id, year),
     getOvertimeAccount(id, now),
     getAppSettings(),
+    listSsoAccounts(id),
   ]);
   const limits = settings.overtimeLimits;
   const workingDays = averageWorkingDaysPerWeek(
@@ -320,6 +330,49 @@ export default async function AdminEmployeeDetailPage({
           ) : null}
         </CardContent>
       </Card>
+
+      {/* ── Single sign-on (#25) ── */}
+      {(ssoEnabled || ssoAccounts.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-1.5 text-base">
+              Single Sign-on
+              <InfoHint>{`Verknüpfte Anmeldungen bei den Anbietern. Die Verknüpfung entsteht bei der ersten SSO-Anmeldung (Beschäftigte, über die verifizierte E-Mail-Adresse) oder manuell unter „Mein Konto“. Das Lösen der Verknüpfung wird protokolliert; die nächste SSO-Anmeldung zählt dann erneut als erste.`}</InfoHint>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {ssoAccounts.length === 0 ? (
+              <p className="text-sm text-muted">Noch keine Anmeldung über einen Anbieter verknüpft.</p>
+            ) : (
+              <ul className="divide-y divide-black/[0.05] text-sm">
+                {ssoAccounts.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <span>
+                      <span className="font-medium text-ink">{providerLabel(a.provider)}</span>
+                      {a.email && <span className="text-muted"> · {a.email}</span>}
+                      <span className="block text-xs text-muted">
+                        verknüpft am {formatDayKeyLong(berlinDayKey(a.linkedAt))}
+                        {" · "}
+                        letzte Anmeldung{" "}
+                        {a.lastLoginAt
+                          ? `${formatDayKeyLong(berlinDayKey(a.lastLoginAt))}, ${formatClock(a.lastLoginAt)} Uhr`
+                          : "noch nie"}
+                      </span>
+                    </span>
+                    <form action={unlinkSsoAccountAction}>
+                      <input type="hidden" name="userId" value={user.id} />
+                      <input type="hidden" name="provider" value={a.provider} />
+                      <button className="rounded-xl border border-danger/30 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/10">
+                        Verknüpfung lösen
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* ── Password reset ── */}
       <Card>

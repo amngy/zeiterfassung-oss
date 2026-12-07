@@ -6,6 +6,27 @@ const isProd = process.env.NODE_ENV === "production";
 // bootstrap scripts and inline styles, hence 'unsafe-inline'; dev/HMR also needs
 // 'unsafe-eval' and a websocket connection. A stricter nonce-based policy can be
 // layered on later (see README › Security).
+// Single sign-on (#25): the sign-in buttons are forms, and the browser follows
+// the server's redirect to the identity provider. CSP `form-action` applies to
+// that redirect chain, so each enabled provider's origin must be listed here.
+// Read from the environment at BUILD time: rebuild after changing AUTH_* SSO
+// variables. This mirrors the providers registered in src/lib/sso.ts.
+// A broken issuer is reported with a clear message by src/lib/sso-config.ts at
+// start-up; here it must not fail the build with a bare "Invalid URL".
+function oidcOrigin(issuer) {
+  try {
+    return new URL(issuer ?? "").origin;
+  } catch {
+    return null;
+  }
+}
+
+const ssoFormActions = [
+  process.env.AUTH_MICROSOFT_ENTRA_ID_ID ? "https://login.microsoftonline.com" : null,
+  process.env.AUTH_GOOGLE_ID ? "https://accounts.google.com" : null,
+  process.env.AUTH_OIDC_ID ? oidcOrigin(process.env.AUTH_OIDC_ISSUER) : null,
+].filter(Boolean);
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
@@ -15,7 +36,7 @@ const csp = [
   `connect-src 'self'${isProd ? "" : " ws:"}`,
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  ["form-action 'self'", ...ssoFormActions].join(" "),
   "frame-ancestors 'none'",
   ...(isProd ? ["upgrade-insecure-requests"] : []),
 ].join("; ");

@@ -11,6 +11,9 @@ import {
   recordSuccessfulLogin,
 } from "@/lib/auth-throttle";
 import { verifySecondFactor } from "@/lib/two-factor";
+import { getSsoPolicy } from "@/lib/settings";
+import { enabledProviders, ssoProviders } from "@/lib/sso";
+import { isSsoProvider, ssoSignIn, SSO_ERROR_URL } from "@/lib/sso-callback";
 import { SecondFactorBlocked, SecondFactorInvalid, SecondFactorRequired } from "@/lib/auth-errors";
 
 /**
@@ -48,6 +51,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const ip = clientIp(request?.headers);
         if (await isSourceBlocked(ip)) return null;
 
+        // Read once, BEFORE the account lookup and for every request alike, so the
+        // setting cannot introduce a timing difference between known and unknown
+        // addresses. Ignored while no SSO provider is configured.
+        const adminOnly = enabledProviders.length > 0 && (await getSsoPolicy()).passwordLoginAdminOnly;
+
         const email = parsed.data.email.toLowerCase().trim();
         const user = await prisma.user.findUnique({ where: { email } });
 
@@ -57,7 +65,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const candidate =
           user &&
           user.active &&
-          !(user.lockedUntil && user.lockedUntil > new Date())
+          !(user.lockedUntil && user.lockedUntil > new Date()) &&
+          // "Passwort-Login nur für Administration": everyone else is refused
+          // here, on the same path as an inactive account (decoy hash, source
+          // counted, the account's own counter untouched).
+          !(adminOnly && user.role !== "ADMIN")
             ? user
             : null;
 
@@ -100,5 +112,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         };
       },
     }),
+    ...ssoProviders(),
   ],
+  callbacks: {
+    ...authConfig.callbacks,
+    // Credentials sign-ins pass through untouched. SSO sign-ins are resolved to
+    // an existing, active app user or refused (@/lib/sso-callback).
+    async signIn({ user, account, profile }) {
+      if (!account || !isSsoProvider(account.provider)) return true;
+      try {
+        return await ssoSignIn({ provider: account.provider, claims: profile, user });
+      } catch (error) {
+        // A database hiccup must not surface as a different, more telling error.
+        console.error("SSO sign-in failed", error);
+        return SSO_ERROR_URL;
+      }
+    },
+  },
 });

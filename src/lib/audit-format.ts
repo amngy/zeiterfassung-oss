@@ -113,6 +113,8 @@ const DESTRUCTIVE = new Set<string>([
   "user.2fa.disable",
   "user.2fa.reset",
   "user.pin.remove",
+  "sso.unlinked",
+  "sso.refused",
   "holiday.delete",
   "retention.purge",
   "token.calendar.revoke",
@@ -183,6 +185,10 @@ const ACTIONS: Record<string, ActionMeta> = {
   "user.2fa.recovery.renew": { label: "Wiederherstellungscodes neu erzeugt", category: "konto" },
   "user.pin.set": { label: "Terminal-PIN vergeben", category: "konto" },
   "user.pin.remove": { label: "Terminal-PIN entfernt", category: "konto" },
+  "sso.login": { label: "Anmeldung per Single Sign-on", category: "konto" },
+  "sso.linked": { label: "Single-Sign-on-Konto verknüpft", category: "konto" },
+  "sso.unlinked": { label: "Single-Sign-on-Verknüpfung gelöst", category: "konto" },
+  "sso.refused": { label: "Single-Sign-on-Anmeldung abgelehnt", category: "konto" },
 
   // Feiertage
   "holiday.seed": { label: "Feiertage importiert", category: "feiertag" },
@@ -198,6 +204,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "settings.correctionPolicy": { label: "Einstellungen · Korrekturregeln", category: "einstellung" },
   "settings.punchPolicy": { label: "Einstellungen · Stempeln", category: "einstellung" },
   "settings.overtimeLimits": { label: "Einstellungen · Grenzen Arbeitszeitkonto", category: "einstellung" },
+  "settings.ssoPolicy": { label: "Einstellungen · Anmeldung", category: "einstellung" },
   "settings.calendarFeed": { label: "Einstellungen · Kalender-Abo", category: "einstellung" },
   "token.calendar.create": { label: "Kalender-Abo eingerichtet", category: "konto" },
   "token.calendar.rotate": { label: "Kalender-Abo erneuert", category: "konto" },
@@ -731,6 +738,11 @@ export function summarizeDetail(
       return {
         text: `Team-Kalender für Mitarbeitende: ${boolDe(n.teamForEmployees)} · Urlaub benennen: ${boolDe(n.labelVacation)}`,
       };
+    }
+    case "settings.ssoPolicy": {
+      const n = asObj(newValue);
+      if (!n) return {};
+      return { text: `Passwort-Login nur für Administration: ${boolDe(n.passwordLoginAdminOnly)}` };
     }
     case "token.api.create":
     case "token.api.revoke":

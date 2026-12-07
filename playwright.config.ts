@@ -9,6 +9,12 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = Number(process.env.E2E_PORT ?? 3123);
 const baseURL = `http://127.0.0.1:${PORT}`;
 
+// The SSO spec (13-sso) starts oauth2-mock-server itself, on this fixed port;
+// the app only needs to know where to find it. The provider is registered at
+// app start-up, so these variables go to the webServer here. Nothing else
+// notices: password sign-in is unchanged and the login page just gains a button.
+const SSO_MOCK_PORT = Number(process.env.E2E_SSO_PORT ?? 9100);
+
 export default defineConfig({
   testDir: "e2e",
   // One shared database: run files one after another, in name order.
@@ -32,5 +38,16 @@ export default defineConfig({
     url: `${baseURL}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: {
+      // The OIDC redirect URI is built from AUTH_URL; a local .env points it
+      // at port 3000, but the browser must come back to this server. The SSO
+      // spec drives the app as "localhost" (Next redirects to that name after
+      // the callback), so cookies and AUTH_URL agree on one host.
+      AUTH_URL: `http://localhost:${PORT}`,
+      AUTH_OIDC_ID: "e2e-client",
+      AUTH_OIDC_SECRET: "e2e-secret",
+      AUTH_OIDC_ISSUER: `http://127.0.0.1:${SSO_MOCK_PORT}`,
+      AUTH_OIDC_NAME: "SSO",
+    },
   },
 });

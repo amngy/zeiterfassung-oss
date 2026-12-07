@@ -23,6 +23,10 @@ verarbeitet werden insbesondere:
   Status der Schwerbehinderung (für den gesetzlichen Zusatzurlaub). [Nur falls
   genutzt:] eine PIN zum Stempeln am Terminal, nur als nicht umkehrbarer Hash
   gespeichert.
+- [Nur falls Single Sign-on eingerichtet:] Verknüpfung mit dem Konto beim
+  Anmeldeanbieter: Anbieter, dessen Kennung für die Person (nicht die E-Mail-Adresse
+  als Schlüssel), die E-Mail-Adresse zum Zeitpunkt der Verknüpfung sowie Zeitpunkte
+  der Verknüpfung und der letzten Anmeldung.
 - Arbeitszeitdaten: Beginn, Ende und Dauer von Arbeits- und Pausenzeiten,
   Korrekturen und deren Begründungen; [Nur falls genutzt:] Buchungen im
   Arbeitszeitkonto (z. B. Auszahlung oder Verfall von Stunden) mit Begründung; je Stempelung der Erfassungsweg
@@ -74,6 +78,14 @@ nur, wenn eingeschaltet; sonst nur eigene Abwesenheiten, für die Verwaltung das
 Team]. Gesundheitsbezogene Arten sind darin nicht erkennbar. **Es werden keine Drittdienste für Analyse,
 Tracking oder externe Schriftarten/CDNs eingebunden.**
 
+[Nur falls Single Sign-on eingerichtet:] Die Anmeldung erfolgt über den
+Anmeldedienst Ihrer Organisation (z. B. Microsoft Entra ID, Google oder ein eigener
+OIDC-Anbieter). Dieser erfährt, dass Sie sich an der Zeiterfassung anmelden, und
+stellt der Anwendung Kennung, E-Mail-Adresse und Namen bereit. Er erhält keine
+Arbeitszeitdaten. Die Anwendung nutzt seine Dienste nur zur Anmeldung; mit dem
+Anbieter sind die Verantwortlichkeit und ggf. ein Auftragsverarbeitungsvertrag
+bzw. Drittlandgarantien zu klären.
+
 ## 5. Speicherdauer
 
 Arbeitszeit- und abwesenheitsbezogene Daten werden für die Dauer der
@@ -115,7 +127,9 @@ modernen Verfahren (argon2id) gehasht. Konten mit Verwaltungsrechten melden
 sich zusätzlich mit einem Code aus einer Authenticator-App an
 (Zwei-Faktor-Anmeldung); für alle anderen ist sie freiwillig. Gespeichert werden
 dafür der geheime Schlüssel der App-Verknüpfung und Prüfwerte (Hashes) der
-Wiederherstellungscodes. Zugriffe sind rollenbasiert beschränkt;
+Wiederherstellungscodes. [Nur falls Single Sign-on eingerichtet:] Die Anmeldung über den Anbieter ist nur für
+von der Verwaltung angelegte Konten möglich; der Anbieter muss eine
+Zwei-Faktor-Prüfung erzwingen. Zugriffe sind rollenbasiert beschränkt;
 administrative und korrigierende Vorgänge werden manipulationssicher
 protokolliert (revisionssichere, fortlaufende Protokollierung). Es gelten
 geeignete technische und organisatorische Maßnahmen nach Art. 32 DSGVO.
