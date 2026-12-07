@@ -61,6 +61,10 @@ test.afterEach(async () => {
 });
 
 async function startSso(page: Page): Promise<void> {
+  // Leave the previous page first: its link prefetches are still in flight, and
+  // each response through the proxy re-issues the session cookie, which would
+  // undo clearCookies and send /login straight on to the dashboard.
+  await page.goto("about:blank");
   await page.context().clearCookies();
   await page.goto("/login");
   await page.waitForLoadState("networkidle"); // let the form hydrate before submitting it
