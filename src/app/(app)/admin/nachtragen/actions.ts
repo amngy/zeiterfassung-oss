@@ -1,7 +1,11 @@
 "use server";
 
+import { berlinDayKey } from "@/lib/time";
 import { revalidatePath } from "next/cache";
 import { requireActiveUser } from "@/lib/session";
+import { prisma } from "@/lib/db";
+import { afterResponse } from "@/lib/notify/after";
+import { entryChangedByAdmin } from "@/lib/notify/events";
 import {
   BatchEntryError,
   applyBatch,
@@ -94,6 +98,17 @@ export async function applyBatchAction(
     const reason = String(formData.get("reason") ?? "").trim();
     const expectedDayCount = Number(formData.get("expectedDayCount") ?? -1);
     const res = await applyBatch({ input, actorId: admin.id, reason, expectedDayCount });
+    if (res.written > 0) {
+      afterResponse(() =>
+        entryChangedByAdmin({
+          userId: input.userId,
+          actorId: admin.id,
+          change: "batch",
+          fromKey: input.fromKey,
+          toKey: input.toKey,
+        }),
+      );
+    }
     refresh();
     return {
       ok: true,
@@ -112,11 +127,33 @@ export async function revertBatchAction(
 ): Promise<BatchState> {
   const admin = await requireAdmin();
   try {
+    const batchId = String(formData.get("batchId") ?? "").trim();
+    const first = await prisma.timeEntry.findFirst({
+      where: { batchId },
+      orderBy: { start: "asc" },
+      select: { userId: true, start: true },
+    });
+    const last = await prisma.timeEntry.findFirst({
+      where: { batchId },
+      orderBy: { start: "desc" },
+      select: { start: true },
+    });
     const res = await revertBatch({
-      batchId: String(formData.get("batchId") ?? "").trim(),
+      batchId,
       actorId: admin.id,
       reason: String(formData.get("reason") ?? "").trim(),
     });
+    if (first && last && res.reverted > 0) {
+      afterResponse(() =>
+        entryChangedByAdmin({
+          userId: first.userId,
+          actorId: admin.id,
+          change: "batch_reverted",
+          fromKey: berlinDayKey(first.start),
+          toKey: berlinDayKey(last.start),
+        }),
+      );
+    }
     refresh();
     return { ok: true, message: `${res.reverted} Eintrag/Einträge zurückgenommen.` };
   } catch (e) {

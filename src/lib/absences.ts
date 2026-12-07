@@ -801,7 +801,7 @@ export async function adminCreateAbsence(args: {
   hours?: number | null;
   sickNoteOnFile?: boolean;
   note?: string;
-}): Promise<void> {
+}): Promise<string> {
   const { userId, actorId, type, fromKey, toKey } = args;
   assertSaneRange(fromKey, toKey);
   assertWithinLeaveHorizon(type, toKey);
@@ -855,6 +855,7 @@ export async function adminCreateAbsence(args: {
   });
 
   if (sickNoteOnFile) await creditSickIfOverlapping(created.id, actorId);
+  return created.id;
 }
 
 /**

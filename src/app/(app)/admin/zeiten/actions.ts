@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { fromZonedTime, formatInTimeZone } from "date-fns-tz";
 import { requireActiveUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { BUSINESS_TZ } from "@/lib/time";
+import { berlinDayKey, BUSINESS_TZ } from "@/lib/time";
+import { afterResponse } from "@/lib/notify/after";
+import { entryChangedByAdmin } from "@/lib/notify/events";
 import { adminCorrectEntry, adminRemoveEntry, CorrectionError } from "@/lib/corrections";
 import { closeMonth, MonthClosingError, reopenMonth } from "@/lib/month-closing";
 
@@ -61,7 +63,7 @@ export async function adminCorrectEntryAction(
   if (!entryId || !subjectUserId) return { error: "Kein Eintrag ausgewählt." };
   // The kind of an entry is what it is; only its times (and, for a work time,
   // whether it had a break) can be corrected.
-  const entry = await prisma.timeEntry.findUnique({ where: { id: entryId }, select: { type: true } });
+  const entry = await prisma.timeEntry.findUnique({ where: { id: entryId }, select: { type: true, userId: true } });
   if (!entry) return { error: "Der Eintrag existiert nicht." };
   const type = entry.type;
   const noBreak = type === "WORK" ? formData.get("noBreak") === "on" : undefined;
@@ -70,6 +72,7 @@ export async function adminCorrectEntryAction(
   }
   if (reason.length > 500) return { entryId, error: "Höchstens 500 Zeichen." };
 
+  let day = "";
   try {
     const start = berlinInstant(String(formData.get("start") ?? "").trim(), "Beginn");
     const end = berlinInstant(String(formData.get("end") ?? "").trim(), "Ende");
@@ -83,10 +86,14 @@ export async function adminCorrectEntryAction(
       actorId: admin.id,
       reason,
     });
+    day = berlinDayKey(start);
   } catch (e) {
     if (e instanceof CorrectionError) return { entryId, error: e.message };
     throw e;
   }
+  afterResponse(() =>
+    entryChangedByAdmin({ userId: entry.userId, actorId: admin.id, change: "corrected", fromKey: day }),
+  );
 
   revalidatePath("/admin/zeiten");
   revalidatePath("/admin/protokoll");
@@ -113,11 +120,22 @@ export async function adminRemoveEntryAction(
   const reason = String(formData.get("reason") ?? "").trim();
   if (!entryId) return { error: "Kein Eintrag ausgewählt." };
 
+  const entry = await prisma.timeEntry.findUnique({ where: { id: entryId }, select: { userId: true, start: true } });
   try {
     await adminRemoveEntry({ entryId, actorId: admin.id, reason });
   } catch (e) {
     if (e instanceof CorrectionError) return { entryId, error: e.message };
     throw e;
+  }
+  if (entry) {
+    afterResponse(() =>
+      entryChangedByAdmin({
+        userId: entry.userId,
+        actorId: admin.id,
+        change: "removed",
+        fromKey: berlinDayKey(entry.start),
+      }),
+    );
   }
 
   revalidatePath("/admin/zeiten");
