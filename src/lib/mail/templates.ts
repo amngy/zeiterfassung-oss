@@ -2,8 +2,9 @@
 // the wording is unit tested. Plain text, German, formal address. Links are
 // absolute and built by the caller from the request origin.
 //
-// NEVER put sick-leave details into a mail: absences of type SICK / CHILD_SICK
-// get no notification at all (see @/lib/notifications), and none of these
+// NEVER put sick-leave details into a mail: for absences of type SICK /
+// CHILD_SICK and the sick-related kinds the notification layer sends
+// `noDetailMail` (see @/lib/notify/catalogue), and none of the specific
 // templates has a field for a diagnosis, a note or a type that could carry one.
 
 export interface MailText {
@@ -136,6 +137,69 @@ export function leaveNoticeMail(args: { appName: string; name: string; year: num
       `Hallo ${args.name},`,
       "",
       `im Anhang finden Sie den Hinweis auf Ihren Resturlaub ${args.year} als PDF. Bitte lesen Sie ihn und planen Sie Ihren Urlaub rechtzeitig.`,
+      "",
+      closing(args.appName),
+    ].join("\n"),
+  };
+}
+
+/** A notification without its own template: title, optional line, link. */
+export function genericNotificationMail(args: {
+  appName: string;
+  name: string;
+  title: string;
+  body: string | null;
+  link: string;
+}): MailText {
+  return {
+    subject: `${args.appName}: ${args.title}`,
+    text: [
+      `Hallo ${args.name},`,
+      "",
+      args.title,
+      ...(args.body ? [args.body] : []),
+      "",
+      `Details finden Sie unter ${args.link}`,
+      "",
+      closing(args.appName),
+    ].join("\n"),
+  };
+}
+
+/** For anything sick-related: says only that there is a message, never what about. */
+export function noDetailMail(args: { appName: string; name: string; link: string }): MailText {
+  return {
+    subject: `${args.appName}: Neue Meldung`,
+    text: [
+      `Hallo ${args.name},`,
+      "",
+      `Neue Meldung in der ${args.appName}.`,
+      "",
+      `Sie finden sie unter ${args.link}`,
+      "",
+      closing(args.appName),
+    ].join("\n"),
+  };
+}
+
+/** The daily digest: what has not been mailed yet, one line per item. */
+export function digestMail(args: {
+  appName: string;
+  name: string;
+  items: { title: string; body?: string }[];
+  link: string;
+}): MailText {
+  const n = args.items.length;
+  return {
+    subject: `${args.appName}: ${n === 1 ? "Eine neue Meldung" : `${n} neue Meldungen`}`,
+    text: [
+      `Hallo ${args.name},`,
+      "",
+      n === 1 ? "es gibt eine neue Meldung:" : `es gibt ${n} neue Meldungen:`,
+      "",
+      ...args.items.map((i) => `- ${i.title}${i.body ? `: ${i.body}` : ""}`),
+      "",
+      `Alle Meldungen finden Sie unter ${args.link}`,
       "",
       closing(args.appName),
     ].join("\n"),

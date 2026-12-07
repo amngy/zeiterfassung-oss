@@ -175,6 +175,10 @@ const ACTIONS: Record<string, ActionMeta> = {
   "user.activate": { label: "Konto aktiviert", category: "konto" },
   "user.deactivate": { label: "Konto deaktiviert", category: "konto" },
   "user.password.reset": { label: "Passwort zurückgesetzt", category: "konto" },
+  "user.password.reset.request": { label: "Passwort-Link angefordert", category: "konto" },
+  "user.password.reset.self": { label: "Passwort über Link neu gesetzt", category: "konto" },
+  "user.invite.sent": { label: "Einladung versendet", category: "konto" },
+  "user.invite.accepted": { label: "Einladung angenommen", category: "konto" },
   "user.password.change": { label: "Passwort geändert", category: "konto" },
   "user.anonymize": { label: "Konto anonymisiert (DSGVO)", category: "konto" },
   "user.2fa.enable": { label: "Zwei-Faktor-Anmeldung eingerichtet", category: "konto" },
@@ -206,6 +210,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "settings.overtimeLimits": { label: "Einstellungen · Grenzen Arbeitszeitkonto", category: "einstellung" },
   "settings.ssoPolicy": { label: "Einstellungen · Anmeldung", category: "einstellung" },
   "settings.calendarFeed": { label: "Einstellungen · Kalender-Abo", category: "einstellung" },
+  "settings.notificationPolicy": { label: "Einstellungen · Benachrichtigungen", category: "einstellung" },
   "token.calendar.create": { label: "Kalender-Abo eingerichtet", category: "konto" },
   "token.calendar.rotate": { label: "Kalender-Abo erneuert", category: "konto" },
   "token.calendar.revoke": { label: "Kalender-Abo entfernt", category: "konto" },
@@ -230,6 +235,9 @@ const ACTIONS: Record<string, ActionMeta> = {
   // System
   "retention.purge": { label: "Abgelaufene Daten gelöscht (Aufbewahrung)", category: "system" },
 };
+
+/** Every audit action key the app knows (the notification catalogue builds on it). */
+export const ACTION_KEYS: readonly string[] = Object.keys(ACTIONS);
 
 /** Turn a raw dotted action key into a readable "Foo · Bar" fallback label. */
 function prettifyAction(action: string): string {
@@ -343,6 +351,7 @@ function retentionText(v: unknown): string | undefined {
       ["absences", "Abwesenheiten"],
       ["vacationYears", "Urlaubskontoeinträge"],
       ["auditEntries", "Protokolleinträge"],
+      ["notifications", "Benachrichtigungen"],
     ] as const
   ).map(([k, label]) => `${asNum(o[k]) ?? 0} ${label}`);
   const devices = asNum(o.deviceLabels);
@@ -743,6 +752,13 @@ export function summarizeDetail(
       const n = asObj(newValue);
       if (!n) return {};
       return { text: `Passwort-Login nur für Administration: ${boolDe(n.passwordLoginAdminOnly)}` };
+    }
+    case "settings.notificationPolicy": {
+      const n = asObj(newValue);
+      if (!n) return {};
+      return {
+        text: `Offener Eintrag ab ${asNum(n.openEntryHours)} h · Anträge überfällig nach ${asNum(n.overdueDays)} Arbeitstagen · Zusammenfassung ab ${asNum(n.digestHour)} Uhr`,
+      };
     }
     case "token.api.create":
     case "token.api.revoke":
