@@ -8,6 +8,9 @@ import { totpCode, totpStep } from "../src/lib/totp";
 /** Port of the in-process SMTP sink that e2e/13-mail.spec.ts starts. */
 export const SMTP_PORT = Number(process.env.E2E_SMTP_PORT ?? 3125);
 
+/** Bearer secret of POST /api/cron/notifications; the app is started with it (playwright.config.ts). */
+export const CRON_SECRET = process.env.E2E_CRON_SECRET ?? "e2e-cron-secret-0123456789abcdef0123456789";
+
 export const EMPLOYEE = { email: "anna@firma.de", password: "Mitarbeiter!2026", name: "Anna Becker" };
 export const ADMIN = {
   email: process.env.SEED_ADMIN_EMAIL ?? "admin@firma.de",
@@ -72,6 +75,14 @@ export function lastMonthWeek(now = new Date()): { from: string; to: string; mon
   const firstMonday = first + ((8 - dow) % 7) * DAY_MS;
   const monday = firstMonday + 7 * DAY_MS;
   return { from: isoDay(monday), to: isoDay(monday + 4 * DAY_MS), month: isoDay(monday).slice(0, 7) };
+}
+
+/** Tuesday and Wednesday `weeks` weeks ahead, clear of anything seeded or of another spec's. */
+export function leaveInWeeks(weeks: number, now = new Date()): { from: string; to: string } {
+  const base = Date.parse(`${berlinDay(now)}T00:00:00Z`) + weeks * 7 * DAY_MS;
+  const dow = new Date(base).getUTCDay();
+  const tuesday = base + ((9 - dow) % 7) * DAY_MS;
+  return { from: isoDay(tuesday), to: isoDay(tuesday + DAY_MS) };
 }
 
 /** Tuesday and Wednesday about nine weeks ahead, clear of anything seeded. */

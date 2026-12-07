@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma, type ClockChannel, type ClockEventKind } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { RESOLVE_OPEN_AFTER_MS } from "@/lib/corrections";
+import { afterResponse } from "@/lib/notify/after";
 
 // ── Punches: clock in/out, break start/end ──────────────────────────────────
 //
@@ -150,7 +151,7 @@ async function closeOpen(
 }
 
 /** Begin a work session. The DB unique index refuses a second open WORK. */
-export async function clockIn(userId: string, ctx: PunchContext): Promise<ClockResult> {
+async function clockInNow(userId: string, ctx: PunchContext): Promise<ClockResult> {
   try {
     return await withClockLock(userId, async (tx) => {
       const at = new Date();
@@ -168,7 +169,7 @@ export async function clockIn(userId: string, ctx: PunchContext): Promise<ClockR
 }
 
 /** End the current work session. Requires no break to be running. */
-export function clockOut(userId: string, ctx: PunchContext): Promise<ClockResult> {
+function clockOutNow(userId: string, ctx: PunchContext): Promise<ClockResult> {
   return withClockLock(userId, async (tx) => {
     const openBreak = await tx.timeEntry.findFirst({
       where: { userId, status: "ACTIVE", type: "BREAK", end: null },
@@ -186,7 +187,7 @@ export function clockOut(userId: string, ctx: PunchContext): Promise<ClockResult
 }
 
 /** Start a break within the current work session. */
-export async function startBreak(userId: string, ctx: PunchContext): Promise<ClockResult> {
+async function startBreakNow(userId: string, ctx: PunchContext): Promise<ClockResult> {
   try {
     return await withClockLock(userId, async (tx) => {
       const openWork = await tx.timeEntry.findFirst({
@@ -212,7 +213,7 @@ export async function startBreak(userId: string, ctx: PunchContext): Promise<Clo
 }
 
 /** End the current break. */
-export function endBreak(userId: string, ctx: PunchContext): Promise<ClockResult> {
+function endBreakNow(userId: string, ctx: PunchContext): Promise<ClockResult> {
   return withClockLock(userId, async (tx) => {
     const at = new Date();
     const entryId = await closeOpen(tx, userId, "BREAK", at);
@@ -222,6 +223,26 @@ export function endBreak(userId: string, ctx: PunchContext): Promise<ClockResult
     return ok;
   });
 }
+
+/**
+ * A punch that went through tells the admins who opted in (#84), after the
+ * response and so after the commit. The notification never affects the punch.
+ */
+function announced(
+  event: ClockEventKind,
+  punch: (userId: string, ctx: PunchContext) => Promise<ClockResult>,
+): (userId: string, ctx: PunchContext) => Promise<ClockResult> {
+  return async (userId, ctx) => {
+    const result = await punch(userId, ctx);
+    if (result.ok) afterResponse(async () => (await import("@/lib/notify/emit")).notifyPunch(userId, event));
+    return result;
+  };
+}
+
+export const clockIn = announced("CLOCK_IN", clockInNow);
+export const clockOut = announced("CLOCK_OUT", clockOutNow);
+export const startBreak = announced("BREAK_START", startBreakNow);
+export const endBreak = announced("BREAK_END", endBreakNow);
 
 /**
  * Channel, terminal and device label → "QR-Code · Eingang · iPhone · Safari",

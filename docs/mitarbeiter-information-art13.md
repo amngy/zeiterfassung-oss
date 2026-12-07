@@ -73,6 +73,19 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
   Verwaltung sowie das Hinweisschreiben zum Resturlaub. Krankheitsangaben
   versenden wir nicht per E-Mail. Der Versand läuft über [SMTP-Anbieter], mit dem
   ein Auftragsverarbeitungsvertrag besteht.
+- **Benachrichtigungen:** In der Anwendung erhalten Sie Meldungen („Glocke“) zu
+  Entscheidungen über Ihre Anträge, zu Änderungen, die die Verwaltung an Ihren
+  Zeiten, Abwesenheiten oder Ihrem Urlaubskonto vornimmt, sowie Erinnerungen (z. B.
+  an einen nicht beendeten Zeiteintrag oder die Frist nach § 17 MiLoG). Gespeichert
+  werden Art der Meldung, der betroffene Datensatz, Zeitpunkte (entstanden, gelesen,
+  per E-Mail versandt) und Ihre Einstellungen dazu, **keine** Freitexte. Sie
+  entscheiden unter „Mein Konto“, welche Meldungen Sie in der App und per E-Mail
+  (sofort oder als tägliche Zusammenfassung) erhalten; der Hinweis auf Ihren
+  Resturlaub lässt sich nicht abschalten. Krankheitsangaben stehen nie in einer
+  E-Mail. Die Verwaltung kann sich über Vorgänge im Betrieb benachrichtigen lassen;
+  [falls Stempelungen oder Anmeldungen als Meldung abonniert werden können:] auch
+  über Stempelungen einzelner Beschäftigter. [Mit dem Betriebsrat abstimmen,
+  § 87 Abs. 1 Nr. 6 BetrVG.]
 - **Urlaubskonto je Jahr:** Ihr Anspruch, Buchungen wie Übertrag, zusätzliche
   Tage, Kürzung, Abgeltung oder Verfall (jeweils mit Begründung) und der
   Zeitpunkt, zu dem wir Sie auf Ihren Resturlaub und dessen Verfall hingewiesen
@@ -119,7 +132,9 @@ So lange, wie gesetzliche Aufbewahrungsfristen es verlangen (Arbeitszeitnachweis
 Ende des Kalenderjahres. Danach werden die Daten gelöscht, auch das
 Urlaubskonto der betroffenen Jahre; das Konto
 ausgeschiedener Beschäftigter wird anonymisiert. Der Gerätetyp einer Stempelung wird
-schon nach [3] Monaten entfernt.
+schon nach [3] Monaten entfernt. Gelesene Meldungen werden nach 180 Tagen gelöscht,
+alle übrigen mit Ablauf der Aufbewahrungsfrist; bei einer Anonymisierung Ihres Kontos
+werden Ihre Meldungen und Einstellungen gelöscht.
 
 ## Ihre Rechte
 

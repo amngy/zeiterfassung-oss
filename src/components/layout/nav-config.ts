@@ -44,7 +44,7 @@ export const ADMIN_NAV: NavItem[] = [
     href: "/admin/einstellungen",
     label: "Einstellungen",
     icon: Settings,
-    also: ["/admin/feiertage", "/admin/terminals", "/admin/api-zugaenge", "/admin/protokoll", "/admin/aufbewahrung"],
+    also: ["/admin/feiertage", "/admin/terminals", "/admin/api-zugaenge", "/admin/benachrichtigungen", "/admin/protokoll", "/admin/aufbewahrung"],
   },
 ];
 

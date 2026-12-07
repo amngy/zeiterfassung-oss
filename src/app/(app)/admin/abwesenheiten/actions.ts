@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { requireActiveUser } from "@/lib/session";
-import { notifyAbsenceDecision } from "@/lib/notifications";
+import { afterResponse } from "@/lib/notify/after";
+import { absenceChangedByAdmin, absenceDecided } from "@/lib/notify/events";
 import {
   AbsenceError,
   adminCancelAbsence,
@@ -69,7 +69,7 @@ export async function decideAbsenceAction(formData: FormData): Promise<void> {
   await oneClick(async () => {
     await decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve" });
     // After the response, and only once the decision is committed.
-    after(() => notifyAbsenceDecision(absenceId));
+    afterResponse(() => absenceDecided(absenceId, admin.id));
   });
 }
 
@@ -134,8 +134,9 @@ export async function adminRecordAbsenceAction(
   const hours = hoursRaw ? Number(hoursRaw) : null;
   if (hours !== null && !Number.isFinite(hours)) return { error: "Stunden bitte als Zahl angeben, z. B. 2,5." };
 
+  let absenceId: string;
   try {
-    await adminCreateAbsence({
+    absenceId = await adminCreateAbsence({
       hours,
       userId,
       actorId: admin.id,
@@ -151,6 +152,7 @@ export async function adminRecordAbsenceAction(
     if (e instanceof AbsenceError) return { error: e.message };
     throw e;
   }
+  afterResponse(() => absenceChangedByAdmin("absence.changed_by_admin", absenceId, admin.id, "recorded"));
   refresh();
   return { ok: true, message: `${ABSENCE_LABEL[type]} eingetragen.` };
 }
@@ -195,6 +197,7 @@ export async function correctAbsenceAction(
     if (e instanceof AbsenceError) return { error: e.message };
     throw e;
   }
+  afterResponse(() => absenceChangedByAdmin("absence.changed_by_admin", parsed.data.absenceId, admin.id, "corrected"));
   refresh();
   return { ok: true, message: "Abwesenheit korrigiert." };
 }
@@ -221,6 +224,7 @@ export async function cancelAbsenceAction(
     if (e instanceof AbsenceError) return { error: e.message };
     throw e;
   }
+  afterResponse(() => absenceChangedByAdmin("absence.cancelled", parsed.data.absenceId, admin.id));
   refresh();
   return { ok: true, message: "Abwesenheit storniert." };
 }

@@ -190,6 +190,8 @@ model User {
   accessTokens     AccessToken[]
   ssoAccounts      Account[]
   accountTokens    AccountToken[]
+  notifications    Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@index([active])
 }
@@ -736,4 +738,57 @@ model ResetRequestThrottle {
   windowStart DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([windowStart])
+}
+
+// How a notification is mailed: not at all, at once, or in the daily digest.
+enum EmailDelivery {
+  OFF
+  IMMEDIATE
+  DIGEST
+}
+
+// One item in a person's inbox, and the mail that goes with it. `kind` is a key
+// of the catalogue in src/lib/notify/catalogue.ts (a personal kind, an audit
+// action key, "punch" or a reminder), a string and not an enum so a new audited
+// action needs no migration. The text is rendered when shown, from the kind and
+// the row it points at; `params` holds small facts only (dates, a year), never
+// free text. `actorId` has no foreign key on purpose: anonymisation nulls it.
+model Notification {
+  id         String        @id @default(cuid())
+  userId     String
+  kind       String
+  targetType String?
+  targetId   String?
+  auditLogId String?
+  actorId    String?
+  params     Json?
+  createdAt  DateTime      @default(now())
+  // False: the person turned the inbox off for this kind; the row exists only
+  // so its mail can be sent, retried and digested. Never listed, never counted.
+  inApp      Boolean       @default(true)
+  readAt     DateTime?
+  resolvedAt DateTime?
+  email      EmailDelivery @default(OFF)
+  emailedAt  DateTime?
+  // Reminders: kind + target + day, so a re-run creates nothing twice.
+  dedupeKey  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt])
+  @@index([targetType, targetId])
+  @@index([email, emailedAt])
+}
+
+// A person's choice for one kind. No row means the catalogue default.
+model NotificationPreference {
+  userId String
+  kind   String
+  inApp  Boolean
+  email  EmailDelivery
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind])
 }

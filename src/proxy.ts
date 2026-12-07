@@ -33,9 +33,11 @@ export const config = {
   //    (/api/v1/). Calendar clients and integrations send no session cookie;
   //    each route authenticates its own secret (path token, bearer token) and
   //    answers 404/401 itself instead of redirecting to the login page.
+  //  - the scheduled job (/api/cron/…), called by a scheduler without a session;
+  //    each route there checks its bearer secret and answers 404 without one.
   //  - /sitzung-beendet, which deletes the session cookie; the proxy would
   //    re-issue it on the same response.
   matcher: [
-    "/((?!api/auth|api/health|api/kalender/|api/v1/|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|icon$|apple-icon$|app-icon/|terminal(?:/|$)|sitzung-beendet$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
+    "/((?!api/auth|api/health|api/kalender/|api/v1/|api/cron/|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|icon$|apple-icon$|app-icon/|terminal(?:/|$)|sitzung-beendet$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };

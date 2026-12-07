@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { requireActiveUser } from "@/lib/session";
 import {
   UserError,
@@ -15,7 +14,8 @@ import {
 import { anonymizeUser } from "@/lib/dsgvo";
 import { AccountTokenError, sendAccountLink } from "@/lib/account-tokens";
 import { mailEnabled } from "@/lib/mail/runtime";
-import { notifyLeaveNotice } from "@/lib/notifications";
+import { afterResponse } from "@/lib/notify/after";
+import { leaveBooked, leaveNotice, leaveReversed } from "@/lib/notify/events";
 import { TwoFactorError, resetTwoFactor } from "@/lib/two-factor";
 import { unlinkSsoAccount } from "@/lib/sso-accounts";
 import { issueKioskPin, KioskPinError, removeKioskPin } from "@/lib/kiosk-pin";
@@ -438,15 +438,11 @@ export async function bookLeaveAction(_prev: FormState, formData: FormData): Pro
   if (!Number.isFinite(days)) return { error: "Tage bitte als Zahl angeben, z. B. 2 oder 0,5." };
   return leaveAction(
     userId,
-    () =>
-      bookLeave({
-        userId,
-        year: Number(formData.get("year")),
-        kind,
-        days,
-        note: String(formData.get("note") ?? ""),
-        actorId: admin.id,
-      }),
+    async () => {
+      const year = Number(formData.get("year"));
+      await bookLeave({ userId, year, kind, days, note: String(formData.get("note") ?? ""), actorId: admin.id });
+      afterResponse(() => leaveBooked({ userId, year, actorId: admin.id, change: "book" }));
+    },
     "Gebucht.",
   );
 }
@@ -456,12 +452,11 @@ export async function reverseLeaveBookingAction(_prev: FormState, formData: Form
   const userId = String(formData.get("userId") ?? "");
   return leaveAction(
     userId,
-    () =>
-      reverseLeaveBooking({
-        bookingId: String(formData.get("bookingId") ?? ""),
-        note: String(formData.get("note") ?? ""),
-        actorId: admin.id,
-      }),
+    async () => {
+      const bookingId = String(formData.get("bookingId") ?? "");
+      await reverseLeaveBooking({ bookingId, note: String(formData.get("note") ?? ""), actorId: admin.id });
+      afterResponse(() => leaveReversed(bookingId, admin.id));
+    },
     "Storniert.",
   );
 }
@@ -476,7 +471,7 @@ export async function recordLeaveReminderAction(_prev: FormState, formData: Form
     async () => {
       await recordLeaveReminder({ userId, year, actorId: admin.id });
       // The letter goes out after the response, from the notice just recorded.
-      after(() => notifyLeaveNotice(userId, year));
+      afterResponse(() => leaveNotice(userId, year, admin.id));
     },
     (await mailEnabled()) ? "Hinweis vermerkt. Das Schreiben wird per E-Mail gesendet." : "Hinweis vermerkt.",
   );

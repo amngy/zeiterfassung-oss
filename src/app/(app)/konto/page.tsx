@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, KeyRound, ShieldCheck } from "lucide-react";
+import { Bell, CalendarDays, KeyRound, ShieldCheck } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { hasFeedToken } from "@/lib/access-tokens";
 import { getAppSettings } from "@/lib/settings";
@@ -69,6 +69,20 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <CardContent>
           <Link href="/konto/zwei-faktor" className="text-sm font-medium text-teal underline underline-offset-2">
             {twoFactor.enabled ? "Verwalten" : "Einrichten"}
+          </Link>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Bell className="h-4 w-4 text-teal" /> Benachrichtigungen
+          </CardTitle>
+          <CardDescription>Wählen Sie, worüber Sie in der App und per E-Mail informiert werden.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href="/konto/benachrichtigungen" className="text-sm font-medium text-teal underline underline-offset-2">
+            Einstellen
           </Link>
         </CardContent>
       </Card>

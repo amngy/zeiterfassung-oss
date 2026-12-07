@@ -19,6 +19,7 @@ const ROWS: { key: keyof RetentionCounts; label: string; info: string }[] = [
   { key: "absences", label: "Abwesenheiten", info: "Urlaub, Krankheit und andere Abwesenheiten, die vor dem Stichtag geendet haben. Eine Abwesenheit über den Stichtag hinweg bleibt." },
   { key: "vacationYears", label: "Urlaubskontoeinträge", info: "Jahresabschlüsse, Urlaubsbuchungen (Übertrag, Zusatztage, Verfall …) und Urlaubshinweise der Jahre vor dem Stichtag." },
   { key: "auditEntries", label: "Protokolleinträge", info: "Einträge im Änderungsprotokoll, die vor dem Stichtag geschrieben wurden. Die Löschung selbst wird protokolliert (nur Anzahl und Stichtag)." },
+  { key: "notifications", label: "Benachrichtigungen", info: "Meldungen im Posteingang (gelesen oder ungelesen), die vor dem Stichtag entstanden sind. Gelesene Meldungen werden schon nach 180 Tagen entfernt." },
 ];
 
 const dateDe = (key: string) => key.split("-").reverse().join(".");

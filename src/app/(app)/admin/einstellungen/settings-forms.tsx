@@ -19,6 +19,7 @@ import {
   saveOvertimeLimitsAction,
   saveCalendarFeedAction,
   saveSsoPolicyAction,
+  saveNotificationPolicyAction,
   type SettingsState,
 } from "./actions";
 
@@ -419,6 +420,40 @@ export function SsoPolicyForm({ s }: { s: AppSettings }) {
         defaultChecked={s.ssoPolicy.passwordLoginAdminOnly}
         info="Aus: Alle können sich weiterhin mit Passwort anmelden. An: Nur Konten mit Verwaltungsrechten melden sich mit Passwort an (Notzugang), alle anderen nur über Single Sign-on. Erst einschalten, wenn die Beschäftigten ihre Konten verknüpft haben: wer noch nicht verknüpft ist, kann sich sonst nicht anmelden. Bereits angemeldete Sitzungen bleiben bestehen."
       />
+      <Banner state={state} />
+      <SaveButton pending={pending} />
+    </form>
+  );
+}
+
+export function NotificationPolicyForm({ s }: { s: AppSettings }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(saveNotificationPolicyAction, {});
+  const p = s.notificationPolicy;
+  return (
+    <form action={action} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field
+          label="Offener Eintrag ab (Stunden)"
+          htmlFor="np-open"
+          info="Ein Arbeitseintrag ohne Ende, der länger läuft, löst eine Erinnerung an die Person aus (einmal pro Tag)."
+        >
+          <Input id="np-open" name="openEntryHours" type="number" min={1} max={48} step={1} defaultValue={p.openEntryHours} />
+        </Field>
+        <Field
+          label="Anträge überfällig nach (Arbeitstagen)"
+          htmlFor="np-overdue"
+          info="Anträge auf Abwesenheit oder Korrektur, die so lange unentschieden sind, werden der Administration einmal pro Tag in Erinnerung gerufen."
+        >
+          <Input id="np-overdue" name="overdueDays" type="number" min={1} max={30} step={1} defaultValue={p.overdueDays} />
+        </Field>
+        <Field
+          label="Tägliche Zusammenfassung ab (Uhr)"
+          htmlFor="np-digest"
+          info="Ab dieser Uhrzeit (Berlin) geht die Zusammenfassung an alle, die sie für eine Meldung gewählt haben, einmal pro Tag."
+        >
+          <Input id="np-digest" name="digestHour" type="number" min={0} max={23} step={1} defaultValue={p.digestHour} />
+        </Field>
+      </div>
       <Banner state={state} />
       <SaveButton pending={pending} />
     </form>

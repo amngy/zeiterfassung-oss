@@ -14,6 +14,7 @@
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { afterResponse } from "@/lib/notify/after";
 
 // Accept either the root client or a transaction client, so an audit row can be
 // written atomically inside the same transaction as the change it records.
@@ -31,7 +32,7 @@ export interface AuditInput {
 
 /** Write one append-only audit record. */
 export async function writeAudit(db: Db, input: AuditInput): Promise<void> {
-  await db.auditLog.create({
+  const row = await db.auditLog.create({
     data: {
       actorUserId: input.actorUserId,
       action: input.action,
@@ -41,7 +42,12 @@ export async function writeAudit(db: Db, input: AuditInput): Promise<void> {
       newValue: input.newValue ?? undefined,
       reason: input.reason ?? null,
     },
+    select: { id: true },
   });
+  // Every audited action can be a notification for admins (#84). It is sent
+  // after the response, by which time the surrounding transaction has either
+  // committed or rolled back (then the row is not found and nothing goes out).
+  afterResponse(async () => (await import("@/lib/notify/emit")).notifyActivity(row.id));
 }
 
 // ── DSGVO Art. 17 redaction ──────────────────────────────────────────────────
@@ -262,7 +268,7 @@ function holidayName(value: unknown): string | null {
   return typeof name === "string" ? name : null;
 }
 
-async function resolveActors(
+export async function resolveActors(
   rows: Awaited<ReturnType<typeof prisma.auditLog.findMany>>,
 ): Promise<AuditRow[]> {
   // Most targets are related to an employee, but the audit row only stores the
