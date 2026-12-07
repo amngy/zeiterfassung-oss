@@ -115,6 +115,8 @@ const DESTRUCTIVE = new Set<string>([
   "user.pin.remove",
   "holiday.delete",
   "retention.purge",
+  "token.calendar.revoke",
+  "token.api.revoke",
 ]);
 
 // ── Action → friendly label + category ───────────────────────────────────────
@@ -196,6 +198,12 @@ const ACTIONS: Record<string, ActionMeta> = {
   "settings.correctionPolicy": { label: "Einstellungen · Korrekturregeln", category: "einstellung" },
   "settings.punchPolicy": { label: "Einstellungen · Stempeln", category: "einstellung" },
   "settings.overtimeLimits": { label: "Einstellungen · Grenzen Arbeitszeitkonto", category: "einstellung" },
+  "settings.calendarFeed": { label: "Einstellungen · Kalender-Abo", category: "einstellung" },
+  "token.calendar.create": { label: "Kalender-Abo eingerichtet", category: "konto" },
+  "token.calendar.rotate": { label: "Kalender-Abo erneuert", category: "konto" },
+  "token.calendar.revoke": { label: "Kalender-Abo entfernt", category: "konto" },
+  "token.api.create": { label: "API-Token erstellt", category: "einstellung" },
+  "token.api.revoke": { label: "API-Token widerrufen", category: "einstellung" },
   "overtime.start": { label: "Arbeitszeitkonto eingerichtet", category: "zeit" },
   "overtime.book": { label: "Arbeitszeitkonto gebucht", category: "zeit" },
   "overtime.reverse": { label: "Buchung im Arbeitszeitkonto storniert", category: "zeit" },
@@ -716,6 +724,22 @@ export function summarizeDetail(
       return { text: holidayText(oldValue) };
     case "retention.purge":
       return { text: retentionText(newValue) };
+
+    case "settings.calendarFeed": {
+      const n = asObj(newValue);
+      if (!n) return {};
+      return {
+        text: `Team-Kalender für Mitarbeitende: ${boolDe(n.teamForEmployees)} · Urlaub benennen: ${boolDe(n.labelVacation)}`,
+      };
+    }
+    case "token.api.create":
+    case "token.api.revoke":
+    case "token.calendar.create":
+    case "token.calendar.rotate":
+    case "token.calendar.revoke": {
+      const label = asStr(asObj(action.endsWith("revoke") ? oldValue : newValue)?.label);
+      return { text: label ?? undefined };
+    }
 
     // No meaningful payload, the label (and reason, where present) says it all:
     // absence.withdraw, user.password.*, user.carryover.remind, user.anonymize.

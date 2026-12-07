@@ -36,6 +36,11 @@ verarbeitet werden insbesondere:
   Freizeitausgleich, unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“
   (§ 45 SGB V) und Pflege (PflegeZG), jeweils nur Art und
   Zeitraum.
+- Kalender-Abo und lesende Schnittstelle: Name und Zeitraum genehmigter
+  Abwesenheiten ganzer Tage als „abwesend“ [falls eingeschaltet: Urlaub als
+  „Urlaub“], ohne Art, Notiz, AU-Vermerk und Stunden. Dafür werden geheime
+  Zugangs-Token nur als nicht umkehrbarer Hash gespeichert, mit Zeitpunkt der
+  Anlage und letzten Nutzung.
 - Protokolldaten zu Änderungen (Wer, Wann, Was, Alt→Neu, Grund).
 
 Es findet **keine** biometrische Erfassung, **keine** Standortverfolgung und
@@ -62,7 +67,11 @@ Zugriff haben ausschließlich berechtigte Personen: Beschäftigte auf **ihre
 eigenen** Daten, Administrator:innen (z. B. Personalverwaltung) auf alle Daten im
 erforderlichen Umfang. Eine Übermittlung an Dritte erfolgt nur, soweit gesetzlich
 vorgeschrieben (z. B. an Finanzbehörden, Zoll, Sozialversicherungsträger) oder
-zur Lohnabrechnung erforderlich. **Es werden keine Drittdienste für Analyse,
+zur Lohnabrechnung erforderlich. Wer das Kalender-Abo einrichtet, ruft den Kalender
+über den eigenen Kalenderdienst (z. B. Microsoft, Google) ab; dieser speichert ihn
+dort. Er enthält nur Name, Zeitraum und „abwesend“ [Team-Kalender für Beschäftigte
+nur, wenn eingeschaltet; sonst nur eigene Abwesenheiten, für die Verwaltung das
+Team]. Gesundheitsbezogene Arten sind darin nicht erkennbar. **Es werden keine Drittdienste für Analyse,
 Tracking oder externe Schriftarten/CDNs eingebunden.**
 
 ## 5. Speicherdauer

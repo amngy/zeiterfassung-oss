@@ -16,6 +16,7 @@ import {
   effectiveFromSchema,
   punchPolicySchema,
   overtimeLimitsSchema,
+  calendarFeedSchema,
 } from "@/lib/validation/settings";
 
 // Every save below writes its settings AND its audit record in one
@@ -223,6 +224,24 @@ export async function saveOvertimeLimitsAction(
   });
   refresh();
   return { section: "overtimeLimits", ok: true, message: "Grenzen des Arbeitszeitkontos gespeichert." };
+}
+
+export async function saveCalendarFeedAction(
+  _prev: SettingsState | undefined,
+  formData: FormData,
+): Promise<SettingsState> {
+  const admin = await requireAdmin();
+  const parsed = calendarFeedSchema.safeParse({
+    teamForEmployees: formData.get("teamForEmployees") === "on",
+    labelVacation: formData.get("labelVacation") === "on",
+  });
+  if (!parsed.success) return { section: "calendarFeed", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  await prisma.$transaction(async (tx) => {
+    await setSetting("calendarFeed", parsed.data, tx);
+    await audit(tx, admin.id, "settings.calendarFeed", parsed.data);
+  });
+  refresh();
+  return { section: "calendarFeed", ok: true, message: "Kalender-Einstellungen gespeichert." };
 }
 
 async function audit(

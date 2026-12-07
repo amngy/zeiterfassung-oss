@@ -54,6 +54,18 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
   Angaben zum Kind, zur gepflegten Person oder zu Befunden. Anträge für
   zurückliegende Tage werden als „nachträglich“ gekennzeichnet und brauchen eine
   Begründung.
+- **Kalender-Abo und Schnittstelle:** Sie können Ihre Abwesenheiten in Ihrem
+  Kalenderprogramm (z. B. Outlook, Google Kalender) abonnieren. [Wenn der
+  Team-Kalender für Beschäftigte eingeschaltet ist:] Der Kalender zeigt dann
+  auch Name und Zeitraum der Abwesenheiten Ihrer Kolleginnen und Kollegen.
+  Angezeigt werden nur Name, Zeitraum (ganze Tage) und „abwesend“ [falls
+  eingeschaltet: bei Urlaub „Urlaub“], **nie** Grund, Art, Notiz oder Stunden;
+  Krankheit, Mutterschutz, „Kind krank“ und Pflege sind darin nicht von anderen
+  Abwesenheiten zu unterscheiden. Die Verwaltung kann denselben Inhalt über eine
+  lesende Schnittstelle abrufen. Beim Abonnieren gelangt der Kalender zum
+  Anbieter Ihres Kalenderdienstes, der ihn dort speichert. Die Adresse ist ein
+  geheimer Link: Geben Sie ihn nicht weiter. Sie können ihn jederzeit unter
+  „Mein Konto“ erneuern oder entfernen.
 - **Urlaubskonto je Jahr:** Ihr Anspruch, Buchungen wie Übertrag, zusätzliche
   Tage, Kürzung, Abgeltung oder Verfall (jeweils mit Begründung) und der
   Zeitpunkt, zu dem wir Sie auf Ihren Resturlaub und dessen Verfall hingewiesen
@@ -86,7 +98,9 @@ auf Grundlage Ihrer Einwilligung.
 Sie selbst sehen **ausschließlich Ihre eigenen** Daten. Die Personalverwaltung
 (Administration) hat im erforderlichen Umfang Zugriff auf alle Daten. Eine
 Weitergabe an Dritte erfolgt nur, wenn dies gesetzlich vorgeschrieben oder zur
-Lohnabrechnung erforderlich ist.
+Lohnabrechnung erforderlich ist. Gesundheitsbezogene Abwesenheitsarten (Krankheit,
+Mutterschutz, „Kind krank“, Pflege) sehen nur Sie selbst und die Verwaltung; im
+Kalender-Abo erscheinen sie ohne Art als „abwesend“.
 
 ## Wie lange werden die Daten gespeichert?
 

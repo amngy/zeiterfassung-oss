@@ -43,6 +43,12 @@ const nextConfig = {
           },
         ],
       },
+      // Last, so it overrides the baseline: the calendar feed carries its
+      // secret in the path and must send no Referer at all.
+      {
+        source: "/api/kalender/:path*",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
     ];
   },
 };

@@ -18,6 +18,7 @@ import {
   CorrectionPolicyForm,
   PunchPolicyForm,
   OvertimeLimitsForm,
+  CalendarFeedForm,
   type VersionRow,
 } from "./settings-forms";
 
@@ -134,6 +135,19 @@ export default async function AdminSettingsPage() {
         </CardHeader>
         <CardContent>
           <OvertimeLimitsForm s={s} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Kalender-Abo und Schnittstelle</CardTitle>
+          <CardDescription>
+            Der Kalender zeigt genehmigte Abwesenheiten ganzer Tage als „abwesend“, ohne Art, Notiz und
+            Stunden. Administrierende erhalten immer den Team-Kalender.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CalendarFeedForm s={s} />
         </CardContent>
       </Card>
 

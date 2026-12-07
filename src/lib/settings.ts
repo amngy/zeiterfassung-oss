@@ -78,6 +78,18 @@ export interface CorrectionPolicy {
   lockAfterDays: number; // 0 = disabled; employees' corrections lock N days after the entry
 }
 
+/**
+ * The calendar feed and read API (#26). Both switches default to off: the
+ * feed leaves the application, so colleagues see nothing more than "abwesend"
+ * until the operator has agreed otherwise.
+ */
+export interface CalendarFeedPolicy {
+  /** Employees get the team feed instead of only their own absences. */
+  teamForEmployees: boolean;
+  /** Vacation is labelled "Urlaub"; every other type stays "abwesend". */
+  labelVacation: boolean;
+}
+
 export interface AppSettings {
   companyName: string;
   defaultBundesland: string; // ISO state code, e.g. "NW"
@@ -93,6 +105,7 @@ export interface AppSettings {
   correctionPolicy: CorrectionPolicy;
   punchPolicy: PunchPolicy;
   overtimeLimits: OvertimeLimits; // Arbeitszeitkonto warnings (#22)
+  calendarFeed: CalendarFeedPolicy;
 }
 
 // Sensible legal defaults. The operator can change every value in the admin UI;
@@ -139,6 +152,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   punchPolicy: { recordDeviceType: false, reviewRemoteOvertimeMinutes: 60, deviceLabelMonths: 3 },
   overtimeLimits: { capHours: 0, floorHours: 0 },
+  calendarFeed: { teamForEmployees: false, labelVacation: false },
 };
 
 /** The settings that RATE recorded time; they are date-effective. */

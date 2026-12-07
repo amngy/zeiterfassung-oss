@@ -12,6 +12,7 @@ The user interface is German, so German terms appear here as they do on screen.
 - [Automatic break deduction (Pausenautomatik)](#automatic-break-deduction-pausenautomatik)
 - [Overtime account (Arbeitszeitkonto)](#overtime-account-arbeitszeitkonto)
 - [Absences](#absences)
+- [Calendar feed and read API](#calendar-feed-and-read-api)
 - [Leave account](#leave-account)
 - [Public holidays](#public-holidays)
 - [Month closing (Monatsabschluss)](#month-closing-monatsabschluss)
@@ -145,6 +146,48 @@ it. A withdrawn absence is kept as `CANCELLED`, never deleted. The consumed
 leave days are recomputed from the corrected range with any §9 credits
 re-derived, so a holiday cut short by illness leaves the leave account correct.
 A reason is mandatory and every change is audited.
+
+## Calendar feed and read API
+
+Team absences can leave the app as a calendar subscription (iCal) or through a
+read-only API. Both are built to be safe to leak to colleagues: they say THAT
+and HOW LONG someone is absent, never WHY.
+
+**What they contain.** Per event: the person's name, the period (whole days)
+and the label „abwesend“. Never the absence type, the note, the AU flag, hours
+or status, so sickness, care leave and maternity protection cannot be told
+from any other absence. Only approved, day-based absences of active people are
+included (hour-based ones are left out), from 30 days back to 12 months ahead.
+Absences of one person that overlap or directly follow each other and carry the
+same label are merged into one event, so a boundary does not reveal a change of
+type. Half days are not marked. Event ids are hashes, not database ids.
+
+**Calendar feed.** Under „Mein Konto“ → „Kalender abonnieren“ a person creates
+their secret feed URL (`/api/kalender/<token>.ics`) for Outlook, Google
+Calendar or a phone. The URL is shown once, works like a password and can be
+renewed (the old one stops working at once) or removed. Only a hash of the
+token is stored. Who gets what is decided at every request, not when the URL
+was created: the owner must be active; administrators get the team, employees
+only their own absences unless „Mitarbeitende erhalten den Team-Kalender“ is on
+(Einstellungen → Kalender-Abo und Schnittstelle).
+
+**Read API.** `GET /api/v1/absences?from=YYYY-MM-DD&to=YYYY-MM-DD` with
+`Authorization: Bearer <token>` returns `{ from, to, absences: [{ name, start,
+end, label }] }` for the team, at most 366 days at a time. Tokens are created
+by administrators under Einstellungen → API-Zugänge, shown once and valid
+while their owner is an active administrator. Revoking deletes the token.
+
+**„Urlaub“ label.** Off by default. With „Urlaub im Kalender als ‚Urlaub‘
+benennen“ on, vacation says „Urlaub“ and every other type still says
+„abwesend“. Colleagues can then infer that an „abwesend“ entry is not vacation,
+so agree this with the Datenschutzbeauftragte and the Betriebsrat first.
+
+**For operators.** The feed leaves the application: the calendar provider of
+each subscriber (Microsoft, Google, …) stores and processes it. Account for
+that in your Verarbeitungsverzeichnis and inform employees (Art. 13 DSGVO).
+Token creation, renewal and removal and both settings are in the audit log;
+the Art. 15 export lists a person's tokens (never the hash), and anonymisation
+deletes them.
 
 ## Leave account
 
