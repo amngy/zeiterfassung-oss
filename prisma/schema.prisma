@@ -99,6 +99,13 @@ enum HolidaySource {
   MANUAL
 }
 
+// What an AccessToken is for. CALENDAR_FEED: the secret iCal URL of a person.
+// API: a bearer token of an administrator for the read-only absences API.
+enum AccessTokenKind {
+  CALENDAR_FEED
+  API
+}
+
 model User {
   id           String @id @default(cuid())
   name         String
@@ -180,6 +187,7 @@ model User {
   settingVersions  UserSettingVersion[]
   leaveReminders   LeaveReminder[]
   monthClosings    MonthClosing[]
+  accessTokens     AccessToken[]
 
   @@index([active])
 }
@@ -651,4 +659,22 @@ model OvertimeBooking {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, day])
+}
+
+// A secret that is presented without a session: the calendar feed URL or an
+// API bearer token. The token itself is shown once at creation; only its
+// SHA-256 hash is stored. Revoking deletes the row (the audit log keeps the
+// history). See src/lib/access-tokens.ts.
+model AccessToken {
+  id         String          @id @default(cuid())
+  userId     String
+  kind       AccessTokenKind
+  label      String?
+  tokenHash  String          @unique
+  createdAt  DateTime        @default(now())
+  lastUsedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
 }

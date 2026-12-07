@@ -340,6 +340,26 @@ Korrektur an einem alten Tag wirkt sich deshalb sofort aus.
   **Saldovortrag** zum 1. Januar des ersten aufbewahrten Jahres gebucht; das
   Konto beginnt dort neu, frühere Buchungen entfallen.
 
+### 6.4 Kalender-Abo und lesende Schnittstelle
+
+Genehmigte Abwesenheiten ganzer Tage können als Kalender-Abo (iCal, geheimer
+Link unter „Mein Konto“) und über eine lesende Schnittstelle
+(`GET /api/v1/absences`, Bearer-Token der Administration) abgerufen werden.
+Inhalt je Eintrag ausschließlich Name, Zeitraum und „abwesend“ (optional
+„Urlaub“, Voreinstellung aus); Art, Notiz, AU-Vermerk, Stunden und Status
+werden nie ausgegeben, stundenweise Abwesenheiten fehlen. Aufeinanderfolgende
+Einträge einer Person mit gleicher Bezeichnung werden zusammengefasst.
+
+Zugriff: Token werden nur als Hash gespeichert und einmal angezeigt. Der
+Umfang wird bei jedem Abruf bestimmt: das Konto muss aktiv sein;
+Administrator:innen (mit eingerichteter Zwei-Faktor-Anmeldung) erhalten das
+Team, Beschäftigte nur ihre eigenen Abwesenheiten, bei eingeschalteter
+Einstellung das Team. API-Token gelten nur, solange ihr Inhaber aktive
+Administration ist. Anlage, Erneuerung und Entfernen von Token sowie beide
+Einstellungen werden protokolliert. Das Kalender-Abo verlässt die Anwendung
+(Kalenderdienst der Abonnierenden), das ist im Verarbeitungsverzeichnis zu
+berücksichtigen.
+
 ## 7. Export zur Lohnabrechnung
 
 Pro Mitarbeiter:in und Monat stehen ein **PDF** (zahlungsbereiter Nachweis) und

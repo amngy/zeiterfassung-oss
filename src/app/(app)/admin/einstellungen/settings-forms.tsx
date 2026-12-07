@@ -17,6 +17,7 @@ import {
   saveCorrectionPolicyAction,
   savePunchPolicyAction,
   saveOvertimeLimitsAction,
+  saveCalendarFeedAction,
   type SettingsState,
 } from "./actions";
 
@@ -379,6 +380,28 @@ export function OvertimeLimitsForm({ s }: { s: AppSettings }) {
           <Input id="ot-floor" name="floorHours" type="number" min={0} max={2000} step={1} defaultValue={s.overtimeLimits.floorHours} />
         </Field>
       </div>
+      <Banner state={state} />
+      <SaveButton pending={pending} />
+    </form>
+  );
+}
+
+export function CalendarFeedForm({ s }: { s: AppSettings }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(saveCalendarFeedAction, {});
+  return (
+    <form action={action} className="space-y-4">
+      <Check2
+        name="teamForEmployees"
+        label="Mitarbeitende erhalten den Team-Kalender"
+        defaultChecked={s.calendarFeed.teamForEmployees}
+        info="Aus: Mitarbeitende sehen in ihrem Kalender-Abo nur die eigenen Abwesenheiten. An: Sie sehen Name und Zeitraum aller aktiven Mitarbeitenden. Der Kalender enthält nie Art, Notiz oder Stunden einer Abwesenheit. Er verlässt die Anwendung (Outlook, Google); Beschäftigte vorab informieren (Art. 13 DSGVO)."
+      />
+      <Check2
+        name="labelVacation"
+        label="Urlaub im Kalender als „Urlaub“ benennen"
+        defaultChecked={s.calendarFeed.labelVacation}
+        info="Aus: Jeder Eintrag heißt „abwesend“. An: Urlaub heißt „Urlaub“, alles andere „abwesend“. Dann lässt sich aus „abwesend“ schließen, dass es kein Urlaub ist. Vorher mit der oder dem Datenschutzbeauftragten und dem Betriebsrat abstimmen."
+      />
       <Banner state={state} />
       <SaveButton pending={pending} />
     </form>

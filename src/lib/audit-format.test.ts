@@ -17,6 +17,17 @@ describe("describeAction", () => {
     expect(describeAction("user.entitlement.update").category).toBe("abwesenheit");
   });
 
+  it("labels the calendar feed and API token actions", () => {
+    expect(describeAction("token.calendar.rotate").label).toBe("Kalender-Abo erneuert");
+    expect(describeAction("token.api.create").label).toBe("API-Token erstellt");
+    expect(describeAction("settings.calendarFeed").category).toBe("einstellung");
+    expect(
+      summarizeDetail("settings.calendarFeed", null, { teamForEmployees: true, labelVacation: false }).text,
+    ).toBe("Team-Kalender für Mitarbeitende: Ja · Urlaub benennen: Nein");
+    expect(summarizeDetail("token.api.revoke", { label: "Intranet" }, null).text).toBe("Intranet");
+    expect(summarizeDetail("token.api.create", null, { label: "Intranet" }).text).toBe("Intranet");
+  });
+
   it("falls back gracefully for unknown keys", () => {
     expect(describeAction("settings.future")).toEqual({
       label: "Settings · Future",

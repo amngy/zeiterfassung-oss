@@ -29,9 +29,13 @@ export const config = {
   //    they must stay public.
   //  - the on-site terminal. Every /terminal route checks its own device cookie,
   //    and Auth.js there would re-issue a leftover user session on every poll.
+  //  - the calendar feed (/api/kalender/<token>.ics) and the read API
+  //    (/api/v1/). Calendar clients and integrations send no session cookie;
+  //    each route authenticates its own secret (path token, bearer token) and
+  //    answers 404/401 itself instead of redirecting to the login page.
   //  - /sitzung-beendet, which deletes the session cookie; the proxy would
   //    re-issue it on the same response.
   matcher: [
-    "/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|icon$|apple-icon$|app-icon/|terminal(?:/|$)|sitzung-beendet$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
+    "/((?!api/auth|api/health|api/kalender/|api/v1/|_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|icon$|apple-icon$|app-icon/|terminal(?:/|$)|sitzung-beendet$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };

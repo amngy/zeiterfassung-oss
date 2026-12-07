@@ -32,6 +32,7 @@ export const SETTINGS_TABS: SectionTab[] = [
   { href: "/admin/einstellungen", label: "Allgemein" },
   { href: "/admin/feiertage", label: "Feiertage" },
   { href: "/admin/terminals", label: "Terminals" },
+  { href: "/admin/api-zugaenge", label: "API-Zugänge" },
   { href: "/admin/protokoll", label: "Protokoll" },
   { href: "/admin/aufbewahrung", label: "Aufbewahrung" },
 ];

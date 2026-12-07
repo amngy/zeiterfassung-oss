@@ -86,6 +86,12 @@ export const overtimeLimitsSchema = z.object({
   floorHours: num(0, 2000).pipe(z.number().int("Bitte ganze Stunden angeben")),
 });
 
+/** Calendar feed and read API (#26): both off unless switched on. */
+export const calendarFeedSchema = z.object({
+  teamForEmployees: z.boolean().default(false),
+  labelVacation: z.boolean().default(false),
+});
+
 export type GeneralSettingsInput = z.infer<typeof generalSettingsSchema>;
 export type RuleProfileInput = z.infer<typeof ruleProfileSchema>;
 export type BreakPolicyInput = z.infer<typeof breakPolicySchema>;

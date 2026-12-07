@@ -43,6 +43,8 @@ sick leave, and produces payroll-ready exports. The user interface is German.
 - **Overtime account** (Arbeitszeitkonto) per person with audited bookings.
 - **Absences**: vacation, sick leave and eleven further kinds, with approval
   and personal and team calendars.
+- **Calendar feed and read API**: a secret iCal URL per person and a token
+  API. They show who is absent and for how long, never why.
 - **Leave account** per year with carry-over, year-end closing and the
   statutory leave notice as a PDF letter.
 - **Public holidays** computed per Bundesland and year. Nothing to import.

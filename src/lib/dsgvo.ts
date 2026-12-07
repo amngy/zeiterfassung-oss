@@ -10,7 +10,8 @@
 //                                 unusable value; birthDate, bundesland and the
 //                                 Schwerbehinderung flag/dates → null/false;
 //                                 second factor and terminal PIN → cleared,
-//                                 recovery codes deleted; active → false;
+//                                 recovery codes and access tokens (calendar
+//                                 feed, API) deleted; active → false;
 //                                 anonymizedAt → now
 //   TimeEntry.note                → null
 //   ClockEvent.deviceLabel        → null  (channel + time stay)
@@ -57,7 +58,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
   });
   if (!user) throw new UserError("Konto nicht gefunden.");
 
-  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions] = await Promise.all([
+  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens] = await Promise.all([
     prisma.timeEntry.findMany({ where: { userId }, orderBy: { start: "asc" } }),
     prisma.clockEvent.findMany({
       where: { userId },
@@ -70,6 +71,13 @@ export async function exportUserData(userId: string): Promise<unknown> {
     prisma.leaveBooking.findMany({ where: { userId }, orderBy: [{ year: "asc" }, { createdAt: "asc" }] }),
     prisma.leaveReminder.findMany({ where: { userId }, orderBy: { year: "asc" } }),
     prisma.userSettingVersion.findMany({ where: { userId }, orderBy: { effectiveFrom: "asc" } }),
+    // Calendar feed and API tokens: that they exist and when they were used,
+    // never the hash (a credential, like the password hash).
+    prisma.accessToken.findMany({
+      where: { userId },
+      orderBy: { createdAt: "asc" },
+      select: { kind: true, label: true, createdAt: true, lastUsedAt: true },
+    }),
   ]);
 
   // Audit entries about this person: actions they performed OR records that are
@@ -112,6 +120,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
     leaveBookings,
     leaveReminders,
     settingVersions,
+    accessTokens,
     auditLog,
   };
 }
@@ -233,6 +242,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
         },
       });
       await tx.recoveryCode.deleteMany({ where: { userId } });
+      await tx.accessToken.deleteMany({ where: { userId } });
 
       // Clear the free-text columns that may carry personal data; keep the time
       // facts. CorrectionRequest.reason is NOT NULL, so it gets the marker
