@@ -2,11 +2,12 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { createHash } from "node:crypto";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { appTransportOptions, type ActiveMail } from "@/lib/mail/config";
+import { GraphMailError, graphSendMail } from "@/lib/mail/graph";
 import { checkSmtpTarget } from "@/lib/mail/net-guard";
 import { getMailConfig } from "@/lib/mail/runtime";
 import { classifyMailError, type MailTestResult } from "@/lib/mail/test-result";
 
-// The one place that talks SMTP. `sendMail` never throws: a dead or slow mail
+// The one place that talks SMTP or Microsoft Graph. `sendMail` never throws: a dead or slow mail
 // server must not turn an approval or a password change into an error. Callers
 // invoke it only after their database transaction has committed (and, where
 // the response should not wait, from `after()`).
@@ -37,8 +38,7 @@ type Built = { ok: true; transport: Transporter } | { ok: false; result: MailTes
  * STARTTLS). An admin-entered host is resolved and checked first, and the
  * connection goes to the checked IP.
  */
-async function transportFor(config: Pick<ActiveMail, "transport">): Promise<Built> {
-  const t = config.transport;
+async function transportFor(t: Exclude<ActiveMail["transport"], { kind: "graph" }>): Promise<Built> {
   if (t.kind === "url") {
     return { ok: true, transport: cachedTransport(t.url, () => nodemailer.createTransport(t.url, TIMEOUTS)) };
   }
@@ -50,16 +50,24 @@ async function transportFor(config: Pick<ActiveMail, "transport">): Promise<Buil
 
 /** Codes only: the error message can contain the recipient or server reply. */
 function logFailure(e: unknown): void {
+  if (e instanceof GraphMailError) {
+    console.error("mail: graph sending failed", e.stage, e.status ?? "", e.code);
+    return;
+  }
   const err = e as { code?: string; responseCode?: number; command?: string };
   console.error("mail: sending failed", err.code ?? "", err.responseCode ?? "", err.command ?? "");
 }
 
-/** True when the server accepted the message; false when mail is off or sending failed. */
+/** True when the server (or Graph) accepted the message; false when mail is off or sending failed. */
 export async function sendMail(mail: OutgoingMail): Promise<boolean> {
   try {
     const config = await getMailConfig();
     if (!config) return false;
-    const built = await transportFor(config);
+    if (config.transport.kind === "graph") {
+      await graphSendMail(config.transport, config.from, mail);
+      return true;
+    }
+    const built = await transportFor(config.transport);
     if (!built.ok) {
       console.error("mail: server address refused", built.result);
       return false;
@@ -91,7 +99,11 @@ export async function sendTestMail(
   mail: { to: string; subject: string; text: string },
 ): Promise<MailTestResult> {
   try {
-    const built = await transportFor(config);
+    if (config.transport.kind === "graph") {
+      await graphSendMail(config.transport, config.from, mail);
+      return "sent";
+    }
+    const built = await transportFor(config.transport);
     if (!built.ok) return built.result;
     await built.transport.sendMail({ from: config.from, ...mail });
     return "sent";

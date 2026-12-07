@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GraphMailError } from "./graph";
 import { allowMailTest, classifyMailError, MAIL_TEST_LABEL, TEST_LIMIT, TEST_WINDOW_MS } from "./test-result";
 
 describe("classifyMailError", () => {
@@ -23,6 +24,50 @@ describe("classifyMailError", () => {
   it("has a German label for every category and never repeats a server reply", () => {
     const err = { code: "EAUTH", message: "535 5.7.8 secret@firma.de rejected", response: "535 secret@firma.de" };
     expect(MAIL_TEST_LABEL[classifyMailError(err)]).toBe("Anmeldung abgelehnt");
+  });
+});
+
+describe("classifyMailError for Graph", () => {
+  const send = (status: number | null, code: string) => classifyMailError(new GraphMailError("send", status, code));
+  const token = (status: number | null, code: string) => classifyMailError(new GraphMailError("token", status, code));
+
+  it("a refused token request is a login problem", () => {
+    expect(token(401, "invalid_client")).toBe("auth");
+    expect(token(400, "AADSTS90002")).toBe("auth");
+    expect(token(400, "unauthorized_client")).toBe("auth");
+    expect(token(null, "invalid_certificate")).toBe("auth");
+  });
+
+  it("network failures are unreachable or a timeout", () => {
+    expect(token(null, "ENOTFOUND")).toBe("unreachable");
+    expect(send(null, "ECONNREFUSED")).toBe("unreachable");
+    expect(send(null, "ENETWORK")).toBe("unreachable");
+    expect(send(null, "ETIMEDOUT")).toBe("timeout");
+    expect(token(null, "UND_ERR_CONNECT_TIMEOUT")).toBe("timeout");
+    expect(send(null, "CERT_HAS_EXPIRED")).toBe("tls");
+  });
+
+  it("401 and 403 when sending mean a missing Mail.Send permission", () => {
+    expect(send(403, "ErrorAccessDenied")).toBe("permission");
+    expect(send(401, "InvalidAuthenticationToken")).toBe("permission");
+    expect(MAIL_TEST_LABEL.permission).toBe("Keine Berechtigung zum Senden (Mail.Send)");
+  });
+
+  it("an unknown mailbox is a sender problem", () => {
+    expect(send(404, "ResourceNotFound")).toBe("sender");
+    expect(send(404, "whatever")).toBe("sender");
+    expect(send(400, "ErrorInvalidUser")).toBe("sender");
+    expect(send(403, "MailboxNotEnabledForRESTAPI")).toBe("sender");
+  });
+
+  it("an invalid recipient, anything else is generic", () => {
+    expect(send(400, "ErrorInvalidRecipients")).toBe("recipient");
+    expect(send(400, "ErrorInvalidRequest")).toBe("failed");
+    expect(send(500, "ErrorInternalServerError")).toBe("failed");
+  });
+
+  it("the error carries no message text", () => {
+    expect(new GraphMailError("send", 403, "ErrorAccessDenied").message).toBe("Graph send 403 ErrorAccessDenied");
   });
 });
 

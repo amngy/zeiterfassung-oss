@@ -82,7 +82,7 @@ zur Lohnabrechnung erforderlich. Wer das Kalender-Abo einrichtet, ruft den Kalen
 dort. Er enthält nur Name, Zeitraum und „abwesend“ [Team-Kalender für Beschäftigte
 nur, wenn eingeschaltet; sonst nur eigene Abwesenheiten, für die Verwaltung das
 Team]. Gesundheitsbezogene Arten sind darin nicht erkennbar. [Falls E-Mail-Versand
-eingerichtet ist:] E-Mails werden über den SMTP-Dienst [Anbieter, Sitz, Auftragsverarbeitungsvertrag
+eingerichtet ist:] E-Mails werden über den E-Mail-Dienst (SMTP-Anbieter oder Microsoft 365) [Anbieter, Sitz, Auftragsverarbeitungsvertrag
 nach Art. 28 DSGVO] versendet, der dabei Adresse, Betreff und Inhalt der Nachricht
 verarbeitet. **Es werden keine Drittdienste für Analyse,
 Tracking oder externe Schriftarten/CDNs eingebunden.**
