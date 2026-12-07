@@ -16,6 +16,8 @@
 //   AuditLog           rows written before the cutoff. The trail exists to
 //                      prove changes during the retention period; once that
 //                      period has ended for a row, so has the reason to keep it.
+//   Notification       inbox items created before the cutoff (read ones are
+//                      pruned after 180 days, see @/lib/notify/inbox)
 // Device types (#34): on punches older than the much shorter device-type
 // period (Einstellungen → Stempeln) `ClockEvent.deviceLabel` is cleared; time
 // and channel stay.
@@ -51,6 +53,8 @@ export interface RetentionCounts {
   absences: number;
   vacationYears: number;
   auditEntries: number;
+  /** Inbox items (#84), read or not. */
+  notifications: number;
   /** Punches whose device type is cleared (the punch itself stays). */
   deviceLabels: number;
 }
@@ -99,6 +103,7 @@ function wheres(s: Scope) {
     absence: { endDate: { lt: s.date } } satisfies Prisma.AbsenceWhereInput,
     vacationYear: { year: { lt: s.cutoffYear } } satisfies Prisma.VacationYearWhereInput,
     audit: { createdAt: { lt: s.instant } } satisfies Prisma.AuditLogWhereInput,
+    notification: { createdAt: { lt: s.instant } } satisfies Prisma.NotificationWhereInput,
     // Only on punches that survive the deletion above.
     deviceLabel: {
       deviceLabel: { not: null },
@@ -115,7 +120,7 @@ function wheres(s: Scope) {
 
 async function countAll(db: Prisma.TransactionClient | typeof prisma, s: Scope): Promise<RetentionCounts> {
   const w = wheres(s);
-  const [timeEntries, clockEvents, corrections, absences, vacationYears, leaveRows, reminderRows, auditEntries, deviceLabels] =
+  const [timeEntries, clockEvents, corrections, absences, vacationYears, leaveRows, reminderRows, auditEntries, notifications, deviceLabels] =
     await Promise.all([
       db.timeEntry.count({ where: w.timeEntry }),
       db.clockEvent.count({ where: w.clockEvent }),
@@ -125,6 +130,7 @@ async function countAll(db: Prisma.TransactionClient | typeof prisma, s: Scope):
       db.leaveBooking.count({ where: w.vacationYear }),
       db.leaveReminder.count({ where: w.vacationYear }),
       db.auditLog.count({ where: w.audit }),
+      db.notification.count({ where: w.notification }),
       db.clockEvent.count({ where: w.deviceLabel }),
     ]);
   return {
@@ -134,6 +140,7 @@ async function countAll(db: Prisma.TransactionClient | typeof prisma, s: Scope):
     absences,
     vacationYears: vacationYears + leaveRows + reminderRows,
     auditEntries,
+    notifications,
     deviceLabels,
   };
 }
@@ -175,7 +182,7 @@ export interface PurgeResult {
 
 /** Rows deleted, cleared device types are counted separately. */
 export function totalRecords(c: RetentionCounts): number {
-  return c.timeEntries + c.clockEvents + c.corrections + c.absences + c.vacationYears + c.auditEntries;
+  return c.timeEntries + c.clockEvents + c.corrections + c.absences + c.vacationYears + c.auditEntries + c.notifications;
 }
 
 /**
@@ -205,6 +212,8 @@ export async function purgeExpiredRecords(actorId: string, asOf: Date = new Date
       (await tx.leaveBooking.deleteMany({ where: w.vacationYear })).count +
       (await tx.leaveReminder.deleteMany({ where: w.vacationYear })).count;
     const auditEntries = (await tx.auditLog.deleteMany({ where: w.audit })).count;
+    // Unread items too: only read ones are pruned earlier (see @/lib/notify/inbox).
+    const notifications = (await tx.notification.deleteMany({ where: w.notification })).count;
     const deviceLabels = (
       await tx.clockEvent.updateMany({
         where: { deviceLabel: { not: null }, at: { lt: s.deviceCutoff } },
@@ -218,6 +227,7 @@ export async function purgeExpiredRecords(actorId: string, asOf: Date = new Date
       absences,
       vacationYears,
       auditEntries,
+      notifications,
       deviceLabels,
     };
     // Counts and the cutoff only, the deleted content must not survive here.

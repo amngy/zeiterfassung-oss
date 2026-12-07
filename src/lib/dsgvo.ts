@@ -61,7 +61,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
   });
   if (!user) throw new UserError("Konto nicht gefunden.");
 
-  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens, ssoAccounts] = await Promise.all([
+  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens, ssoAccounts, notifications, notificationPreferences] = await Promise.all([
     prisma.timeEntry.findMany({ where: { userId }, orderBy: { start: "asc" } }),
     prisma.clockEvent.findMany({
       where: { userId },
@@ -88,6 +88,13 @@ export async function exportUserData(userId: string): Promise<unknown> {
       orderBy: { linkedAt: "asc" },
       select: { provider: true, subject: true, email: true, linkedAt: true, lastLoginAt: true },
     }),
+    // Inbox items (#84): what they were about and when, not the rendered text.
+    prisma.notification.findMany({
+      where: { userId },
+      orderBy: { createdAt: "asc" },
+      select: { kind: true, targetType: true, params: true, createdAt: true, readAt: true, resolvedAt: true, email: true, emailedAt: true },
+    }),
+    prisma.notificationPreference.findMany({ where: { userId }, orderBy: { kind: "asc" }, select: { kind: true, inApp: true, email: true } }),
   ]);
 
   // Audit entries about this person: actions they performed OR records that are
@@ -132,6 +139,8 @@ export async function exportUserData(userId: string): Promise<unknown> {
     settingVersions,
     accessTokens,
     ssoAccounts,
+    notifications,
+    notificationPreferences,
     auditLog,
   };
 }
@@ -258,6 +267,11 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
       // to this (now placeholder, inactive) account any more.
       const ssoLinks = await tx.account.deleteMany({ where: { userId } });
       await tx.accountToken.deleteMany({ where: { userId } });
+      // Their inbox and choices go (#84), and nothing may keep pointing at them
+      // as the one who caused it.
+      const notifications = await tx.notification.deleteMany({ where: { userId } });
+      await tx.notificationPreference.deleteMany({ where: { userId } });
+      await tx.notification.updateMany({ where: { actorId: userId }, data: { actorId: null } });
 
       // Clear the free-text columns that may carry personal data; keep the time
       // facts. CorrectionRequest.reason is NOT NULL, so it gets the marker
@@ -305,6 +319,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
           correctionTextsRedacted: correctionTexts.count,
           overtimeNotesCleared: overtimeNotes.count,
           ssoLinksRemoved: ssoLinks.count,
+          notificationsRemoved: notifications.count,
         },
         reason: "DSGVO Art. 17: Anonymisierung",
       });

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { SMTP_PORT } from "./e2e/helpers";
+import { CRON_SECRET, SMTP_PORT } from "./e2e/helpers";
 
 // End-to-end tests against a running production build and a real, seeded
 // PostgreSQL (#27). They change data, so run them against a fresh database:
@@ -48,6 +48,7 @@ export default defineConfig({
       // the SSO spec drives the app under that name and AUTH_URL matches it.
       AUTH_URL: `http://localhost:${PORT}`,
       SMTP_URL: `smtp://127.0.0.1:${SMTP_PORT}`,
+      CRON_SECRET,
       MAIL_FROM: "Zeiterfassung <no-reply@zeiterfassung.test>",
       AUTH_OIDC_ID: "e2e-client",
       AUTH_OIDC_SECRET: "e2e-secret",

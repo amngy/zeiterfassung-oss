@@ -48,6 +48,10 @@ sick leave, and produces payroll-ready exports. The user interface is German.
 - **E-Mail (optional)**: password reset for employees, invitations for new
   accounts, and notifications about approved or rejected requests and the leave
   notice. Off until an SMTP server is configured.
+- **Notifications**: an in-app inbox with a bell, fed by one event layer that
+  also drives the mails. Every person chooses per kind: in the app, by mail at
+  once or in a daily digest. Administrators can also follow any audited action.
+  Reminders and the digest run from a scheduled job.
 - **Leave account** per year with carry-over, year-end closing and the
   statutory leave notice as a PDF letter.
 - **Public holidays** computed per Bundesland and year. Nothing to import.
@@ -118,10 +122,32 @@ All configuration is read from environment variables.
 | `DEFAULT_BUNDESLAND` | no | Default holiday region, e.g. `NW`. Also editable in the app. |
 | `APP_TIMEZONE` | no | Timezone for day boundaries. Default `Europe/Berlin`. |
 | `SMTP_URL`, `MAIL_FROM` | no | Switch e-mail on (both needed, plus `AUTH_URL`, which every link in a mail uses). `SMTP_URL` is e.g. `smtp://user:pass@mail.example.com:587`, `MAIL_FROM` the sender, e.g. `Zeiterfassung <no-reply@firma.de>`. Without them there is no reset link, no invitation and no notification mail. |
+| `CRON_SECRET` | no | At least 32 characters. Switches on the scheduled job (reminders, daily digest) at `POST /api/cron/notifications`; see [Notifications](#notifications-schedule-optional). Without it the endpoint answers 404 and only the in-app inbox and immediate mails work. |
 | `CLIENT_IP_HEADER` | no | Header your reverse proxy *sets* to the client IP, used by the login throttle. Default `x-real-ip`; use `cf-connecting-ip` behind Cloudflare. |
 
 Working-time rules, break policy, holidays, retention and terminals are
 configured in the app under *Einstellungen*.
+
+### Notifications: schedule (optional)
+
+Every person has an inbox (the bell in the header) and chooses per kind of
+message whether it also comes by mail, at once or in a daily digest. The inbox
+and immediate mails need nothing more. **Reminders** (open time entry, Minijob
+recording deadline, requests waiting for a decision, remote clock-outs to
+review), **retry of failed mails** and the **daily digest** need something to
+call the job now and then:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$AUTH_URL/api/cron/notifications"
+```
+
+Set `CRON_SECRET` (at least 32 random characters) on the app and run that call
+about every 10 minutes. On Railway, add a second service with the cron schedule
+`*/10 * * * *` and the `curl` above as its start command, with `CRON_SECRET` and
+`AUTH_URL` referenced from the app service. Running it more often or twice at once is safe: reminders
+are deduplicated per day and the digest goes out once a day. *Einstellungen,
+Benachrichtigungen* shows when the job last ran, so a missing scheduler is
+visible.
 
 ### Single sign-on (optional)
 

@@ -228,6 +228,10 @@ leave notice („Hinweis erstellen“) with the PDF letter attached. Sick-leave
 absences (also „Kind krank“) never produce a mail, and no mail carries sick-leave
 details.
 
+**Mails of the notification layer.** The mails above are the "immediate" channel
+of the notifications described under Benachrichtigungen. Whether a kind is mailed,
+and when, is each person's own choice there.
+
 **Audit log.** `user.invite.sent`, `user.invite.accepted`,
 `user.password.reset.request` (self-service or by an admin) and
 `user.password.reset.self`.
@@ -237,6 +241,82 @@ agreement and list it in your Verarbeitungsverzeichnis. Mail travels through
 the provider and the recipients' mailboxes, so keep the mailbox of each account
 under the person's control (`SPF`/`DKIM` for the sender domain help against
 spoofed reset mails).
+
+## Benachrichtigungen
+
+One event layer feeds the in-app inbox, the immediate mails, the daily digest
+and the reminders. Text is rendered when it is shown, from the kind and the row it
+points at, never frozen at creation; a deleted or anonymised target shows a
+neutral line. The notification rows hold small facts only (a day, a year, a
+count), never free text such as notes, reasons or decision notes.
+
+**Inbox.** The bell in the header shows the unread count for every role (no
+polling, it updates with each page). `/benachrichtigungen` lists the 100 newest
+items, unread ones highlighted. Opening an item marks it read and goes to the page
+where the person acts; the link is always an internal path. „Alle als gelesen
+markieren“ and, for administrators, a filter by category. Items that ask for
+action (a new vacation, absence or correction request) resolve themselves for
+every administrator as soon as the request is approved, rejected or withdrawn
+(they are shown greyed as „erledigt“). The navigation badges stay.
+
+**Personal kinds** (to the person an action is about): absence decided
+(`absence.decided`), absence cancelled or entered or changed by an administrator
+(`absence.cancelled`, `absence.changed_by_admin`), correction decided
+(`correction.decided`), time entries changed, removed or backfilled by an
+administrator (`entry.changed_by_admin`, one item per person and action),
+leave account booked (`leave.booked`, in-app only by default), the leave notice
+(`leave.notice`, **mandatory**: always in the app and by mail, the employer must
+be able to show it was delivered) and the reminders `reminder.open_entry` and
+`reminder.minijob`. Nobody is told about their own action (an administrator who
+decides their own request gets nothing). Inactive and anonymised accounts get
+nothing.
+
+**Activity kinds** (administrators only): every audit action key (labels from the
+audit log, so they stay in one place), `punch` for clock events, and the admin
+reminders `reminder.request_overdue`, `reminder.remote_punch_review` and
+`reminder.minijob.admin`. They go to active administrators with a second factor,
+never to the one who caused the action. By default administrators get in-app item
+and immediate mail for new vacation and absence requests, correction requests,
+withdrawals and sick-leave records; everything else is off. `punch`, `sso.login`
+and other kinds that show individual behaviour carry a hint on the preferences
+page: using them to monitor staff may need the works council's agreement
+(§ 87 Abs. 1 Nr. 6 BetrVG).
+
+**Preferences** (`/konto/benachrichtigungen`). Per kind: in the app on or off, and
+mail off, immediately or in the daily digest. Employees see only the personal
+kinds, administrators also the activity kinds grouped by category with „Alle an“
+and „Alle aus“. Mandatory kinds are shown locked. The server enforces the same
+rules whatever is submitted: unknown kinds, activity kinds for employees and
+mandatory kinds are ignored. Mail choices are hidden while mail is off; the digest
+option is hidden (and a stored digest choice is treated as immediate) while the
+scheduled job is not set up. A kind with the inbox off and mail on keeps a hidden
+row so the mail can be sent, retried and digested.
+
+**Mail content.** Mails of sick-related kinds (`absence.sick.record`,
+`absence.admin.sick`, `absence.sicknote.confirm`, `absence.creditback`) and about
+absences of type SICK or CHILD_SICK say only „Neue Meldung in der Zeiterfassung“
+with a link, in single mails and in the digest alike. All links use `AUTH_URL`.
+
+**Scheduled job** (`POST /api/cron/notifications`, see README). It answers 404
+unless `CRON_SECRET` is set (at least 32 characters), checks
+`Authorization: Bearer …` in constant time, accepts only POST, is never cached and
+is the only route outside the session check besides the calendar feed and the
+read API. Each run: creates due reminders (open work entry from an earlier day or
+longer than the threshold, default 10 h; Minijob entries whose end is missing,
+MiLoG § 17; requests pending longer than N working days, default 3; unreviewed
+remote clock-outs), once per kind, target and day; retries mails that failed;
+sends the daily digest once the configured Berlin hour has been reached (default
+07:00), once per day; and prunes read items. It is safe to run twice at once.
+The thresholds, the digest hour and the time of the last run are under
+*Einstellungen, Benachrichtigungen*.
+
+**Retention.** Read items are deleted after 180 days. All items created before the
+retention cutoff go with the retention purge (Verwaltung, Aufbewahrung).
+Anonymising a person deletes their items and preferences and removes them as the
+originator of other people's items. The Art. 15 export lists a person's items and
+preferences.
+
+**Audit log.** `settings.notificationPolicy`.
 
 ## Leave account
 
