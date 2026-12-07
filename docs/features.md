@@ -192,7 +192,8 @@ deletes them.
 
 ## E-mail
 
-Mail is optional. It is on when `SMTP_URL`, `MAIL_FROM` and `AUTH_URL` are set (see
+Mail is optional. It is on when `SMTP_URL` (or the `MAIL_GRAPH_*` variables for
+Microsoft 365), `MAIL_FROM` and `AUTH_URL` are set (see
 `.env.example`), or when an administrator has set it up in the app (see below)
 and `AUTH_URL` is valid; otherwise the app behaves exactly as without it, the
 login page shows no „Passwort vergessen?“ link and „Mitarbeitende anlegen“
@@ -237,22 +238,26 @@ and when, is each person's own choice there.
 `user.password.reset.request` (self-service or by an admin) and
 `user.password.reset.self`.
 
-**Setting mail up in the app.** *Einstellungen → E-Mail* has a form for server,
+**Setting mail up in the app.** *Einstellungen → E-Mail* has a „Versandart“:
+SMTP, or Microsoft 365 (Graph) with tenant, application ID and a certificate or
+client secret (the page shows the certificate's thumbprint and expiry and warns
+30 days ahead). For SMTP the form takes server,
 port (25, 465, 587 or 2525), encryption (STARTTLS, TLS, or none for the internal
-network only), user, password and sender, a switch „E-Mail-Versand aktiv“ and
+network only), user, password and sender; both have a switch „E-Mail-Versand aktiv“ and
 the button „Testmail senden“. The test goes to the signed-in administrator's own
 address, uses the values currently in the form without saving them, and answers
-in plain categories (not reachable, timeout, TLS error, login refused, sender
-refused), never with the server's reply; five tests per ten minutes per
-administrator. The password is encrypted at rest, never shown again, and left
-unchanged when the field stays empty („Passwort entfernen“ deletes it). When
-`SMTP_URL` or `MAIL_FROM` is set, the environment wins as a whole: the tab shows
+in plain categories (not reachable, timeout, TLS error, login refused, missing Mail.Send
+permission, sender refused), never with the server's reply; five tests per ten minutes per
+administrator. The password or secret is encrypted at rest, never shown again, and left
+unchanged when the field stays empty (for SMTP „Passwort entfernen“ deletes it). When
+`SMTP_URL`, `MAIL_FROM` or a `MAIL_GRAPH_*` variable is set, the environment wins as a whole: the tab shows
 its values read-only and the stored settings are not used. If the key
 (`SETTINGS_ENCRYPTION_KEY`, otherwise derived from `AUTH_SECRET`) has changed,
 the tab says the password cannot be read and mail stays off until it is entered
 again. After every change the other active administrators get a short mail.
-The audit log has `settings.mail` (server, port, encryption, user, sender,
-whether the password changed, never the password) and `settings.mail.test`.
+The audit log has `settings.mail` (transport, server, port, encryption, user or
+tenant, application ID, credential type, sender, whether the password or secret
+changed, never the secret) and `settings.mail.test`.
 
 **Anmeldung.** *Einstellungen → Anmeldung* lists Microsoft Entra ID, Google
 Workspace and OIDC with status, tenant or domain or issuer, the callback URL to
@@ -261,7 +266,7 @@ register (with a copy button), the number of linked accounts, `AUTH_URL`
 `AUTH_TRUST_HOST` and the SSO session length. It is read-only and shows no
 secret; the policy „Passwort-Login nur für Administration“ is on this tab.
 
-**For operators.** The SMTP provider is a processor: sign a data processing
+**For operators.** The mail provider (SMTP provider or Microsoft 365) is a processor: sign a data processing
 agreement and list it in your Verarbeitungsverzeichnis. Mail travels through
 the provider and the recipients' mailboxes, so keep the mailbox of each account
 under the person's control (`SPF`/`DKIM` for the sender domain help against

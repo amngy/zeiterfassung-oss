@@ -362,11 +362,12 @@ berücksichtigen.
 
 ### 6.5 E-Mail-Versand
 
-Optional, eingeschaltet durch `SMTP_URL`, `MAIL_FROM` und `AUTH_URL` oder durch eine
+Optional, eingeschaltet durch `SMTP_URL` (oder `MAIL_GRAPH_*` für Microsoft 365),
+`MAIL_FROM` und `AUTH_URL` oder durch eine
 Administration unter Einstellungen → E-Mail (dann mit gültiger `AUTH_URL`; gesetzte
-Umgebungsvariablen haben Vorrang). Das SMTP-Passwort wird dabei verschlüsselt in
+Umgebungsvariablen haben Vorrang). Das SMTP-Passwort bzw. das Geheimnis für Microsoft 365 (Graph) wird dabei verschlüsselt in
 der Datenbank gespeichert und nie angezeigt; Änderungen werden im Protokoll vermerkt
-(`settings.mail`, ohne Passwort; `settings.mail.test` für Testmails) und den anderen
+(`settings.mail`, ohne Passwort und Geheimnis; `settings.mail.test` für Testmails) und den anderen
 Administrator:innen per Mail mitgeteilt. Versendet werden:
 Einladung neuer Konten und Link zum Zurücksetzen des Passworts (einmal
 verwendbar, 7 Tage bzw. 60 Minuten gültig, nur als Hash gespeichert),
@@ -376,7 +377,7 @@ Abwesenheiten wegen Krankheit lösen keine Mail aus. Der Versand erfolgt erst
 nach dem Speichern der Änderung; ein Fehler des Mailservers wird nur protokolliert
 und blockiert nichts. Einladung, Zurücksetzen und Setzen des Passworts über den
 Link werden im Protokoll vermerkt (`user.invite.sent`, `user.invite.accepted`,
-`user.password.reset.request`, `user.password.reset.self`). Der SMTP-Dienstleister
+`user.password.reset.request`, `user.password.reset.self`). Der E-Mail-Dienstleister (SMTP-Anbieter oder Microsoft 365)
 ist im Verarbeitungsverzeichnis als Auftragsverarbeiter zu führen.
 
 ## 7. Export zur Lohnabrechnung

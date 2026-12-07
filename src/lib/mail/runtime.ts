@@ -4,7 +4,8 @@ import {
   type ActiveMail,
   type MailResolution,
 } from "@/lib/mail/config";
-import { openMailPassword, readRawMailTransport } from "@/lib/mail/store";
+import { parseGraphCertificate } from "@/lib/mail/graph-cert";
+import { openMailSecret, readRawMailTransport } from "@/lib/mail/store";
 
 // The mail settings of this process. The environment is read on every call; the
 // database row only in app mode and at most every 30 seconds per instance. A
@@ -18,7 +19,19 @@ let cached: { at: number; value: MailResolution } | null = null;
 async function load(): Promise<MailResolution> {
   // Environment mode never touches the database: the stored row is not a fallback.
   const stored = envMailSet(process.env) ? null : await readRawMailTransport();
-  return resolveMailTransport(process.env, stored, openMailPassword);
+  return withUsableCertificate(resolveMailTransport(process.env, stored, openMailSecret));
+}
+
+/**
+ * A Graph certificate that cannot sign (expired, key does not match) switches
+ * mail off, so pages do not offer "Passwort vergessen" or invitations that
+ * would never arrive. Checked here because ./config stays free of node:crypto.
+ */
+function withUsableCertificate(resolution: MailResolution): MailResolution {
+  const t = resolution.config?.transport;
+  if (t?.kind !== "graph" || t.credential.type !== "certificate") return resolution;
+  if (parseGraphCertificate(t.credential.pem).ok) return resolution;
+  return { ...resolution, config: null, problem: "certificate" };
 }
 
 export async function getMailResolution(): Promise<MailResolution> {

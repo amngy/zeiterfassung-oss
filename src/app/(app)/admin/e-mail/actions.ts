@@ -7,19 +7,27 @@ import { BRAND } from "@/config/brand";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import {
+  mayReuseStoredGraphSecret,
   mayReuseStoredPassword,
+  normalizePem,
   parseMailConfig,
+  validateGraphTransport,
   validateMailTransport,
+  validGraphSecret,
   validPassword,
   type ActiveMail,
+  type GraphFields,
   type StoredMailTransport,
 } from "@/lib/mail/config";
+import { parseGraphCertificate } from "@/lib/mail/graph-cert";
 import { TARGET_MESSAGE } from "@/lib/mail/net-guard";
 import { clearMailConfigCache, getMailResolution } from "@/lib/mail/runtime";
 import { sendTestMail } from "@/lib/mail/send";
 import {
+  openGraphSecret,
   openMailPassword,
   readStoredMailTransport,
+  sealGraphSecret,
   sealMailPassword,
   writeStoredMailTransport,
 } from "@/lib/mail/store";
@@ -28,9 +36,10 @@ import { allowMailTest, MAIL_TEST_LABEL } from "@/lib/mail/test-result";
 import { notifyMailSettingsChanged } from "@/lib/notifications";
 import { requireActiveUser } from "@/lib/session";
 
-// The password and its ciphertext never leave this module: not into an audit
-// row, a log line, an error message or the returned state. The audit rows say
-// only WHETHER the password changed.
+// The password, the Graph secret (client secret or certificate PEM) and their
+// ciphertext never leave this module: not into an audit row, a log line, an
+// error message or the returned state. The audit rows say only WHETHER the
+// secret changed.
 
 export interface MailFormState {
   ok?: boolean;
@@ -42,6 +51,10 @@ const ENV_LOCKED = "Die E-Mail-Einstellungen sind durch Umgebungsvariablen festg
 const PASSWORD_FOR_NEW_HOST = "Der Server wurde geändert. Bitte das Passwort erneut eingeben.";
 const PASSWORD_UNREADABLE =
   "Das gespeicherte Passwort kann mit dem aktuellen Schlüssel nicht gelesen werden. Bitte neu eingeben.";
+const SECRET_CHANGED = "Mandant, Anwendung oder Anmeldeart wurde geändert. Bitte das Geheimnis erneut eingeben.";
+const SECRET_UNREADABLE =
+  "Das gespeicherte Geheimnis kann mit dem aktuellen Schlüssel nicht gelesen werden. Bitte neu eingeben.";
+const SECRET_MISSING = "Bitte das Geheimnis (Zertifikat oder Clientschlüssel) eingeben.";
 
 async function requireAdmin() {
   const admin = await requireActiveUser();
@@ -58,6 +71,60 @@ function fieldsOf(formData: FormData) {
     user: formData.get("user") ?? "",
     from: formData.get("from"),
   };
+}
+
+function graphFieldsOf(formData: FormData) {
+  return {
+    enabled: formData.get("enabled") === "on",
+    tenantId: formData.get("tenantId"),
+    clientId: formData.get("clientId"),
+    credential: formData.get("credential"),
+    from: formData.get("from"),
+  };
+}
+
+const isGraph = (formData: FormData) => formData.get("transport") === "graph";
+
+interface GraphSecret {
+  /** Plain secret or PEM; null when none is stored or it cannot be read. */
+  plain: string | null;
+  /** The stored ciphertext that stays when nothing new was typed. */
+  sealed: string | null;
+  /** Typed in the form just now. */
+  fresh: boolean;
+  unreadable: boolean;
+}
+
+/** The typed secret, or the stored one when tenant, application and credential type are unchanged. */
+function graphSecretFor(
+  d: GraphFields,
+  typed: string,
+  stored: StoredMailTransport | null,
+): { error: string } | GraphSecret {
+  if (typed !== "") {
+    if (!validGraphSecret(d.credential, typed)) {
+      return {
+        error:
+          d.credential === "certificate"
+            ? "Das Zertifikat ist ungültig. Erwartet werden ein privater Schlüssel und ein Zertifikat im PEM-Format."
+            : "Das Geheimnis ist ungültig (höchstens 512 Zeichen, ohne Zeilenumbruch).",
+      };
+    }
+    return { plain: d.credential === "certificate" ? normalizePem(typed) : typed, sealed: null, fresh: true, unreadable: false };
+  }
+  if (stored?.transport === "graph" && stored.secretEnc) {
+    if (!mayReuseStoredGraphSecret(stored, d)) return { error: SECRET_CHANGED };
+    const opened = openGraphSecret(stored.secretEnc);
+    return { plain: opened.ok ? opened.value : null, sealed: stored.secretEnc, fresh: false, unreadable: !opened.ok };
+  }
+  return { plain: null, sealed: null, fresh: false, unreadable: false };
+}
+
+/** The reason a certificate PEM cannot be used (expired, key mismatch, …), or null. */
+function certificateProblem(d: GraphFields, plain: string | null): string | null {
+  if (d.credential !== "certificate" || plain === null) return null;
+  const cert = parseGraphCertificate(plain);
+  return cert.ok ? null : cert.reason;
 }
 
 async function audit(
@@ -82,6 +149,7 @@ export async function saveMailSettingsAction(
   const admin = await requireAdmin();
   const resolution = await getMailResolution();
   if (resolution.mode === "env") return { error: ENV_LOCKED };
+  if (isGraph(formData)) return saveGraph(admin.id, resolution.appOrigin, formData);
 
   const parsed = validateMailTransport(fieldsOf(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
@@ -92,7 +160,7 @@ export async function saveMailSettingsAction(
     return { error: "Das Passwort ist ungültig (höchstens 256 Zeichen, ohne Zeilenumbruch)." };
   }
   const stored = await readStoredMailTransport();
-  const before = stored?.passwordEnc ?? null;
+  const before = stored?.transport === "smtp" ? stored.passwordEnc : null;
   // A password belongs to a user name; without one there is nothing to log in with.
   // The stored password only ever goes back to the server it was typed for.
   if (d.user && typed === "" && before && !mayReuseStoredPassword(stored, d.host)) return { error: PASSWORD_FOR_NEW_HOST };
@@ -106,10 +174,16 @@ export async function saveMailSettingsAction(
     if (passwordEnc && typed === "" && !openMailPassword(passwordEnc).ok) return { error: PASSWORD_UNREADABLE };
   }
 
-  const next: StoredMailTransport = { ...d, passwordEnc, ...(stored?.lastTest ? { lastTest: stored.lastTest } : {}) };
+  const next: StoredMailTransport = {
+    transport: "smtp",
+    ...d,
+    passwordEnc,
+    ...(stored?.lastTest ? { lastTest: stored.lastTest } : {}),
+  };
   await prisma.$transaction(async (tx) => {
     await writeStoredMailTransport(next, tx);
     await audit(tx, admin.id, "settings.mail", {
+      transport: "smtp",
       enabled: d.enabled,
       host: d.host,
       port: d.port,
@@ -124,6 +198,51 @@ export async function saveMailSettingsAction(
   return { ok: true, message: "E-Mail-Einstellungen gespeichert." };
 }
 
+/** The Graph half of the save. Switching the kind drops the other kind's fields. */
+async function saveGraph(adminId: string, appOrigin: string | null, formData: FormData): Promise<MailFormState> {
+  const parsed = validateGraphTransport(graphFieldsOf(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  const d = parsed.data;
+
+  const stored = await readStoredMailTransport();
+  const secret = graphSecretFor(d, String(formData.get("secret") ?? ""), stored);
+  if ("error" in secret) return { error: secret.error };
+  const problem = secret.fresh || d.enabled ? certificateProblem(d, secret.plain) : null;
+  if (problem) return { error: problem };
+
+  if (d.enabled) {
+    if (!appOrigin) {
+      return { error: "AUTH_URL fehlt oder ist ungültig. Ohne sie kann der E-Mail-Versand nicht eingeschaltet werden." };
+    }
+    if (secret.unreadable) return { error: SECRET_UNREADABLE };
+    if (!secret.fresh && !secret.sealed) return { error: SECRET_MISSING };
+  }
+
+  const before = stored?.transport === "graph" ? stored.secretEnc : null;
+  const secretEnc = secret.fresh ? sealGraphSecret(secret.plain!) : secret.sealed;
+  const next: StoredMailTransport = {
+    transport: "graph",
+    ...d,
+    secretEnc,
+    ...(stored?.lastTest ? { lastTest: stored.lastTest } : {}),
+  };
+  await prisma.$transaction(async (tx) => {
+    await writeStoredMailTransport(next, tx);
+    await audit(tx, adminId, "settings.mail", {
+      transport: "graph",
+      enabled: d.enabled,
+      tenantId: d.tenantId,
+      clientId: d.clientId,
+      credential: d.credential,
+      from: d.from,
+      secretChanged: secretEnc !== before,
+    });
+  });
+  refresh();
+  after(() => notifyMailSettingsChanged(adminId));
+  return { ok: true, message: "E-Mail-Einstellungen gespeichert." };
+}
+
 /** Remove the stored password (a server without login). */
 export async function removeMailPasswordAction(
   _prev: MailFormState | undefined,
@@ -132,11 +251,12 @@ export async function removeMailPasswordAction(
   const admin = await requireAdmin();
   if ((await getMailResolution()).mode === "env") return { error: ENV_LOCKED };
   const stored = await readStoredMailTransport();
-  if (!stored?.passwordEnc) return { error: "Es ist kein Passwort gespeichert." };
+  if (stored?.transport !== "smtp" || !stored.passwordEnc) return { error: "Es ist kein Passwort gespeichert." };
 
   await prisma.$transaction(async (tx) => {
     await writeStoredMailTransport({ ...stored, passwordEnc: null }, tx);
     await audit(tx, admin.id, "settings.mail", {
+      transport: "smtp",
       enabled: stored.enabled,
       host: stored.host,
       port: stored.port,
@@ -169,9 +289,30 @@ export async function testMailSettingsAction(
   if (resolution.mode === "env") {
     // AUTH_URL is not needed to send one message.
     const env = parseMailConfig({ ...process.env, AUTH_URL: "http://localhost" });
-    if (!env) return { error: "SMTP_URL oder MAIL_FROM fehlt oder ist ungültig." };
-    config = { transport: { kind: "url", url: env.smtpUrl }, from: env.from };
-    detail = { mode: "env" };
+    if (!env) return { error: "Die Umgebungsvariablen für den E-Mail-Versand fehlen oder sind ungültig." };
+    if (env.transport.kind === "graph" && env.transport.credential.type === "certificate") {
+      const cert = parseGraphCertificate(env.transport.credential.pem);
+      if (!cert.ok) return { error: cert.reason };
+    }
+    config = { transport: env.transport, from: env.from };
+    detail = { mode: "env", transport: env.transport.kind === "graph" ? "graph" : "smtp" };
+  } else if (isGraph(formData)) {
+    const parsed = validateGraphTransport(graphFieldsOf(formData));
+    if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+    const d = parsed.data;
+    stored = await readStoredMailTransport();
+    const secret = graphSecretFor(d, String(formData.get("secret") ?? ""), stored);
+    if ("error" in secret) return { error: secret.error };
+    if (secret.unreadable) return { error: SECRET_UNREADABLE };
+    if (secret.plain === null) return { error: SECRET_MISSING };
+    const problem = certificateProblem(d, secret.plain);
+    if (problem) return { error: problem };
+    const credential =
+      d.credential === "secret"
+        ? ({ type: "secret", secret: secret.plain } as const)
+        : ({ type: "certificate", pem: secret.plain } as const);
+    config = { transport: { kind: "graph", tenantId: d.tenantId, clientId: d.clientId, credential }, from: d.from };
+    detail = { mode: "app", transport: "graph", tenantId: d.tenantId, clientId: d.clientId, credential: d.credential };
   } else {
     const parsed = validateMailTransport(fieldsOf(formData));
     if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
@@ -182,7 +323,7 @@ export async function testMailSettingsAction(
     if (d.user && typed !== "") {
       if (!validPassword(typed)) return { error: "Das Passwort ist ungültig." };
       password = typed;
-    } else if (d.user && stored?.passwordEnc) {
+    } else if (d.user && stored?.transport === "smtp" && stored.passwordEnc) {
       if (!mayReuseStoredPassword(stored, d.host)) return { error: PASSWORD_FOR_NEW_HOST };
       const opened = openMailPassword(stored.passwordEnc);
       if (!opened.ok) return { error: PASSWORD_UNREADABLE };
@@ -192,7 +333,7 @@ export async function testMailSettingsAction(
       transport: { kind: "fields", host: d.host, port: d.port, security: d.security, user: d.user, password },
       from: d.from,
     };
-    detail = { mode: "app", host: d.host, port: d.port, security: d.security };
+    detail = { mode: "app", transport: "smtp", host: d.host, port: d.port, security: d.security };
   }
 
   if (!allowMailTest(admin.id)) {

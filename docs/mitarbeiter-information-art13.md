@@ -71,7 +71,7 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
   (einmal verwendbar, 60 Minuten bzw. 7 Tage gültig), die Entscheidung über Ihre
   Urlaubs- und Korrekturanträge mit Zeitraum und ggf. einer Anmerkung der
   Verwaltung sowie das Hinweisschreiben zum Resturlaub. Krankheitsangaben
-  versenden wir nicht per E-Mail. Der Versand läuft über [SMTP-Anbieter], mit dem
+  versenden wir nicht per E-Mail. Der Versand läuft über [E-Mail-Dienst: SMTP-Anbieter oder Microsoft 365], mit dem
   ein Auftragsverarbeitungsvertrag besteht.
 - **Benachrichtigungen:** In der Anwendung erhalten Sie Meldungen („Glocke“) zu
   Entscheidungen über Ihre Anträge, zu Änderungen, die die Verwaltung an Ihren

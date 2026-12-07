@@ -47,8 +47,8 @@ sick leave, and produces payroll-ready exports. The user interface is German.
   API. They show who is absent and for how long, never why.
 - **E-Mail (optional)**: password reset for employees, invitations for new
   accounts, and notifications about approved or rejected requests and the leave
-  notice. Off until an SMTP server is configured, in the admin area or through
-  environment variables.
+  notice. Off until an SMTP server or Microsoft 365 is configured, in the admin
+  area or through environment variables.
 - **Notifications**: an in-app inbox with a bell, fed by one event layer that
   also drives the mails. Every person chooses per kind: in the app, by mail at
   once or in a daily digest. Administrators can also follow any audited action.
@@ -123,8 +123,9 @@ All configuration is read from environment variables.
 | `DEFAULT_BUNDESLAND` | no | Default holiday region, e.g. `NW`. Also editable in the app. |
 | `APP_TIMEZONE` | no | Timezone for day boundaries. Default `Europe/Berlin`. |
 | `SMTP_URL`, `MAIL_FROM` | no | Switch e-mail on (both needed, plus `AUTH_URL`, which every link in a mail uses). `SMTP_URL` is e.g. `smtp://user:pass@mail.example.com:587`, `MAIL_FROM` the sender, e.g. `Zeiterfassung <no-reply@firma.de>`. Without them there is no reset link, no invitation and no notification mail. |
+| `MAIL_GRAPH_TENANT_ID`, `MAIL_GRAPH_CLIENT_ID`, `MAIL_GRAPH_CLIENT_SECRET` or `MAIL_GRAPH_CERTIFICATE` | no | Send e-mail through Microsoft Graph instead of SMTP (with `MAIL_FROM` and `AUTH_URL`): tenant (GUID or domain), application (client) ID, and exactly one of a client secret or a certificate (PEM with the private key and the certificate, real newlines or `\n`). `SMTP_URL` and `MAIL_GRAPH_*` exclude each other; see [Microsoft 365 (Graph)](#microsoft-365-graph). |
 | `CRON_SECRET` | no | At least 32 characters. Switches on the scheduled job (reminders, daily digest) at `POST /api/cron/notifications`; see [Notifications](#notifications-schedule-optional). Without it the endpoint answers 404 and only the in-app inbox and immediate mails work. |
-| `SETTINGS_ENCRYPTION_KEY` | no | Key for the SMTP password saved in the admin area: base64, at least 32 bytes (`openssl rand -base64 32`). Without it the key is derived from `AUTH_SECRET`, so changing `AUTH_SECRET` means entering the SMTP password again. A malformed value stops the server at start-up. |
+| `SETTINGS_ENCRYPTION_KEY` | no | Key for the SMTP password or Graph secret saved in the admin area: base64, at least 32 bytes (`openssl rand -base64 32`). Without it the key is derived from `AUTH_SECRET`, so changing `AUTH_SECRET` means entering the SMTP password or Graph secret again. A malformed value stops the server at start-up. |
 | `SMTP_ALLOW_LOCAL` | no | `true` lets the admin form use a mail server on the same machine (loopback). Off by default; set by the e2e run. Link-local and cloud metadata addresses are never allowed. |
 | `CLIENT_IP_HEADER` | no | Header your reverse proxy *sets* to the client IP, used by the login throttle. Default `x-real-ip`; use `cf-connecting-ip` behind Cloudflare. |
 
@@ -135,13 +136,15 @@ configured in the app under *Einstellungen*.
 
 There are two ways to switch e-mail on, and the environment always wins:
 
-- **Environment variables** (`SMTP_URL`, `MAIL_FROM`, `AUTH_URL`): the usual
-  choice for open source deployments. As soon as `SMTP_URL` or `MAIL_FROM` is
-  set, the whole mail setup comes from the environment and the tab
+- **Environment variables** (`SMTP_URL` or `MAIL_GRAPH_*`, `MAIL_FROM`,
+  `AUTH_URL`): the usual choice for open source deployments. As soon as
+  `SMTP_URL`, `MAIL_FROM` or any `MAIL_GRAPH_*` is set, the whole mail setup
+  comes from the environment and the tab
   *Einstellungen → E-Mail* shows it read-only (it never mixes in values saved in
   the app, even if the environment is incomplete).
-- **In the app**: with neither variable set, an administrator enters server,
-  port, encryption, user, password and sender under *Einstellungen → E-Mail*
+- **In the app**: with none of them set, an administrator picks SMTP or
+  Microsoft 365 (Graph) and enters server, port, encryption, user, password and
+  sender (or the Graph fields) under *Einstellungen → E-Mail*
   and can send a test mail to their own address first. `AUTH_URL` is still
   required, because every link in a mail uses it. The password is stored
   encrypted (AES-256-GCM) and is never shown again. The other administrators
@@ -149,6 +152,34 @@ There are two ways to switch e-mail on, and the environment always wins:
   587 and 2525; the host name is resolved first and the connection goes to the
   checked address. Loopback needs `SMTP_ALLOW_LOCAL=true`; link-local and
   metadata addresses are always refused.
+
+#### Microsoft 365 (Graph)
+
+Exchange Online switches SMTP AUTH with a password off by default at the end of
+2026, so Microsoft 365 tenants should send through Graph (app-only `sendMail`).
+It needs no mailbox password and works with a shared mailbox as sender.
+
+1. Use an app registration in the tenant. The one used for single sign-on works
+   if you copy its tenant and application ID; a separate one keeps the mail
+   permission apart.
+2. Allow it to send as the sender mailbox only: in Exchange Online, assign the
+   role *Application Mail.Send* to the app, scoped to that mailbox
+   ([RBAC for Applications](https://learn.microsoft.com/exchange/permissions-exo/application-rbac)).
+   Do not also grant **Mail.Send** with admin consent in Entra: that grant
+   covers every mailbox in the tenant.
+3. Certificate (recommended; needed where new client secrets are blocked):
+
+   ```bash
+   openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 730 -subj "/CN=Zeiterfassung Mail"
+   ```
+
+   Upload `cert.pem` to the app registration. Put key and certificate together
+   (`cat key.pem cert.pem`) into `MAIL_GRAPH_CERTIFICATE` or the form field. The
+   key must be RSA and unencrypted. *Einstellungen → E-Mail* shows the
+   certificate's SHA-1 thumbprint and expiry date and warns 30 days before it
+   ends. Alternatively use a client secret (`MAIL_GRAPH_CLIENT_SECRET`).
+4. Set `MAIL_FROM` to the sender mailbox, e.g.
+   `Zeiterfassung <no-reply@firma.de>`, and send a test mail.
 
 *Einstellungen → Anmeldung* shows how single sign-on is set up (providers, the
 callback URLs to register, `AUTH_URL`). It is read-only: single sign-on is still
@@ -339,10 +370,11 @@ pg_restore --no-owner --clean --if-exists --dbname "$DATABASE_URL" zeiterfassung
 Schedule the dump (a daily cron job, for example), store the file encrypted
 somewhere durable, and test a restore from time to time.
 
-A dump holds the SMTP password saved in the admin area only as ciphertext. After
-a restore on another host, set the same `SETTINGS_ENCRYPTION_KEY` (or the same
-`AUTH_SECRET` if you have no dedicated key), or enter the SMTP password again;
-*Einstellungen → E-Mail* tells you when the stored password cannot be read.
+A dump holds the SMTP password or Graph secret saved in the admin area only as
+ciphertext. After a restore on another host, set the same
+`SETTINGS_ENCRYPTION_KEY` (or the same `AUTH_SECRET` if you have no dedicated
+key), or enter the password or secret again; *Einstellungen → E-Mail* tells you
+when the stored one cannot be read.
 
 ## Security
 
