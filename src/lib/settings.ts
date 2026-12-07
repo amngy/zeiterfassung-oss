@@ -240,7 +240,12 @@ export function ratingOn(versions: RatingVersions, dayKey: string): RatingSettin
  * onto the defaults. The rating settings are the versions in force TODAY.
  */
 export async function getAppSettings(): Promise<AppSettings> {
-  const [rows, versions] = await Promise.all([prisma.setting.findMany(), getRatingVersions()]);
+  // The "mailTransport" row holds the sealed SMTP password. It is not read here at
+  // all, so it can never reach a page or a client component through the settings.
+  const [rows, versions] = await Promise.all([
+    prisma.setting.findMany({ where: { key: { not: "mailTransport" } } }),
+    getRatingVersions(),
+  ]);
   const result: AppSettings = structuredClone(DEFAULT_SETTINGS);
   const mutable = result as unknown as Record<string, unknown>;
   for (const row of rows) {

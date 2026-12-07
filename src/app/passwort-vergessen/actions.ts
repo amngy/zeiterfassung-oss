@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { requestPasswordReset } from "@/lib/account-tokens";
 import { clientIp } from "@/lib/auth-throttle";
-import { mailEnabled } from "@/lib/mail/config";
+import { mailEnabled } from "@/lib/mail/runtime";
 
 export interface ForgotState {
   error?: string;
@@ -19,7 +19,7 @@ export interface ForgotState {
  * tell either.
  */
 export async function requestResetAction(_prev: ForgotState | undefined, formData: FormData): Promise<ForgotState> {
-  if (!mailEnabled()) {
+  if (!(await mailEnabled())) {
     return { error: "Das Zurücksetzen per E-Mail ist nicht eingerichtet. Bitte wenden Sie sich an Ihre Administration." };
   }
   const parsed = z.email().safeParse(String(formData.get("email") ?? "").trim());

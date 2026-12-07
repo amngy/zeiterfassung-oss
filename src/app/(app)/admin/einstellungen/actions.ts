@@ -259,6 +259,7 @@ export async function saveSsoPolicyAction(
     await audit(tx, admin.id, "settings.ssoPolicy", parsed.data);
   });
   refresh();
+  revalidatePath("/admin/anmeldung");
   return { section: "ssoPolicy", ok: true, message: "Anmelde-Einstellungen gespeichert." };
 }
 

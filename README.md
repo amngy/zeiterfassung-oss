@@ -47,7 +47,8 @@ sick leave, and produces payroll-ready exports. The user interface is German.
   API. They show who is absent and for how long, never why.
 - **E-Mail (optional)**: password reset for employees, invitations for new
   accounts, and notifications about approved or rejected requests and the leave
-  notice. Off until an SMTP server is configured.
+  notice. Off until an SMTP server is configured, in the admin area or through
+  environment variables.
 - **Notifications**: an in-app inbox with a bell, fed by one event layer that
   also drives the mails. Every person chooses per kind: in the app, by mail at
   once or in a daily digest. Administrators can also follow any audited action.
@@ -123,10 +124,35 @@ All configuration is read from environment variables.
 | `APP_TIMEZONE` | no | Timezone for day boundaries. Default `Europe/Berlin`. |
 | `SMTP_URL`, `MAIL_FROM` | no | Switch e-mail on (both needed, plus `AUTH_URL`, which every link in a mail uses). `SMTP_URL` is e.g. `smtp://user:pass@mail.example.com:587`, `MAIL_FROM` the sender, e.g. `Zeiterfassung <no-reply@firma.de>`. Without them there is no reset link, no invitation and no notification mail. |
 | `CRON_SECRET` | no | At least 32 characters. Switches on the scheduled job (reminders, daily digest) at `POST /api/cron/notifications`; see [Notifications](#notifications-schedule-optional). Without it the endpoint answers 404 and only the in-app inbox and immediate mails work. |
+| `SETTINGS_ENCRYPTION_KEY` | no | Key for the SMTP password saved in the admin area: base64, at least 32 bytes (`openssl rand -base64 32`). Without it the key is derived from `AUTH_SECRET`, so changing `AUTH_SECRET` means entering the SMTP password again. A malformed value stops the server at start-up. |
+| `SMTP_ALLOW_LOCAL` | no | `true` lets the admin form use a mail server on the same machine (loopback). Off by default; set by the e2e run. Link-local and cloud metadata addresses are never allowed. |
 | `CLIENT_IP_HEADER` | no | Header your reverse proxy *sets* to the client IP, used by the login throttle. Default `x-real-ip`; use `cf-connecting-ip` behind Cloudflare. |
 
 Working-time rules, break policy, holidays, retention and terminals are
 configured in the app under *Einstellungen*.
+
+### E-mail
+
+There are two ways to switch e-mail on, and the environment always wins:
+
+- **Environment variables** (`SMTP_URL`, `MAIL_FROM`, `AUTH_URL`): the usual
+  choice for open source deployments. As soon as `SMTP_URL` or `MAIL_FROM` is
+  set, the whole mail setup comes from the environment and the tab
+  *Einstellungen → E-Mail* shows it read-only (it never mixes in values saved in
+  the app, even if the environment is incomplete).
+- **In the app**: with neither variable set, an administrator enters server,
+  port, encryption, user, password and sender under *Einstellungen → E-Mail*
+  and can send a test mail to their own address first. `AUTH_URL` is still
+  required, because every link in a mail uses it. The password is stored
+  encrypted (AES-256-GCM) and is never shown again. The other administrators
+  get a short mail whenever the settings change. Ports are limited to 25, 465,
+  587 and 2525; the host name is resolved first and the connection goes to the
+  checked address. Loopback needs `SMTP_ALLOW_LOCAL=true`; link-local and
+  metadata addresses are always refused.
+
+*Einstellungen → Anmeldung* shows how single sign-on is set up (providers, the
+callback URLs to register, `AUTH_URL`). It is read-only: single sign-on is still
+configured through the environment, below.
 
 ### Notifications: schedule (optional)
 
@@ -313,6 +339,11 @@ pg_restore --no-owner --clean --if-exists --dbname "$DATABASE_URL" zeiterfassung
 Schedule the dump (a daily cron job, for example), store the file encrypted
 somewhere durable, and test a restore from time to time.
 
+A dump holds the SMTP password saved in the admin area only as ciphertext. After
+a restore on another host, set the same `SETTINGS_ENCRYPTION_KEY` (or the same
+`AUTH_SECRET` if you have no dedicated key), or enter the SMTP password again;
+*Einstellungen → E-Mail* tells you when the stored password cannot be read.
+
 ## Security
 
 To report a vulnerability, follow [SECURITY.md](SECURITY.md). Please do not
@@ -464,6 +495,11 @@ The e2e run starts the app with e-mail switched on (`SMTP_URL` and `MAIL_FROM`
 set by `playwright.config.ts`) and one spec plays the mail server with a small
 in-process SMTP sink (port 3125, `E2E_SMTP_PORT` to change it). Until that spec
 runs, mails of earlier specs find no server; that is logged and harmless.
+
+It also starts a second app on port 3126 (`E2E_APP_PORT`) without `SMTP_URL` and
+`MAIL_FROM` and with `SMTP_ALLOW_LOCAL=true`, on the same database. The spec
+`e2e/16-mail-settings.spec.ts` sets mail up in the form there, against a sink on
+port 2525 (`E2E_APP_MAIL_PORT`, one of the ports the form accepts).
 
 CI runs both suites on every pull request.
 

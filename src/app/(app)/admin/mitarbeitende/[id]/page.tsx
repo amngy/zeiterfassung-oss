@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { InfoHint } from "@/components/ui/info-hint";
-import { mailEnabled } from "@/lib/mail/config";
+import { mailEnabled } from "@/lib/mail/runtime";
 import { ProfileForm, ScheduleForm, ResetPasswordForm, SendAccountLinkForm, KioskPinForm } from "../forms";
 import {
   toggleActiveAction,
@@ -73,6 +73,7 @@ export default async function AdminEmployeeDetailPage({
 
   const now = new Date();
   const todayKey = berlinDayKey(now);
+  const mailOn = await mailEnabled();
   // Schedules arrive newest first, so the first one already in force is the one
   // that applies today; every older row only covers its own past period.
   const currentScheduleId = user.schedules.find((s) => s.effectiveFrom <= todayKey)?.id;
@@ -405,7 +406,7 @@ export default async function AdminEmployeeDetailPage({
         </CardHeader>
         <CardContent>
           <ResetPasswordForm userId={user.id} />
-          {mailEnabled() && user.active && !user.anonymizedAt && (
+          {mailOn && user.active && !user.anonymizedAt && (
             <div className="mt-5 border-t border-black/[0.06] pt-5">
               <SendAccountLinkForm userId={user.id} hasPassword={user.hasPassword} />
             </div>

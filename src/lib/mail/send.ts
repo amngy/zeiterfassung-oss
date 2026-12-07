@@ -1,5 +1,10 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import { mailConfig } from "@/lib/mail/config";
+import { createHash } from "node:crypto";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import { appTransportOptions, type ActiveMail } from "@/lib/mail/config";
+import { checkSmtpTarget } from "@/lib/mail/net-guard";
+import { getMailConfig } from "@/lib/mail/runtime";
+import { classifyMailError, type MailTestResult } from "@/lib/mail/test-result";
 
 // The one place that talks SMTP. `sendMail` never throws: a dead or slow mail
 // server must not turn an approval or a password change into an error. Callers
@@ -13,25 +18,53 @@ export interface OutgoingMail {
   attachments?: { filename: string; content: Uint8Array; contentType: string }[];
 }
 
-let cached: { url: string; transport: Transporter } | null = null;
+const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };
 
-function transportFor(smtpUrl: string): Transporter {
-  if (cached?.url === smtpUrl) return cached.transport;
-  const transport = nodemailer.createTransport(smtpUrl, {
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 20_000,
-  });
-  cached = { url: smtpUrl, transport };
+let cached: { key: string; transport: Transporter } | null = null;
+
+function cachedTransport(key: string, create: () => Transporter): Transporter {
+  const hash = createHash("sha256").update(key).digest("hex");
+  if (cached?.key === hash) return cached.transport;
+  const transport = create();
+  cached = { key: hash, transport };
   return transport;
+}
+
+type Built = { ok: true; transport: Transporter } | { ok: false; result: MailTestResult };
+
+/**
+ * The environment's SMTP_URL is used as is (operator-controlled, opportunistic
+ * STARTTLS). An admin-entered host is resolved and checked first, and the
+ * connection goes to the checked IP.
+ */
+async function transportFor(config: Pick<ActiveMail, "transport">): Promise<Built> {
+  const t = config.transport;
+  if (t.kind === "url") {
+    return { ok: true, transport: cachedTransport(t.url, () => nodemailer.createTransport(t.url, TIMEOUTS)) };
+  }
+  const target = await checkSmtpTarget(t.host, t.security);
+  if (!target.ok) return { ok: false, result: target.problem === "dns" ? "unreachable" : target.problem };
+  const options: SMTPTransport.Options = { ...appTransportOptions(t, target.ip), ...TIMEOUTS };
+  return { ok: true, transport: cachedTransport(JSON.stringify(options), () => nodemailer.createTransport(options)) };
+}
+
+/** Codes only: the error message can contain the recipient or server reply. */
+function logFailure(e: unknown): void {
+  const err = e as { code?: string; responseCode?: number; command?: string };
+  console.error("mail: sending failed", err.code ?? "", err.responseCode ?? "", err.command ?? "");
 }
 
 /** True when the server accepted the message; false when mail is off or sending failed. */
 export async function sendMail(mail: OutgoingMail): Promise<boolean> {
-  const config = mailConfig();
-  if (!config) return false;
   try {
-    await transportFor(config.smtpUrl).sendMail({
+    const config = await getMailConfig();
+    if (!config) return false;
+    const built = await transportFor(config);
+    if (!built.ok) {
+      console.error("mail: server address refused", built.result);
+      return false;
+    }
+    await built.transport.sendMail({
       from: config.from,
       to: mail.to,
       subject: mail.subject,
@@ -44,9 +77,26 @@ export async function sendMail(mail: OutgoingMail): Promise<boolean> {
     });
     return true;
   } catch (e) {
-    // Codes only: the error message can contain the recipient or server reply.
-    const err = e as { code?: string; responseCode?: number; command?: string };
-    console.error("mail: sending failed", err.code ?? "", err.responseCode ?? "", err.command ?? "");
+    logFailure(e);
     return false;
+  }
+}
+
+/**
+ * Sends one message with the given settings (the admin form's current values
+ * or the environment's) and says in a category how it went. Never throws.
+ */
+export async function sendTestMail(
+  config: Pick<ActiveMail, "transport" | "from">,
+  mail: { to: string; subject: string; text: string },
+): Promise<MailTestResult> {
+  try {
+    const built = await transportFor(config);
+    if (!built.ok) return built.result;
+    await built.transport.sendMail({ from: config.from, ...mail });
+    return "sent";
+  } catch (e) {
+    logFailure(e);
+    return classifyMailError(e);
   }
 }

@@ -1,9 +1,9 @@
 // The notification layer's view of the mail and cron environment. Everything
-// it needs from @/lib/mail/config goes through here.
+// it needs from @/lib/mail/runtime goes through here.
 
-import { mailEnabled, mailLinkOrigin } from "@/lib/mail/config";
+import { mailEnabled, mailLinkOrigin } from "@/lib/mail/runtime";
 
-// Async on purpose: the mail settings may come from the database later.
+// Async: the mail settings may come from the database (Einstellungen, E-Mail).
 export async function mailOn(): Promise<boolean> {
   return mailEnabled();
 }

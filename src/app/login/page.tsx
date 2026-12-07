@@ -3,7 +3,7 @@ import { ShieldCheck, Clock3, CalendarDays } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BRAND } from "@/config/brand";
 import { safeInternalPath } from "@/lib/safe-redirect";
-import { mailEnabled } from "@/lib/mail/config";
+import { mailEnabled } from "@/lib/mail/runtime";
 import { LoginForm } from "./login-form";
 import { SsoButtons } from "./sso-buttons";
 
@@ -20,6 +20,7 @@ export default async function LoginPage({
   // Auth.js sends every failed SSO sign-in here (`sso`), and an identity
   // provider's own errors as another value. All of them get the same generic
   // text: the reason is never shown, it is in the audit trail.
+  const mailOn = await mailEnabled();
   const ssoFailed = typeof error === "string" && error !== "";
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
@@ -97,7 +98,7 @@ export default async function LoginPage({
 
           <LoginForm next={next} />
 
-          {mailEnabled() && (
+          {mailOn && (
             <p className="mt-4 text-center text-sm">
               <a href="/passwort-vergessen" className="text-teal underline underline-offset-2">
                 Passwort vergessen?

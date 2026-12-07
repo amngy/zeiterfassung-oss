@@ -30,6 +30,8 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
 /** Einstellungen and the set-up-once pages folded under it. */
 export const SETTINGS_TABS: SectionTab[] = [
   { href: "/admin/einstellungen", label: "Allgemein" },
+  { href: "/admin/e-mail", label: "E-Mail" },
+  { href: "/admin/anmeldung", label: "Anmeldung" },
   { href: "/admin/feiertage", label: "Feiertage" },
   { href: "/admin/terminals", label: "Terminals" },
   { href: "/admin/api-zugaenge", label: "API-Zugänge" },
