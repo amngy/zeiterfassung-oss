@@ -117,14 +117,24 @@ test("an admin's choice for digest holds back the immediate mail, the cron run s
   await employee.goto("/konto/benachrichtigungen");
   await expect(employee.getByText("Antrag auf Urlaub oder Abwesenheit entschieden")).toBeVisible();
   await expect(employee.getByText("Urlaub beantragt")).toHaveCount(0);
+  await expect(employee.getByRole("region", { name: "Meldungen für die Verwaltung" })).toHaveCount(0);
   await expect(employee.getByLabel("Hinweis auf Resturlaub: in der App")).toBeDisabled();
 
   await admin.goto("/konto/benachrichtigungen");
-  const select = admin.getByLabel("Urlaub beantragt: per E-Mail");
+  const own = admin.getByRole("region", { name: "Meine Meldungen" });
+  const adminPart = admin.getByRole("region", { name: "Meldungen für die Verwaltung" });
+  await expect(own.getByText("Urlaub beantragt")).toHaveCount(0);
+  await expect(adminPart.getByText("Antrag auf Urlaub oder Abwesenheit entschieden")).toHaveCount(0);
+  // Saving the admin part leaves the own part alone (and the other way round).
+  await own.getByLabel("Urlaubskonto von der Verwaltung gebucht: in der App").uncheck();
+  await own.getByRole("button", { name: "Speichern" }).click();
+  await expect(own.getByText("Gespeichert.")).toBeVisible();
+  const select = adminPart.getByLabel("Urlaub beantragt: per E-Mail");
   await select.selectOption("DIGEST");
-  await admin.getByRole("button", { name: "Speichern" }).click();
-  await expect(admin.getByText("Gespeichert.")).toBeVisible();
+  await adminPart.getByRole("button", { name: "Speichern" }).click();
+  await expect(adminPart.getByText("Gespeichert.")).toBeVisible();
   await admin.reload();
+  await expect(admin.getByLabel("Urlaubskonto von der Verwaltung gebucht: in der App")).not.toBeChecked();
   await expect(admin.getByLabel("Urlaub beantragt: per E-Mail")).toHaveValue("DIGEST");
 
   // The digest goes out from any hour on.
@@ -171,9 +181,12 @@ test("an admin's choice for digest holds back the immediate mail, the cron run s
 
   // Tidy up: back to the defaults, and the request withdrawn.
   await admin.goto("/konto/benachrichtigungen");
-  await admin.getByLabel("Urlaub beantragt: per E-Mail").selectOption("IMMEDIATE");
-  await admin.getByRole("button", { name: "Speichern" }).click();
-  await expect(admin.getByText("Gespeichert.")).toBeVisible();
+  await adminPart.getByLabel("Urlaub beantragt: per E-Mail").selectOption("IMMEDIATE");
+  await adminPart.getByRole("button", { name: "Speichern" }).click();
+  await expect(adminPart.getByText("Gespeichert.")).toBeVisible();
+  await own.getByLabel("Urlaubskonto von der Verwaltung gebucht: in der App").check();
+  await own.getByRole("button", { name: "Speichern" }).click();
+  await expect(own.getByText("Gespeichert.")).toBeVisible();
   await admin.goto("/admin/benachrichtigungen");
   await admin.locator("#np-digest").fill("7");
   await admin.getByRole("button", { name: "Speichern" }).click();

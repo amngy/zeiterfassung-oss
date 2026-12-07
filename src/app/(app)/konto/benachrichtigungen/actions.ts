@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireActiveUser } from "@/lib/session";
-import { kindsFor } from "@/lib/notify/catalogue";
+import { kindsInSection, type PreferenceSection } from "@/lib/notify/catalogue";
 import { preferencesOf, savePreferences } from "@/lib/notify/preferences";
 
 export interface PreferencesState {
@@ -11,16 +11,20 @@ export interface PreferencesState {
 }
 
 /**
- * Save the caller's own choices. The kinds come from the catalogue for the
- * caller's current role, never from the form: a field for another kind (an
- * admin-only one, a mandatory one) is ignored.
+ * Save the caller's choices for one part of the page. The kinds come from the
+ * catalogue for that part and the caller's current role, never from the form:
+ * a field for another kind (an admin-only one, a mandatory one) is ignored,
+ * and an employee has no admin part to save.
  */
 export async function savePreferencesAction(
   _prev: PreferencesState | undefined,
   formData: FormData,
 ): Promise<PreferencesState> {
   const user = await requireActiveUser();
-  const kinds = kindsFor(user.role).filter((k) => !k.mandatory);
+  const section = formData.get("section");
+  if (section !== "own" && section !== "admin") return { error: "Ungültige Eingabe." };
+  const kinds = kindsInSection(section as PreferenceSection, user.role).filter((k) => !k.mandatory);
+  if (kinds.length === 0) return { error: "Keine Berechtigung." };
   const current = await preferencesOf(user.id, user.role, kinds.map((k) => k.key));
   const inputs = kinds.map((k) => ({
     kind: k.key,
