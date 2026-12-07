@@ -9,16 +9,6 @@ updates:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
     ignore:
-      # Deliberate major-version pins. Each upgrade is a migration that needs
-      # its own pull request, not an automated bump:
-      #   prisma 7    — new config file and client generator
-      #   tailwind 4  — CSS-first config replaces tailwind.config.ts
-      - dependency-name: "prisma"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@prisma/client"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "tailwindcss"
-        update-types: ["version-update:semver-major"]
       # TypeScript 7 (native compiler) — typescript-eslint, which next lint
       # loads, refuses to run on it yet. Revisit when it supports TS 7:
       # https://github.com/typescript-eslint/typescript-eslint/issues/10940

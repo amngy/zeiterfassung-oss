@@ -192,7 +192,7 @@ export default async function ZeitenPage({
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
                   view === v.key
-                    ? "bg-white text-teal shadow-sm"
+                    ? "bg-white text-teal shadow-xs"
                     : "text-muted hover:text-ink",
                 )}
               >

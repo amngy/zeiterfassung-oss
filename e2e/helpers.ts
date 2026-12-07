@@ -9,7 +9,7 @@ export const ADMIN = {
   password: process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe!2026",
 };
 
-const AUTH_DIR = path.join(__dirname, ".auth");
+const AUTH_DIR = path.join(import.meta.dirname, ".auth");
 export const STATE = {
   employee: path.join(AUTH_DIR, "employee.json"),
   admin: path.join(AUTH_DIR, "admin.json"),

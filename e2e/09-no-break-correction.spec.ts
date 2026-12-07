@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../src/lib/db";
 import { expect, test, type Page } from "@playwright/test";
 import { EMPLOYEE, STATE, berlinDay, germanDay } from "./helpers";
 
@@ -43,7 +43,6 @@ async function stat(page: Page, day: string, label: string): Promise<string> {
 
 test("a no-break day is corrected as working time and is no longer deducted", async ({ browser }) => {
   const day = recentWeekday();
-  const prisma = new PrismaClient();
   try {
     // A day clocked without any break, as the time clock records it.
     const anna = await prisma.user.findUniqueOrThrow({ where: { email: EMPLOYEE.email } });

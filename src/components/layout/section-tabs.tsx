@@ -17,7 +17,7 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
           aria-current={t.href === active ? "page" : undefined}
           className={cn(
             "whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-            t.href === active ? "bg-surface text-teal shadow-sm" : "text-muted hover:text-ink",
+            t.href === active ? "bg-surface text-teal shadow-xs" : "text-muted hover:text-ink",
           )}
         >
           {t.label}

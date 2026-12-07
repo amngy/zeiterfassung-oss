@@ -4,7 +4,7 @@ import next from "eslint-config-next";
 // config. eslint-config-next 16 ships a native flat-config array (core-web-vitals
 // + typescript), so we spread it directly — FlatCompat trips a circular-JSON bug.
 const eslintConfig = [
-  { ignores: ["tmp/**", ".next/**", "node_modules/**", "next-env.d.ts"] },
+  { ignores: ["tmp/**", ".next/**", "node_modules/**", "next-env.d.ts", "src/generated/**"] },
   ...next,
 ];
 

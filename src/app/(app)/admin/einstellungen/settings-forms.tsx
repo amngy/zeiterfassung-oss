@@ -48,7 +48,7 @@ function Check2({
   return (
     <div className="flex items-center gap-1.5">
       <label className="flex items-center gap-2.5 text-sm">
-        <input type="checkbox" name={name} defaultChecked={defaultChecked} className="h-4 w-4 rounded border-black/20 accent-lime" />
+        <input type="checkbox" name={name} defaultChecked={defaultChecked} className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
         <span className="text-ink">{label}</span>
       </label>
       {info && <InfoHint>{info}</InfoHint>}

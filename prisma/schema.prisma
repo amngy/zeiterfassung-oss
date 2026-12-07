@@ -7,16 +7,17 @@
 //    history survives user anonymisation/erasure (DSGVO Art. 17 vs. retention).
 //  - Pure date fields use @db.Date; instants (clock punches) use DateTime.
 //
-// Pinned to Prisma 6 (classic `prisma-client-js` generator) for stability and
-// documentation maturity — see README.
+// The client is generated into src/generated/prisma (not committed; `npm
+// install` runs `prisma generate`). The connection URL lives in
+// prisma.config.ts for the CLI and in src/lib/db.ts for the app.
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum Role {

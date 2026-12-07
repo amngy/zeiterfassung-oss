@@ -80,7 +80,7 @@ export default async function AdminCorrectionsPage() {
                 {openFlags.map((f) => (
                   <li
                     key={f.eventId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-xs"
                   >
                     <div>
                       <p className="font-medium text-ink">
@@ -132,7 +132,7 @@ export default async function AdminCorrectionsPage() {
                 {recording.map((r) => (
                   <li
                     key={r.entryId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm shadow-xs"
                   >
                     <div>
                       <p className="flex flex-wrap items-center gap-2 font-medium text-ink">

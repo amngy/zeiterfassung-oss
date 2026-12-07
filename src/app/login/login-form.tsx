@@ -85,7 +85,7 @@ export function LoginForm({ next }: { next: string | null }) {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute inset-y-0 right-0 flex items-center px-3 text-muted hover:text-ink focus-visible:outline-none focus-visible:text-teal"
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-muted hover:text-ink focus-visible:outline-hidden focus-visible:text-teal"
             aria-label={showPassword ? "Passwort verbergen" : "Passwort anzeigen"}
             aria-pressed={showPassword}
             tabIndex={-1}
@@ -100,7 +100,7 @@ export function LoginForm({ next }: { next: string | null }) {
           <input
             type="checkbox"
             name="remember"
-            className="h-4 w-4 rounded border-black/20 text-lime focus-visible:ring-2 focus-visible:ring-lime/40"
+            className="h-4 w-4 rounded-sm border-black/20 text-lime focus-visible:ring-2 focus-visible:ring-lime/40"
           />
           Angemeldet bleiben
         </label>

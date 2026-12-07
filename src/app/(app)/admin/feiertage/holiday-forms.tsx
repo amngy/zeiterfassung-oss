@@ -52,7 +52,7 @@ export function AddGiftedForm({ defaultYear }: { defaultYear: number }) {
       </Field>
       <div className="flex items-center gap-1.5">
         <label className="flex items-center gap-2.5 text-sm">
-          <input type="checkbox" name="recurringAnnually" className="h-4 w-4 rounded border-black/20 accent-lime" />
+          <input type="checkbox" name="recurringAnnually" className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
           <span className="text-ink">Jährlich wiederkehrend (gleicher Tag/Monat in jedem Jahr)</span>
         </label>
       </div>

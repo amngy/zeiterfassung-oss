@@ -1,3 +1,4 @@
+import "./load-env";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { DEFAULT_SETTINGS } from "@/lib/settings";

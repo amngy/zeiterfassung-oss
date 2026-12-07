@@ -2,7 +2,7 @@
 // @/lib/time/minijob. Computed on every read from the stored entries, so
 // nothing has to be kept in sync.
 
-import type { ClockEventKind, Prisma } from "@prisma/client";
+import type { ClockEventKind, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { berlinDayKey, berlinDayRange, recordingDeadline, recordingState } from "@/lib/time";
 

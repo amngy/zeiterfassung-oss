@@ -9,7 +9,7 @@
 // Working-day counts are computed with the SAME expectedHours logic as overtime,
 // so a holiday or part-time day is interpreted identically everywhere.
 
-import type { LeaveBookingKind, Prisma } from "@prisma/client";
+import type { LeaveBookingKind, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { getAppSettings } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";

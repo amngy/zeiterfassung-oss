@@ -19,7 +19,7 @@
 
 import { randomUUID } from "node:crypto";
 import { fromZonedTime } from "date-fns-tz";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { getAppSettings, getRatingVersions, ratingOn } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";

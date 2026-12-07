@@ -35,7 +35,7 @@
 // Backups are outside the app's reach: deleted rows live on in older dumps
 // until those are rotated out.
 
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { anonymizeUser } from "@/lib/dsgvo";

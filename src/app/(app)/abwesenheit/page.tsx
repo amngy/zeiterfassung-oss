@@ -184,7 +184,7 @@ function VacationAccountCard({
       <CardContent>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-xl bg-white px-4 py-3 shadow-sm">
+            <div key={s.label} className="rounded-xl bg-white px-4 py-3 shadow-xs">
               <dt className="text-xs text-muted">{s.label}</dt>
               <dd
                 className={`mt-1 font-mono text-xl font-semibold tabular-nums ${
@@ -260,7 +260,7 @@ function AbsenceList({
                 berlinDayKey(a.endDate, "UTC"),
               )}`;
               return (
-                <li key={a.id} className="rounded-lg bg-white px-3 py-2.5 text-sm shadow-sm">
+                <li key={a.id} className="rounded-lg bg-white px-3 py-2.5 text-sm shadow-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-ink">
                       {ABSENCE_LABEL[a.type]} · {range}

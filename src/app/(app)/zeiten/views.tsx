@@ -86,7 +86,7 @@ export function PeriodTotals({ period }: { period: PeriodSummary }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {cells.map((c) => (
-        <div key={c.label} className="rounded-xl bg-surface px-4 py-3 shadow-sm">
+        <div key={c.label} className="rounded-xl bg-surface px-4 py-3 shadow-xs">
           <dt className="flex items-center gap-1 text-xs text-muted">
             {c.label}
             {c.info && <InfoHint>{c.info}</InfoHint>}

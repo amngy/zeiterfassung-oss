@@ -116,13 +116,13 @@ export function AdminRecordForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center gap-1.5">
             <label className="flex items-center gap-2.5 text-sm">
-              <input type="checkbox" name="halfDayStart" className="h-4 w-4 rounded border-black/20 accent-lime" />
+              <input type="checkbox" name="halfDayStart" className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
               <span className="text-ink">Erster Tag halbtags</span>
             </label>
           </div>
           <div className="flex items-center gap-1.5">
             <label className="flex items-center gap-2.5 text-sm">
-              <input type="checkbox" name="halfDayEnd" className="h-4 w-4 rounded border-black/20 accent-lime" />
+              <input type="checkbox" name="halfDayEnd" className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
               <span className="text-ink">Letzter Tag halbtags</span>
             </label>
           </div>
@@ -130,7 +130,7 @@ export function AdminRecordForm({
       ) : (
         <div className="flex items-center gap-1.5">
           <label className="flex items-center gap-2.5 text-sm">
-            <input type="checkbox" name="sickNoteOnFile" className="h-4 w-4 rounded border-black/20 accent-lime" />
+            <input type="checkbox" name="sickNoteOnFile" className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
             <span className="text-ink">AU-Bescheinigung liegt vor</span>
           </label>
           <InfoHint>{`Bestätigt eine vorliegende Arbeitsunfähigkeitsbescheinigung. Nur damit können Krankheitstage, die in einen genehmigten Urlaub fallen, dem Urlaubskonto gutgeschrieben werden (§9 BUrlG).`}</InfoHint>

@@ -3,7 +3,7 @@
 // correction or a changed threshold is reflected at once — and only the
 // admin's "geprüft" is stored (PunchReview), together with an audit record.
 
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { getAppSettings } from "@/lib/settings";

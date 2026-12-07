@@ -123,7 +123,7 @@ export function BatchForm({
                   name="withBreak"
                   checked={withBreak}
                   onChange={(e) => setWithBreak(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-black/20 text-teal"
+                  className="mt-0.5 h-4 w-4 rounded-sm border-black/20 text-teal"
                 />
                 <span className="inline-flex items-center gap-1">
                   Pause eintragen
@@ -374,7 +374,7 @@ function Toggle({
         type="checkbox"
         name={name}
         defaultChecked={defaultChecked}
-        className="mt-0.5 h-4 w-4 rounded border-black/20 text-teal"
+        className="mt-0.5 h-4 w-4 rounded-sm border-black/20 text-teal"
       />
       <span className="inline-flex items-center gap-1">
         {label}

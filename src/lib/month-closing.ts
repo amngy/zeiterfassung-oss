@@ -6,7 +6,7 @@
 // Punching is not checked: only a month that has ended can be closed, and a
 // punch always lands in the running month.
 
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { berlinDayKey } from "@/lib/time";

@@ -6,7 +6,7 @@
 // Accounts are deactivated, never hard-deleted (retention duties) — see the
 // DSGVO layer (@/lib/dsgvo) for anonymisation after the retention period.
 
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hashPassword, verifyPassword } from "@/lib/password";

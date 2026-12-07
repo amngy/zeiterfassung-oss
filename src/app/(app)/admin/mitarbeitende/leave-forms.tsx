@@ -73,7 +73,7 @@ export function EntitlementForm({
           type="checkbox"
           name="isSchwerbehindert"
           defaultChecked={isSchwerbehindert}
-          className="h-4 w-4 rounded border-black/20 accent-lime"
+          className="h-4 w-4 rounded-sm border-black/20 accent-lime"
         />
         <span className="text-ink">Schwerbehinderung (GdB ≥ 50): Zusatzurlaub nach §208 SGB IX</span>
       </label>

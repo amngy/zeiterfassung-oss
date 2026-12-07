@@ -26,11 +26,20 @@ export const viewport: Viewport = {
   themeColor: BRAND.colors.primary,
 };
 
+// The brand colours reach the stylesheet as custom properties on <html>;
+// globals.css maps the `teal` and `lime` colour tokens onto them.
+const brandColors = {
+  "--brand-primary": BRAND.colors.primary,
+  "--brand-primary-dark": BRAND.colors.primaryDark,
+  "--brand-accent": BRAND.colors.accent,
+  "--brand-accent-dark": BRAND.colors.accentDark,
+} as React.CSSProperties;
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="de" className={inter.variable}>
+    <html lang="de" className={inter.variable} style={brandColors}>
       <body className="min-h-full bg-white font-sans text-ink antialiased">
         {children}
       </body>
