@@ -38,6 +38,16 @@ export function AppShell({
   const current = activeHref ?? pathname;
   const nav = navForRole(roleKey);
 
+  React.useEffect(() => {
+    if (!open) return;
+    // Lock page scroll behind the open mobile drawer.
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 bg-teal px-4 text-white shadow-xs">
@@ -75,11 +85,11 @@ export function AppShell({
         )}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-20 w-64 border-r border-black/[0.06] bg-white pt-14 transition-transform lg:static lg:translate-x-0 lg:pt-0",
+            "fixed inset-y-0 left-0 z-20 w-64 border-r border-black/[0.06] bg-white pt-14 transition-transform lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:self-start lg:translate-x-0 lg:pt-0",
             open ? "translate-x-0" : "-translate-x-full",
           )}
         >
-          <nav className="flex h-full flex-col gap-1 p-3">
+          <nav className="flex h-full flex-col gap-1 overflow-y-auto p-3">
             {nav.map((item) => {
               const active = isActiveNav(item, current);
               const Icon = item.icon;
