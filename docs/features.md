@@ -313,11 +313,15 @@ page: using them to monitor staff may need the works council's agreement
 (§ 87 Abs. 1 Nr. 6 BetrVG).
 
 **Preferences** (`/konto/benachrichtigungen`). Per kind: in the app on or off, and
-mail off, immediately or in the daily digest. Employees see only the personal
-kinds, administrators also the activity kinds grouped by category with „Alle an“
-and „Alle aus“. Mandatory kinds are shown locked. The server enforces the same
-rules whatever is submitted: unknown kinds, activity kinds for employees and
-mandatory kinds are ignored. Mail choices are hidden while mail is off; the digest
+mail off, immediately or in the daily digest. The page has two parts, each saved
+on its own. „Meine Meldungen“ holds what concerns the person themselves (their
+requests, changes the administration made for them, their own reminders) and is
+the only part employees see. „Meldungen für die Verwaltung“ is shown to
+administrators only (with a second factor set up): requests of others, the admin
+reminders and every audited action, grouped by category with „Alle an“ and „Alle
+aus“. Mandatory kinds are shown locked. The server enforces the same rules
+whatever is submitted: unknown kinds, the admin part for employees and mandatory
+kinds are ignored, and saving one part never touches the other. Mail choices are hidden while mail is off; the digest
 option is hidden (and a stored digest choice is treated as immediate) while the
 scheduled job is not set up. A kind with the inbox off and mail on keeps a hidden
 row so the mail can be sent, retried and digested.
