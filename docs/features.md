@@ -251,6 +251,14 @@ The leave account is kept per year.
   counter-booking, never edited.
 - Requests beyond the balance are warned about, not blocked.
 
+**Planning next year.** Leave can be requested up to 31 December of next
+year. *Urlaub & Abwesenheit* has a year switch (last, this and next year), and
+the pending list shows the remaining leave per year a request touches. While
+this year is not closed, next year's account shows a projected carry-over: this
+year's available days (remaining minus pending), never below 0. It is only a
+display and warning figure. It is never booked and never used by the
+Jahresabschluss or the leave notice.
+
 **Jahresabschluss.** Closing a year freezes it and books the carry-over
 (*Abwesenheiten → Jahresabschluss*).
 

@@ -45,7 +45,7 @@ export async function submitVacationRequest(
   const hours = hoursRaw ? Number(hoursRaw) : null;
   if (hours !== null && !Number.isFinite(hours)) return { error: "Stunden bitte als Zahl angeben, z. B. 2,5." };
 
-  let result: { days: number; available: number | null };
+  let result: Awaited<ReturnType<typeof createAbsenceRequest>>;
   try {
     result = await createAbsenceRequest({
       hours,
@@ -63,13 +63,14 @@ export async function submitVacationRequest(
     throw e;
   }
   refresh();
-  const over =
-    result.available !== null && result.available < 0
-      ? ` Achtung: Er übersteigt Ihren Resturlaub um ${String(-result.available).replace(".", ",")} Tage. Die Verwaltung entscheidet.`
-      : "";
+  const over = result.availableByYear
+    .filter((y) => y.available < 0)
+    .map((y) => ` Achtung: Er übersteigt den Resturlaub ${y.year} um ${String(-y.available).replace(".", ",")} Tage.`)
+    .join("");
+  const overNote = over ? `${over} Die Verwaltung entscheidet.` : "";
   return {
     ok: true,
-    message: `Antrag (${absenceLabel(type)}) eingereicht. Er wird von der Verwaltung geprüft.${over}`,
+    message: `Antrag (${absenceLabel(type)}) eingereicht. Er wird von der Verwaltung geprüft.${overNote}`,
   };
 }
 
