@@ -360,6 +360,20 @@ Einstellungen werden protokolliert. Das Kalender-Abo verlässt die Anwendung
 (Kalenderdienst der Abonnierenden), das ist im Verarbeitungsverzeichnis zu
 berücksichtigen.
 
+### 6.5 E-Mail-Versand
+
+Optional, eingeschaltet durch `SMTP_URL`, `MAIL_FROM` und `AUTH_URL`. Versendet werden:
+Einladung neuer Konten und Link zum Zurücksetzen des Passworts (einmal
+verwendbar, 7 Tage bzw. 60 Minuten gültig, nur als Hash gespeichert),
+Mitteilung über die Entscheidung zu Urlaubs- und Korrekturanträgen (mit
+Anmerkung der Verwaltung) und das Hinweisschreiben zum Resturlaub als PDF.
+Abwesenheiten wegen Krankheit lösen keine Mail aus. Der Versand erfolgt erst
+nach dem Speichern der Änderung; ein Fehler des Mailservers wird nur protokolliert
+und blockiert nichts. Einladung, Zurücksetzen und Setzen des Passworts über den
+Link werden im Protokoll vermerkt (`user.invite.sent`, `user.invite.accepted`,
+`user.password.reset.request`, `user.password.reset.self`). Der SMTP-Dienstleister
+ist im Verarbeitungsverzeichnis als Auftragsverarbeiter zu führen.
+
 ## 7. Export zur Lohnabrechnung
 
 Pro Mitarbeiter:in und Monat stehen ein **PDF** (zahlungsbereiter Nachweis) und

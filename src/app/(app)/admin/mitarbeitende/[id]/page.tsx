@@ -29,7 +29,8 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { InfoHint } from "@/components/ui/info-hint";
-import { ProfileForm, ScheduleForm, ResetPasswordForm, KioskPinForm } from "../forms";
+import { mailEnabled } from "@/lib/mail/config";
+import { ProfileForm, ScheduleForm, ResetPasswordForm, SendAccountLinkForm, KioskPinForm } from "../forms";
 import { toggleActiveAction, anonymizeUserAction, resetTwoFactorAction, removeKioskPinAction } from "../actions";
 import { BookOvertimeForm, ReverseBookingForm, StartOvertimeForm } from "../overtime-forms";
 import { EntitlementForm, LeaveBookingForm, LeaveReminderForm, ReverseLeaveBookingForm } from "../leave-forms";
@@ -99,6 +100,7 @@ export default async function AdminEmployeeDetailPage({
           </Badge>
           {user.active ? <Badge tone="lime">aktiv</Badge> : <Badge tone="danger">inaktiv</Badge>}
           {user.anonymizedAt && <Badge tone="neutral">anonymisiert</Badge>}
+          {!user.hasPassword && !user.anonymizedAt && <Badge tone="warning">Einladung offen</Badge>}
         </div>
         <p className="mt-1 text-sm text-muted">{user.email}</p>
       </div>
@@ -350,6 +352,11 @@ export default async function AdminEmployeeDetailPage({
         </CardHeader>
         <CardContent>
           <ResetPasswordForm userId={user.id} />
+          {mailEnabled() && user.active && !user.anonymizedAt && (
+            <div className="mt-5 border-t border-black/[0.06] pt-5">
+              <SendAccountLinkForm userId={user.id} hasPassword={user.hasPassword} />
+            </div>
+          )}
         </CardContent>
       </Card>
 

@@ -13,6 +13,7 @@ The user interface is German, so German terms appear here as they do on screen.
 - [Overtime account (Arbeitszeitkonto)](#overtime-account-arbeitszeitkonto)
 - [Absences](#absences)
 - [Calendar feed and read API](#calendar-feed-and-read-api)
+- [E-mail](#e-mail)
 - [Leave account](#leave-account)
 - [Public holidays](#public-holidays)
 - [Month closing (Monatsabschluss)](#month-closing-monatsabschluss)
@@ -188,6 +189,54 @@ that in your Verarbeitungsverzeichnis and inform employees (Art. 13 DSGVO).
 Token creation, renewal and removal and both settings are in the audit log;
 the Art. 15 export lists a person's tokens (never the hash), and anonymisation
 deletes them.
+
+## E-mail
+
+Mail is optional. It is on when `SMTP_URL`, `MAIL_FROM` and `AUTH_URL` are set (see
+`.env.example`); otherwise the app behaves exactly as without it, the login page
+shows no „Passwort vergessen?“ link and „Mitarbeitende anlegen“ requires a
+password. Mails are plain German text. Sending never blocks or fails an action:
+it happens after the change has been saved, and a failure is only logged (error
+codes, no addresses or content).
+
+**Password reset.** `/passwort-vergessen` takes an e-mail address and always
+answers the same way, whether or not an account exists; the lookup, the token and
+the mail happen after the response, so the timing tells nothing either. Only
+active accounts that have a password get a mail. A person gets at most one
+reset link per five minutes, and one source address (IP) may make ten requests
+per 15 minutes; further requests send nothing.
+
+**Single-use links.** A link (`/passwort-setzen/<token>`) carries 256 random
+bits; only its SHA-256 is stored (table AccountToken, separate from the
+long-lived access tokens). A reset link is valid for 60 minutes, an invitation
+for 7 days. Setting the password claims the link in the same transaction, so it
+works once. The same transaction ends all sessions of the account, clears the
+login lockout and throttle counters and deletes the person's other pending
+links. The second factor is not touched. The page sends no Referer header.
+
+**Invitations.** With mail on, the password field of „Neue:n Mitarbeiter:in
+anlegen“ is optional. Left empty, the account is created without a usable
+password and the person receives an invitation; they cannot sign in before they
+set one. An admin can also send a link from the person's page („Einladung /
+Reset-Link senden“): an invitation if there is no password yet, otherwise a
+reset link. An admin-set password remains possible.
+
+**Notifications.** Sent to the person only if the account is active and not
+anonymised: vacation and other absence requests that were approved or rejected;
+correction requests that were approved or rejected, with the decision note; the
+leave notice („Hinweis erstellen“) with the PDF letter attached. Sick-leave
+absences (also „Kind krank“) never produce a mail, and no mail carries sick-leave
+details.
+
+**Audit log.** `user.invite.sent`, `user.invite.accepted`,
+`user.password.reset.request` (self-service or by an admin) and
+`user.password.reset.self`.
+
+**For operators.** The SMTP provider is a processor: sign a data processing
+agreement and list it in your Verarbeitungsverzeichnis. Mail travels through
+the provider and the recipients' mailboxes, so keep the mailbox of each account
+under the person's control (`SPF`/`DKIM` for the sender domain help against
+spoofed reset mails).
 
 ## Leave account
 

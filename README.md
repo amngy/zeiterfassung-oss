@@ -45,6 +45,9 @@ sick leave, and produces payroll-ready exports. The user interface is German.
   and personal and team calendars.
 - **Calendar feed and read API**: a secret iCal URL per person and a token
   API. They show who is absent and for how long, never why.
+- **E-Mail (optional)**: password reset for employees, invitations for new
+  accounts, and notifications about approved or rejected requests and the leave
+  notice. Off until an SMTP server is configured.
 - **Leave account** per year with carry-over, year-end closing and the
   statutory leave notice as a PDF letter.
 - **Public holidays** computed per Bundesland and year. Nothing to import.
@@ -114,6 +117,7 @@ All configuration is read from environment variables.
 | `SEED_DEMO` | no | `true` also creates three demo employees with sample absences. |
 | `DEFAULT_BUNDESLAND` | no | Default holiday region, e.g. `NW`. Also editable in the app. |
 | `APP_TIMEZONE` | no | Timezone for day boundaries. Default `Europe/Berlin`. |
+| `SMTP_URL`, `MAIL_FROM` | no | Switch e-mail on (both needed, plus `AUTH_URL`, which every link in a mail uses). `SMTP_URL` is e.g. `smtp://user:pass@mail.example.com:587`, `MAIL_FROM` the sender, e.g. `Zeiterfassung <no-reply@firma.de>`. Without them there is no reset link, no invitation and no notification mail. |
 | `CLIENT_IP_HEADER` | no | Header your reverse proxy *sets* to the client IP, used by the login throttle. Default `x-real-ip`; use `cf-connecting-ip` behind Cloudflare. |
 
 Working-time rules, break policy, holidays, retention and terminals are
@@ -196,6 +200,10 @@ open a public issue.
 - **Passwords** are hashed with argon2id, and a minimum-strength policy is
   enforced on change.
 - **Login lockout** after repeated failures.
+- **Password reset and invitations** (only with e-mail configured) use
+  single-use links that expire after 60 minutes (reset) or 7 days (invitation);
+  only a hash is stored. "Passwort vergessen" answers identically for every
+  address.
 - **Second factor (TOTP)** is required for admins and optional for everyone
   else, with ten one-time recovery codes. An admin can reset another person's
   second factor. If the last admin has lost both phone and codes, run
@@ -317,6 +325,11 @@ npm run build
 npx playwright install chromium   # once
 npm run test:e2e                  # starts the app on port 3123 itself
 ```
+
+The e2e run starts the app with e-mail switched on (`SMTP_URL` and `MAIL_FROM`
+set by `playwright.config.ts`) and one spec plays the mail server with a small
+in-process SMTP sink (port 3125, `E2E_SMTP_PORT` to change it). Until that spec
+runs, mails of earlier specs find no server; that is logged and harmless.
 
 CI runs both suites on every pull request.
 
