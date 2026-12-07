@@ -31,7 +31,7 @@ export default async function AppLayout({
         }
       : undefined;
 
-  const unread = await unreadCount(user.id);
+  const unread = await unreadCount(user.id, role);
 
   return (
     <AppShell

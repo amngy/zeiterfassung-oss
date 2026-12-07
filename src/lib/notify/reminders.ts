@@ -8,7 +8,7 @@ import { findRemoteReviewFlags } from "@/lib/punch-review";
 import { notify, notifyAdmins } from "@/lib/notify/emit";
 import { overdueCutoff } from "@/lib/notify/schedule";
 import type { NotificationPolicy } from "@/lib/settings";
-import { addDaysToKey, berlinDayKey, berlinDayRange } from "@/lib/time";
+import { addDaysToKey, berlinDayKey } from "@/lib/time";
 
 export interface ReminderResult {
   openEntries: number;
@@ -17,16 +17,18 @@ export interface ReminderResult {
   remoteReview: number;
 }
 
-/** Work entries still open: from an earlier day, or running longer than the threshold. */
+/**
+ * Work entries still open after the threshold. Only the duration counts, so a
+ * night shift that runs past midnight is not flagged at 00:00.
+ */
 async function openEntries(now: Date, today: string, policy: NotificationPolicy): Promise<number> {
-  const startOfToday = berlinDayRange(today).start;
   const tooLong = new Date(now.getTime() - policy.openEntryHours * 3_600_000);
   const rows = await prisma.timeEntry.findMany({
     where: {
       type: "WORK",
       status: "ACTIVE",
       end: null,
-      OR: [{ start: { lt: startOfToday } }, { start: { lt: tooLong } }],
+      start: { lt: tooLong },
       user: { active: true, anonymizedAt: null },
     },
     select: { id: true, userId: true, start: true },

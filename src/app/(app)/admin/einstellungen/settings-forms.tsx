@@ -435,7 +435,7 @@ export function NotificationPolicyForm({ s }: { s: AppSettings }) {
         <Field
           label="Offener Eintrag ab (Stunden)"
           htmlFor="np-open"
-          info="Ein Arbeitseintrag ohne Ende, der länger läuft oder von einem früheren Tag stammt, löst eine Erinnerung an die Person aus (einmal pro Tag)."
+          info="Ein Arbeitseintrag ohne Ende, der länger läuft, löst eine Erinnerung an die Person aus (einmal pro Tag)."
         >
           <Input id="np-open" name="openEntryHours" type="number" min={1} max={48} step={1} defaultValue={p.openEntryHours} />
         </Field>

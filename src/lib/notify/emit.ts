@@ -80,8 +80,9 @@ export async function notify(event: NotifyEvent): Promise<void> {
   try {
     const def = kindDef(event.kind);
     if (!def) return;
-    // Nobody is told about what they did themselves (an admin deciding their own request).
-    if (event.actorId && event.actorId === event.userId) return;
+    // Nobody is told about what they did themselves (an admin deciding their
+    // own request), except a mandatory notice, which must reach them anyway.
+    if (event.actorId && event.actorId === event.userId && !def.mandatory) return;
     const who = await prisma.user.findUnique({
       where: { id: event.userId },
       select: { id: true, role: true, active: true, anonymizedAt: true, email: true },

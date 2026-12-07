@@ -12,9 +12,17 @@ import { safeInternalPath } from "@/lib/safe-redirect";
 export const READ_KEEP_DAYS = 180;
 export const INBOX_LIMIT = 100;
 
+/**
+ * Kinds the person may see now. Someone who is no longer an admin keeps their
+ * old activity items in the table, but no longer sees them.
+ */
+function visible(role: Role): { kind?: { in: string[] } } {
+  return role === "ADMIN" ? {} : { kind: { in: KINDS.filter((k) => kindAllowed(k, role)).map((k) => k.key) } };
+}
+
 /** Unread items that still ask for something (resolved ones do not count). */
-export function unreadCount(userId: string): Promise<number> {
-  return prisma.notification.count({ where: { userId, inApp: true, readAt: null, resolvedAt: null } });
+export function unreadCount(userId: string, role: Role): Promise<number> {
+  return prisma.notification.count({ where: { userId, inApp: true, readAt: null, resolvedAt: null, ...visible(role) } });
 }
 
 export interface InboxItem extends Rendered {
@@ -39,7 +47,7 @@ export async function listInbox(userId: string, role: Role, group?: KindGroup): 
   const kinds =
     group && role === "ADMIN" ? KINDS.filter((k) => k.group === group && kindAllowed(k, role)).map((k) => k.key) : null;
   const rows = await prisma.notification.findMany({
-    where: { userId, inApp: true, ...(kinds ? { kind: { in: kinds } } : {}) },
+    where: { userId, inApp: true, ...(kinds ? { kind: { in: kinds } } : visible(role)) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: INBOX_LIMIT,
   });
@@ -63,14 +71,14 @@ export async function listInbox(userId: string, role: Role, group?: KindGroup): 
  * comes from the catalogue and must be an internal path; anything else (or an
  * id that is not theirs) gives null.
  */
-export async function openItem(userId: string, id: string): Promise<string | null> {
-  const n = await prisma.notification.findFirst({ where: { id, userId, inApp: true } });
+export async function openItem(userId: string, role: Role, id: string): Promise<string | null> {
+  const n = await prisma.notification.findFirst({ where: { id, userId, inApp: true, ...visible(role) } });
   if (!n) return null;
   if (!n.readAt) await prisma.notification.updateMany({ where: { id, userId, readAt: null }, data: { readAt: new Date() } });
   const targets = await loadTargets([n]);
   return safeInternalPath(render(n, targets.get(n.id) ?? {}).href);
 }
 
-export async function markAllRead(userId: string): Promise<void> {
-  await prisma.notification.updateMany({ where: { userId, inApp: true, readAt: null }, data: { readAt: new Date() } });
+export async function markAllRead(userId: string, role: Role): Promise<void> {
+  await prisma.notification.updateMany({ where: { userId, inApp: true, readAt: null, ...visible(role) }, data: { readAt: new Date() } });
 }

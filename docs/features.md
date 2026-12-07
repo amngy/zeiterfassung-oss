@@ -301,8 +301,8 @@ with a link, in single mails and in the digest alike. All links use `AUTH_URL`.
 unless `CRON_SECRET` is set (at least 32 characters), checks
 `Authorization: Bearer …` in constant time, accepts only POST, is never cached and
 is the only route outside the session check besides the calendar feed and the
-read API. Each run: creates due reminders (open work entry from an earlier day or
-longer than the threshold, default 10 h; Minijob entries whose end is missing,
+read API. Each run: creates due reminders (work entry open longer than the
+threshold, default 10 h; Minijob entries whose end is missing,
 MiLoG § 17; requests pending longer than N working days, default 3; unreviewed
 remote clock-outs), once per kind, target and day; retries mails that failed;
 sends the daily digest once the configured Berlin hour has been reached (default
