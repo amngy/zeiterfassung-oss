@@ -4,7 +4,13 @@ import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { getAppSettings } from "@/lib/settings";
-import { getUserAbsences, getVacationAccount } from "@/lib/absences";
+import {
+  getUserAbsences,
+  getVacationAccount,
+  getVacationAccountWithProjection,
+  leaveHorizonKey,
+  type ProjectedVacationAccount,
+} from "@/lib/absences";
 import { getHolidaysInRange, resolveRegion } from "@/lib/holidays";
 import {
   addDaysToKey,
@@ -34,20 +40,27 @@ export const metadata: Metadata = { title: "Urlaub & Abwesenheit" };
 export default async function AbsencePage({
   searchParams,
 }: {
-  searchParams: Promise<{ monat?: string }>;
+  searchParams: Promise<{ monat?: string; jahr?: string }>;
 }) {
   const user = await requireUser();
-  const { monat } = await searchParams;
+  const { monat, jahr } = await searchParams;
 
   const asOf = new Date();
   const todayKey = berlinDayKey(asOf);
-  const year = Number(todayKey.slice(0, 4));
+  const currentYear = Number(todayKey.slice(0, 4));
+  // Selectable account years: last year (read-only), this year, next year.
+  const requestedYear = Number(jahr);
+  const year =
+    Number.isInteger(requestedYear) && Math.abs(requestedYear - currentYear) <= 1
+      ? requestedYear
+      : currentYear;
 
   const monthAnchor = /^\d{4}-\d{2}$/.test(monat ?? "") ? `${monat}-01` : `${todayKey.slice(0, 7)}-01`;
   const { from, to } = monthRangeOf(monthAnchor);
 
-  const [account, settings, dbUser, absences] = await Promise.all([
-    getVacationAccount(user.id, year),
+  const [account, nextYearAccount, settings, dbUser, absences] = await Promise.all([
+    getVacationAccountWithProjection(user.id, year),
+    year === currentYear ? getVacationAccount(user.id, currentYear + 1) : Promise.resolve(null),
     getAppSettings(),
     prisma.user.findUnique({ where: { id: user.id }, select: { bundesland: true } }),
     getUserAbsences(user.id),
@@ -84,6 +97,8 @@ export default async function AbsencePage({
     }
   }
 
+  const nextYearPlanned = nextYearAccount ? nextYearAccount.taken + nextYearAccount.planned : 0;
+
   const prevMonth = addDaysToKey(from, -1).slice(0, 7);
   const nextMonth = addDaysToKey(to, 1).slice(0, 7);
 
@@ -96,10 +111,37 @@ export default async function AbsencePage({
         </p>
       </header>
 
+      <nav aria-label="Jahr" className="flex flex-wrap gap-1.5">
+        {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
+          <Link
+            key={y}
+            href={y === currentYear ? "/abwesenheit" : `/abwesenheit?jahr=${y}`}
+            aria-current={y === year ? "page" : undefined}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+              y === year ? "bg-teal text-white" : "bg-white text-muted shadow-xs hover:text-ink"
+            }`}
+          >
+            {y}
+          </Link>
+        ))}
+      </nav>
+
       <VacationAccountCard account={account} />
 
+      {nextYearPlanned > 0 && (
+        <p className="flex items-start gap-2 text-sm text-muted">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
+          <span>
+            Für {currentYear + 1} sind bereits <strong>{fmtDays(nextYearPlanned)}</strong> Tage geplant.{" "}
+            <Link href={`/abwesenheit?jahr=${currentYear + 1}`} className="font-medium text-teal hover:underline">
+              Urlaubskonto {currentYear + 1} ansehen
+            </Link>
+          </span>
+        </p>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
-        <VacationRequestForm todayKey={todayKey} />
+        <VacationRequestForm todayKey={todayKey} maxKey={leaveHorizonKey()} />
         <SickRecordForm todayKey={todayKey} />
       </div>
 
@@ -153,20 +195,27 @@ export default async function AbsencePage({
 function VacationAccountCard({
   account,
 }: {
-  account: Awaited<ReturnType<typeof getVacationAccount>>;
+  account: ProjectedVacationAccount;
 }) {
   const e = account.entitlement;
-  const stats: { label: string; value: string; tone?: "lime" | "danger"; hint?: string }[] = [
+  const stats: { label: string; value: string; tone?: "lime" | "danger"; hint?: string; info?: string }[] = [
     { label: `Anspruch ${account.year}`, value: fmtDays(e.annual) },
-    { label: "Übertrag", value: fmtDays(account.carryOver), hint: "aus dem Vorjahr" },
+    account.projectedCarryOver !== null
+      ? {
+          label: "Übertrag (voraussichtlich)",
+          value: fmtDays(account.projectedCarryOver),
+          hint: `aus ${account.year - 1}, noch nicht gebucht`,
+          info: `Voraussichtlicher Übertrag: Ihr noch verfügbarer Resturlaub ${account.year - 1} (ohne beantragte Tage). Gebucht wird er erst beim Jahresabschluss, bis dahin kann sich der Wert ändern.`,
+        }
+      : { label: "Übertrag", value: fmtDays(account.carryOver), hint: "aus dem Vorjahr" },
     ...(account.otherBookings !== 0
       ? [{ label: "Buchungen", value: fmtDays(account.otherBookings), hint: "z. B. zusätzliche Tage" }]
       : []),
     { label: "Genommen", value: fmtDays(account.taken), hint: "genehmigt" },
     {
       label: "Verbleibend",
-      value: fmtDays(account.remaining),
-      tone: account.remaining < 0 ? "danger" : "lime",
+      value: fmtDays(account.projectedRemaining),
+      tone: account.projectedRemaining < 0 ? "danger" : "lime",
       hint: account.planned > 0 ? `davon ${fmtDays(account.planned)} beantragt` : undefined,
     },
   ];
@@ -185,7 +234,10 @@ function VacationAccountCard({
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {stats.map((s) => (
             <div key={s.label} className="rounded-xl bg-white px-4 py-3 shadow-xs">
-              <dt className="text-xs text-muted">{s.label}</dt>
+              <dt className="flex items-center gap-1 text-xs text-muted">
+                {s.label}
+                {s.info && <InfoHint>{s.info}</InfoHint>}
+              </dt>
               <dd
                 className={`mt-1 font-mono text-xl font-semibold tabular-nums ${
                   s.tone === "danger" ? "text-danger" : s.tone === "lime" ? "text-lime-dark" : "text-ink"

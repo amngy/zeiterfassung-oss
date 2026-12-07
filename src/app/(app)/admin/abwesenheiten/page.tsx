@@ -11,9 +11,10 @@ import {
   getPendingAbsenceRequests,
   getSickCreditCandidates,
   getStaffVacationOverview,
-  getVacationAccount,
+  daysByYear,
+  getVacationAccountWithProjection,
   previewYearEnd,
-  type VacationAccount,
+  type ProjectedVacationAccount,
 } from "@/lib/absences";
 import { getHolidaysInRange, resolveRegion } from "@/lib/holidays";
 import {
@@ -86,12 +87,16 @@ export default async function AdminAbsencesPage({
   const holidays = await getHolidaysInRange(region, from, to);
 
   // The leave balance each pending holiday would leave, per person and year.
-  const accounts = new Map<string, VacationAccount>();
+  // A request across New Year is split, each year only pays its own days.
+  const accounts = new Map<string, ProjectedVacationAccount>();
+  const pendingDays = new Map<string, Map<number, number>>();
   for (const r of pending) {
     if (r.type !== "VACATION") continue;
-    const key = `${r.userId}:${fmtKey(r.startDate).slice(0, 4)}`;
-    if (!accounts.has(key)) {
-      accounts.set(key, await getVacationAccount(r.userId, Number(fmtKey(r.startDate).slice(0, 4))));
+    const perYear = await daysByYear(r);
+    pendingDays.set(r.id, perYear);
+    for (const y of perYear.keys()) {
+      const key = `${r.userId}:${y}`;
+      if (!accounts.has(key)) accounts.set(key, await getVacationAccountWithProjection(r.userId, y));
     }
   }
 
@@ -186,9 +191,14 @@ export default async function AdminAbsencesPage({
               {pending.map((r) => {
                 const startKey = fmtKey(r.startDate);
                 const retro = startKey < berlinDayKey(r.createdAt);
-                const account =
-                  r.type === "VACATION" ? accounts.get(`${r.userId}:${startKey.slice(0, 4)}`) : undefined;
-                const after = account ? Math.round((account.remaining - r.workingDaysCount) * 100) / 100 : null;
+                const afterByYear = [...(pendingDays.get(r.id) ?? [])].map(([y, days]) => {
+                  const account = accounts.get(`${r.userId}:${y}`);
+                  return {
+                    year: y,
+                    after: account ? Math.round((account.projectedRemaining - days) * 100) / 100 : null,
+                  };
+                });
+                const otherYear = afterByYear.some((a) => a.year !== year);
                 const own = r.userId === admin.id && othersCanDecide > 0;
                 return (
                   <li
@@ -199,6 +209,14 @@ export default async function AdminAbsencesPage({
                       <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
                         {r.user.name} · {ABSENCE_LABEL[r.type]}
                         {retro && <Badge tone="warning">nachträglich</Badge>}
+                        {otherYear &&
+                          afterByYear
+                            .filter((a) => a.year !== year)
+                            .map((a) => (
+                              <Badge key={a.year} tone="info">
+                                {a.year}
+                              </Badge>
+                            ))}
                       </p>
                       <p className="text-muted">
                         {formatDayKey(startKey)}
@@ -211,13 +229,15 @@ export default async function AdminAbsencesPage({
                             {(r.halfDayStart || r.halfDayEnd) && " · mit Halbtag"}
                           </>
                         )}
-                        {after !== null && (
-                          <>
-                            {" · "}
-                            <span className={after < 0 ? "font-medium text-danger" : ""}>
-                              Resturlaub danach {formatDays(after)}
+                        {afterByYear.map(({ year: y, after }) =>
+                          after === null ? null : (
+                            <span key={y}>
+                              {" · "}
+                              <span className={after < 0 ? "font-medium text-danger" : ""}>
+                                Resturlaub {y} danach {formatDays(after)}
+                              </span>
                             </span>
-                          </>
+                          ),
                         )}
                       </p>
                       {r.note && <p className="text-xs text-muted">{r.note}</p>}

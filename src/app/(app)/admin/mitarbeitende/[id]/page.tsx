@@ -52,11 +52,11 @@ export default async function AdminEmployeeDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ fehler?: string; ok?: string }>;
+  searchParams: Promise<{ fehler?: string; ok?: string; jahr?: string }>;
 }) {
   await requireAdmin();
   const { id } = await params;
-  const { fehler, ok } = await searchParams;
+  const { fehler, ok, jahr } = await searchParams;
 
   const user = await getUserDetail(id);
   if (!user) notFound();
@@ -66,7 +66,13 @@ export default async function AdminEmployeeDetailPage({
   // Schedules arrive newest first, so the first one already in force is the one
   // that applies today; every older row only covers its own past period.
   const currentScheduleId = user.schedules.find((s) => s.effectiveFrom <= todayKey)?.id;
-  const year = Number(todayKey.slice(0, 4));
+  const currentYear = Number(todayKey.slice(0, 4));
+  // Leave account year: last, this or next year (default this year).
+  const requestedYear = Number(jahr);
+  const year =
+    Number.isInteger(requestedYear) && Math.abs(requestedYear - currentYear) <= 1
+      ? requestedYear
+      : currentYear;
   const [account, overtime, settings] = await Promise.all([
     getVacationAccount(id, year),
     getOvertimeAccount(id, now),
@@ -194,7 +200,23 @@ export default async function AdminEmployeeDetailPage({
       {/* ── Urlaubskonto: Anspruch, Buchungen, Hinweis ── */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Urlaubskonto {year}</CardTitle>
+          <CardTitle className="flex flex-wrap items-center gap-3 text-base">
+            Urlaubskonto {year}
+            <span className="flex gap-1.5 text-sm font-normal">
+              {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
+                <Link
+                  key={y}
+                  href={y === currentYear ? `/admin/mitarbeitende/${user.id}` : `/admin/mitarbeitende/${user.id}?jahr=${y}`}
+                  aria-current={y === year ? "page" : undefined}
+                  className={`rounded-lg px-2.5 py-1 ${
+                    y === year ? "bg-teal text-white" : "bg-white text-muted shadow-xs hover:text-ink"
+                  }`}
+                >
+                  {y}
+                </Link>
+              ))}
+            </span>
+          </CardTitle>
           <CardDescription>
             Anspruch laut Vertrag, Übertrag und einmalige Buchungen, genommene Tage.{" "}
             <Link href={`/admin/auswertung?personen=${user.id}#verlauf`} className="text-teal hover:underline">
