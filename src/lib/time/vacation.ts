@@ -106,6 +106,59 @@ export function roundHalfDay(days: number): number {
   return Math.round(days * 2) / 2;
 }
 
+/** The part of a day-key range that lies inside one calendar year. */
+export interface YearPart {
+  year: number;
+  fromKey: string;
+  toKey: string;
+  halfDayStart: boolean;
+  halfDayEnd: boolean;
+}
+
+/**
+ * Clip [fromKey, toKey] to `year`. A half-day edge only counts when that edge
+ * itself lies inside the year. Null when the range does not touch the year.
+ */
+export function rangePartInYear(
+  range: { fromKey: string; toKey: string; halfDayStart: boolean; halfDayEnd: boolean },
+  year: number,
+): YearPart | null {
+  const yFrom = `${year}-01-01`;
+  const yTo = `${year}-12-31`;
+  if (range.toKey < yFrom || range.fromKey > yTo) return null;
+  return {
+    year,
+    fromKey: range.fromKey > yFrom ? range.fromKey : yFrom,
+    toKey: range.toKey < yTo ? range.toKey : yTo,
+    halfDayStart: range.halfDayStart && range.fromKey >= yFrom,
+    halfDayEnd: range.halfDayEnd && range.toKey <= yTo,
+  };
+}
+
+/** Split a range into one part per calendar year it touches, ascending. */
+export function splitRangeByYear(range: {
+  fromKey: string;
+  toKey: string;
+  halfDayStart: boolean;
+  halfDayEnd: boolean;
+}): YearPart[] {
+  const parts: YearPart[] = [];
+  for (let y = Number(range.fromKey.slice(0, 4)); y <= Number(range.toKey.slice(0, 4)); y++) {
+    const part = rangePartInYear(range, y);
+    if (part) parts.push(part);
+  }
+  return parts;
+}
+
+/**
+ * Carry-over the employee can expect into next year while this year is still
+ * open: this year's available days (remaining minus pending), never below 0.
+ * A projection only, never booked.
+ */
+export function projectCarryOver(prev: { closed: boolean; available: number }): number {
+  return prev.closed ? 0 : Math.max(0, roundHalfDay(prev.available));
+}
+
 /**
  * Round to whole days, rounding a fraction of ≥ half a day UP, the rule BUrlG
  * §5(2) prescribes for pro-rated entitlements and SGB IX §208 for the bonus.

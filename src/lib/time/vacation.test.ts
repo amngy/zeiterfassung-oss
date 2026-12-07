@@ -5,6 +5,9 @@ import {
   countVacationDays,
   fullCalendarMonthsCovered,
   minorMinimumDays,
+  projectCarryOver,
+  rangePartInYear,
+  splitRangeByYear,
   statutoryMinimumDays,
   vacationDayFraction,
   wartezeitCompletedOn,
@@ -431,5 +434,66 @@ describe("computeEntitlement: statutory vs. additional split", () => {
       asOf: new Date("2026-04-15T00:00:00Z"),
     });
     expect(e.carryOverForfeitable).toBe(true);
+  });
+});
+
+describe("splitRangeByYear", () => {
+  it("splits a New Year bridge with half-day edges", () => {
+    const parts = splitRangeByYear({
+      fromKey: "2026-12-28",
+      toKey: "2027-01-08",
+      halfDayStart: true,
+      halfDayEnd: true,
+    });
+    expect(parts).toEqual([
+      { year: 2026, fromKey: "2026-12-28", toKey: "2026-12-31", halfDayStart: true, halfDayEnd: false },
+      { year: 2027, fromKey: "2027-01-01", toKey: "2027-01-08", halfDayStart: false, halfDayEnd: true },
+    ]);
+  });
+
+  it("keeps a range inside one year as one part", () => {
+    const parts = splitRangeByYear({
+      fromKey: "2027-07-05",
+      toKey: "2027-07-16",
+      halfDayStart: false,
+      halfDayEnd: true,
+    });
+    expect(parts).toHaveLength(1);
+    expect(parts[0]).toMatchObject({ year: 2027, halfDayEnd: true });
+  });
+
+  it("returns null for a year the range does not touch", () => {
+    const r = { fromKey: "2026-12-28", toKey: "2027-01-08", halfDayStart: false, halfDayEnd: false };
+    expect(rangePartInYear(r, 2028)).toBeNull();
+    expect(rangePartInYear(r, 2025)).toBeNull();
+  });
+
+  it("counts the working days of each part", () => {
+    const parts = splitRangeByYear({
+      fromKey: "2026-12-28",
+      toKey: "2027-01-08",
+      halfDayStart: true,
+      halfDayEnd: true,
+    });
+    // 2026: Mon half + Tue to Thu = 3.5. 2027: Fri 01.01. + Mon to Fri 04.-08.01. with the last day half = 5.5 (no holidays passed).
+    const days = parts.map((p) =>
+      countVacationDays(ANNA, p.fromKey, p.toKey, new Map(), p),
+    );
+    expect(days).toEqual([3.5, 5.5]);
+  });
+});
+
+describe("projectCarryOver", () => {
+  it("is 0 for a closed year", () => {
+    expect(projectCarryOver({ closed: true, available: 5 })).toBe(0);
+  });
+  it("never goes below 0", () => {
+    expect(projectCarryOver({ closed: false, available: -3 })).toBe(0);
+  });
+  it("keeps half days", () => {
+    expect(projectCarryOver({ closed: false, available: 4.5 })).toBe(4.5);
+  });
+  it("rounds to the half day", () => {
+    expect(projectCarryOver({ closed: false, available: 4.74 })).toBe(4.5);
   });
 });
