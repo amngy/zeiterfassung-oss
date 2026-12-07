@@ -71,12 +71,14 @@ function Banner({ state }: { state: AbsenceFormState }) {
   return null;
 }
 
-export function VacationRequestForm({ todayKey }: { todayKey: string }) {
+export function VacationRequestForm({ todayKey, maxKey }: { todayKey: string; maxKey: string }) {
   const [open, setOpen] = React.useState(false);
   const [type, setType] = React.useState<AbsenceKind>("VACATION");
   const [startDate, setStartDate] = React.useState(todayKey);
   const [endDate, setEndDate] = React.useState(todayKey);
   const retro = startDate < todayKey;
+  // Only leave is limited in advance (until the end of next year).
+  const max = type === "VACATION" ? maxKey : undefined;
   const hourly = HOURLY_KINDS.includes(type) && startDate === endDate;
   const [state, action, pending] = useActionState<AbsenceFormState, FormData>(
     submitVacationRequest,
@@ -128,6 +130,7 @@ export function VacationRequestForm({ todayKey }: { todayKey: string }) {
                   name="startDate"
                   type="date"
                   value={startDate}
+                  max={max}
                   onChange={(e) => {
                     setStartDate(e.target.value);
                     if (endDate < e.target.value) setEndDate(e.target.value);
@@ -136,7 +139,7 @@ export function VacationRequestForm({ todayKey }: { todayKey: string }) {
                 />
               </Field>
               <Field label="Bis" htmlFor="v-end" required>
-                <Input id="v-end" name="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+                <Input id="v-end" name="endDate" type="date" value={endDate} max={max} onChange={(e) => setEndDate(e.target.value)} required />
               </Field>
             </div>
             {hourly && (

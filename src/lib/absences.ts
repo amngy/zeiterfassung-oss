@@ -22,7 +22,10 @@ import {
   berlinDayKey,
   computeEntitlement,
   countVacationDays,
+  projectCarryOver,
+  rangePartInYear,
   scheduleForDay,
+  splitRangeByYear,
   ABSENCE_LABEL,
   HOURLY_KINDS,
   REQUESTABLE_KINDS,
@@ -170,20 +173,82 @@ async function daysInYear(
   year: number,
   creditedSick: () => Promise<CreditedSickSpan[]>,
 ): Promise<number> {
-  const y = yearKeys(year);
   const fromKey = utcToDateKey(a.startDate);
   const toKey = utcToDateKey(a.endDate);
+  const y = yearKeys(year);
   if (fromKey >= y.from && toKey <= y.to) return a.workingDaysCount;
-  const part = {
-    fromKey: maxKey(fromKey, y.from),
-    toKey: minKey(toKey, y.to),
-    halfDayStart: a.halfDayStart && fromKey >= y.from,
-    halfDayEnd: a.halfDayEnd && toKey <= y.to,
-  };
+  const part = rangePartInYear(
+    { fromKey, toKey, halfDayStart: a.halfDayStart, halfDayEnd: a.halfDayEnd },
+    year,
+  );
+  if (!part) return 0;
   if (a.type === "VACATION" && a.status === "APPROVED") {
     return vacationChargeAfterCredits(a.userId, part, await creditedSick());
   }
   return workingDaysForRange(a.userId, part.fromKey, part.toKey, part);
+}
+
+/**
+ * Working days of an absence per calendar year it touches (at most two given
+ * the 366-day cap). A request across New Year is charged to each year only for
+ * the days inside it.
+ */
+export async function daysByYear(a: {
+  userId: string;
+  type: AbsenceKind;
+  status: string;
+  startDate: Date;
+  endDate: Date;
+  halfDayStart: boolean;
+  halfDayEnd: boolean;
+  workingDaysCount: number;
+}): Promise<Map<number, number>> {
+  const parts = splitRangeByYear({
+    fromKey: utcToDateKey(a.startDate),
+    toKey: utcToDateKey(a.endDate),
+    halfDayStart: a.halfDayStart,
+    halfDayEnd: a.halfDayEnd,
+  });
+  let credited: Promise<CreditedSickSpan[]> | null = null;
+  const creditedSick = () => (credited ??= loadCreditedSickSpans(a.userId));
+  const result = new Map<number, number>();
+  for (const part of parts) result.set(part.year, await daysInYear(a, part.year, creditedSick));
+  return result;
+}
+
+/** A vacation account plus the not yet booked carry-over expected from the open previous year. */
+export interface ProjectedVacationAccount extends VacationAccount {
+  /** Null when nothing is projected (not next year, previous year closed or carry-over already booked). */
+  projectedCarryOver: number | null;
+  /** remaining / available including the projected carry-over. */
+  projectedRemaining: number;
+  projectedAvailable: number;
+}
+
+/**
+ * Account for display and "what is left to request" checks. For NEXT year,
+ * while no carry-over is booked yet, this year's available days are projected
+ * as carry-over. Never persisted and never used by previewYearEnd, closeYear
+ * or the leave reminders, which keep using getVacationAccount.
+ */
+export async function getVacationAccountWithProjection(
+  userId: string,
+  year: number,
+): Promise<ProjectedVacationAccount> {
+  const account = await getVacationAccount(userId, year);
+  let projectedCarryOver: number | null = null;
+  const currentYear = Number(berlinDayKey(new Date()).slice(0, 4));
+  if (year === currentYear + 1 && !account.bookings.some((b) => b.kind === "CARRY_OVER")) {
+    const prev = await getVacationAccount(userId, year - 1);
+    projectedCarryOver = projectCarryOver({ closed: prev.closed, available: prev.available });
+  }
+  const extra = projectedCarryOver ?? 0;
+  return {
+    ...account,
+    projectedCarryOver,
+    projectedRemaining: round2(account.remaining + extra),
+    projectedAvailable: round2(account.available + extra),
+  };
 }
 
 /** Vacation account for one user in a calendar year. */
@@ -372,6 +437,18 @@ function overlapMessage(type: AbsenceKind, other = false): string {
 
 const MAX_RANGE_DAYS = 366;
 
+/** Leave can be planned up to 31 December of next year. */
+export function leaveHorizonKey(now = new Date()): string {
+  return `${Number(berlinDayKey(now).slice(0, 4)) + 1}-12-31`;
+}
+
+function assertWithinLeaveHorizon(type: AbsenceKind, toKey: string): void {
+  const horizon = leaveHorizonKey();
+  if (type === "VACATION" && toKey > horizon) {
+    throw new AbsenceError(`Urlaub kann bis zum 31.12.${horizon.slice(0, 4)} beantragt werden.`);
+  }
+}
+
 function assertSaneRange(fromKey: string, toKey: string): void {
   const days = (dateKeyToUtc(toKey).getTime() - dateKeyToUtc(fromKey).getTime()) / 86_400_000;
   if (days < 0) throw new AbsenceError("Das Ende darf nicht vor dem Beginn liegen.");
@@ -425,10 +502,11 @@ export async function createAbsenceRequest(args: {
   halfDayEnd: boolean;
   hours?: number | null;
   note?: string;
-}): Promise<{ days: number; available: number | null }> {
+}): Promise<{ days: number; available: number | null; availableByYear: { year: number; available: number }[] }> {
   const { type, userId, requestedById, fromKey, toKey, note } = args;
   if (!REQUESTABLE_KINDS.includes(type)) throw new AbsenceError("Diese Abwesenheit wird nicht beantragt.");
   assertSaneRange(fromKey, toKey);
+  assertWithinLeaveHorizon(type, toKey);
   await assertMonthsOpen(userId, fromKey, toKey);
 
   if (fromKey < berlinDayKey(new Date()) && (note ?? "").trim().length < 3) {
@@ -476,11 +554,15 @@ export async function createAbsenceRequest(args: {
     });
   });
 
-  const available =
-    type === "VACATION"
-      ? (await getVacationAccount(userId, Number(fromKey.slice(0, 4)))).available
-      : null;
-  return { days, available };
+  // The request is saved, so each account already counts it as planned.
+  const availableByYear: { year: number; available: number }[] = [];
+  if (type === "VACATION") {
+    for (const part of splitRangeByYear({ fromKey, toKey, halfDayStart, halfDayEnd })) {
+      const account = await getVacationAccountWithProjection(userId, part.year);
+      availableByYear.push({ year: part.year, available: account.projectedAvailable });
+    }
+  }
+  return { days, available: availableByYear[0]?.available ?? null, availableByYear };
 }
 
 /** Record sick leave. A recorded fact → APPROVED immediately; never deducts vacation. */
@@ -722,6 +804,7 @@ export async function adminCreateAbsence(args: {
 }): Promise<void> {
   const { userId, actorId, type, fromKey, toKey } = args;
   assertSaneRange(fromKey, toKey);
+  assertWithinLeaveHorizon(type, toKey);
   const { selfDecided } = await assertNotOwnDecision(actorId, userId, (m) => new AbsenceError(m));
   await assertMonthsOpen(userId, fromKey, toKey);
   if (await findOverlap(userId, type, fromKey, toKey)) {
