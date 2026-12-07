@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { AppShell } from "@/components/layout/app-shell";
 import { getPendingCorrectionCount } from "@/lib/corrections";
 import { getPendingAbsenceCount } from "@/lib/absences";
+import { unreadCount } from "@/lib/notify/inbox";
 import { signOutAction } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -30,11 +31,14 @@ export default async function AppLayout({
         }
       : undefined;
 
+  const unread = await unreadCount(user.id);
+
   return (
     <AppShell
       user={{ name: name ?? "—", role: ROLE_LABEL[role] ?? role }}
       roleKey={role}
       badges={badges}
+      unread={unread}
       signOutAction={signOutAction}
     >
       {user.twoFactorSetupRequired && (

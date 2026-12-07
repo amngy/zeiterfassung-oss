@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, LogOut } from "lucide-react";
+import { Bell, Menu, X, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { isActiveNav, navForRole, type RoleKey } from "@/components/layout/nav-config";
 import { cn } from "@/lib/cn";
@@ -15,6 +15,8 @@ interface AppShellProps {
   activeHref?: string;
   /** Optional badge counts keyed by nav href (e.g. open requests). */
   badges?: Record<string, number>;
+  /** Unread notifications, shown on the bell. */
+  unread?: number;
   /** Server action that signs the user out. Omitted → disabled button. */
   signOutAction?: () => Promise<void>;
   children: React.ReactNode;
@@ -30,6 +32,7 @@ export function AppShell({
   roleKey,
   activeHref,
   badges,
+  unread = 0,
   signOutAction,
   children,
 }: AppShellProps) {
@@ -65,6 +68,21 @@ export function AppShell({
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/benachrichtigungen"
+            className="relative rounded-lg p-1.5 text-white/90 hover:bg-white/10"
+            aria-label={unread > 0 ? `Benachrichtigungen, ${unread} ungelesen` : "Benachrichtigungen"}
+          >
+            <Bell className="h-5 w-5" />
+            {unread > 0 && (
+              <span
+                data-testid="bell-count"
+                className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white"
+              >
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </Link>
           <div className="hidden text-right sm:block">
             <p className="text-sm font-medium leading-tight">{user.name}</p>
             <p className="text-[11px] leading-tight text-white/70">{user.role}</p>
