@@ -1,4 +1,4 @@
-// Per-day and per-period aggregation — the worked/break/overtime maths that the
+// Per-day and per-period aggregation, the worked/break/overtime maths that the
 // today view, the timesheet and the overtime balance all share.
 
 import type {
@@ -23,9 +23,9 @@ interface ResolvedEntry {
   type: "WORK" | "BREAK";
   start: number;
   end: number;
-  /** End is the injected `asOf` — the entry is still running. */
+  /** End is the injected `asOf`, the entry is still running. */
   running: boolean;
-  /** Open far past the plausibility cap (or orphaned) — not counted. */
+  /** Open far past the plausibility cap (or orphaned), not counted. */
   anomaly: boolean;
   /** A never-ended break, given its fixed length by the Pausenautomatik. */
   autoCompleted: boolean;
@@ -111,12 +111,10 @@ function resolveEntries(
 /**
  * How much break the Pausenautomatik books for each Berlin day, keyed by day.
  *
- * The amount is worked out per SHIFT, not per calendar day, and attributed to
- * the day the shift begins — the same attribution §3/§4 ArbZG use. Doing it per
- * calendar day would reopen exactly the blind spot shifts.ts exists to close: an
- * 18:00→06:00 shift with no break splits into 6 h + 6 h, neither half passes the
- * six-hour threshold, and the night worker would be the one person the automatic
- * deduction never reaches.
+ * Worked out per SHIFT, not per calendar day, and attributed to the day the
+ * shift begins (as §3/§4 ArbZG do). Per calendar day, an 18:00→06:00 shift with
+ * no break would split into 6 h + 6 h, neither half would pass the six-hour
+ * threshold, and the deduction would never reach the night worker.
  */
 function autoBreakByDay(entries: EntryInput[], opts: CalcOptions): Map<string, number> {
   const out = new Map<string, number>();
@@ -180,7 +178,7 @@ function summarizeResolvedDay(
   }
 
   const presenceMs = totalMs(workIntervals);
-  // Subtract only the break time that actually overlaps presence — robust even
+  // Subtract only the break time that actually overlaps presence, robust even
   // if a break sits partly outside a work interval.
   const recordedWorkedMs = totalMs(subtractIntervals(workIntervals, breakIntervals));
   // Report break as the time genuinely deducted from presence, so the displayed
@@ -209,7 +207,7 @@ function summarizeResolvedDay(
   const expectedMs =
     expectedHours * HOUR_MS * (treatment === "NO_SOLL" ? 1 - absence!.fraction : 1);
 
-  // A paid absence TOPS THE DAY UP to its Soll — it never reduces the Soll
+  // A paid absence TOPS THE DAY UP to its Soll, it never reduces the Soll
   // (that is what a holiday does) and never pays beyond it. Three consequences,
   // all of them the ones the payroll figure needs:
   //   · a whole day off comes out at exactly 0, not at minus a working day;
@@ -219,7 +217,7 @@ function summarizeResolvedDay(
   //     hours they missed, and hours worked ON a day off still show as overtime.
   // Freizeitausgleich credits nothing: the Soll stays and comes out of overtime.
   // An hours-based absence (doctor, authority) tops up by its hours instead of
-  // a share of the day — again never past the Soll.
+  // a share of the day, again never past the Soll.
   const absenceMs =
     treatment === "CREDIT"
       ? Math.max(
@@ -293,9 +291,9 @@ export function summarizePeriod(
   const expectedToDateMs = sumToDate((d) => d.expectedMs);
   const absenceToDateMs = sumToDate((d) => d.absenceMs);
 
-  // An anomaly belongs to its start day, but its span — [start, asOf] while open,
-  // [start, end] once closed — may stretch into this period even when it started
-  // before the visible range — surface it so the period banner warns regardless.
+  // An anomaly belongs to its start day, but its span, [start, asOf] while open,
+  // [start, end] once closed, may stretch into this period even when it started
+  // before the visible range, surface it so the period banner warns regardless.
   const rangeStartMs = berlinDayRange(fromKey).start.getTime();
   const rangeEndMs = berlinDayRange(toKey).end.getTime();
   const anomalyOverlapsRange = resolved.some(

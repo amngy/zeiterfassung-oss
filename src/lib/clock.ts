@@ -5,44 +5,36 @@ import { RESOLVE_OPEN_AFTER_MS } from "@/lib/corrections";
 
 // ── Punches: clock in/out, break start/end ──────────────────────────────────
 //
-// Tamper-evidence note: a TimeEntry is "logged" once it is CLOSED. While an
-// entry is open (end === null) it is an in-progress recording, so clocking out
-// (setting `end` from null → now) COMPLETES the record — it is not a silent
-// alteration of an already-logged time. Changing an already-closed start/end is
-// a different operation that flows through the correction/approval model
-// and is versioned + audited. We never guess or auto-fill an end time.
+// Tamper evidence: a TimeEntry is "logged" once it is CLOSED. Clocking out
+// (setting `end` from null → now) COMPLETES an in-progress record; it does not
+// alter a logged time. Changing a closed start/end goes through the
+// correction/approval model and is versioned and audited. An end time is never
+// guessed or auto-filled.
 //
-// Every successful punch also writes one ClockEvent in the same transaction,
-// recording the channel and a coarse device label. The entry cannot carry that
-// itself: its start and end are two punches that may come from two devices.
+// Every successful punch also writes one ClockEvent in the same transaction
+// (channel and a coarse device label). The entry cannot carry that itself: its
+// start and end are two punches that may come from two devices.
 //
 // Integrity guards:
-//  - At most one open ACTIVE entry per (user, type) is enforced by a DB partial
-//    unique index (migration 20260616120000_one_open_entry_per_type), so racing
-//    double clock-ins cannot create two open shifts (a check-then-insert is not
-//    race-safe under READ COMMITTED). A unique-violation surfaces as a friendly
-//    "already clocked in" message.
-//  - Clock-out / end-break complete the record with updateMany(..., end: null),
-//    so the write only ever flips null→now and can never overwrite an end that
-//    another concurrent request already set.
-//  - EVERY punch below additionally runs inside `withClockLock`, a per-user
-//    transaction-level advisory lock. The two guards above each protect a
-//    SINGLE row; they say nothing about the invariant that spans two rows — "a
-//    BREAK only ever exists inside an open WORK session". Both `clockOut` and
-//    `startBreak` are check-then-act across that pair, so without the lock:
+//  - At most one open ACTIVE entry per (user, type), enforced by a DB partial
+//    unique index (migration 20260616120000_one_open_entry_per_type). Racing
+//    double clock-ins cannot create two open shifts; the unique violation
+//    surfaces as a friendly "already clocked in" message.
+//  - Clock-out / end-break use updateMany(..., end: null), so the write only
+//    flips null→now and never overwrites an end another request already set.
+//  - EVERY punch runs inside `withClockLock`, a per-user transaction-level
+//    advisory lock. The two guards above protect a SINGLE row each, not the
+//    invariant across two rows: "a BREAK only exists inside an open WORK
+//    session". Without the lock:
 //
 //        startBreak: sees an open WORK  ─┐
 //        clockOut:   sees no open BREAK ─┤ both checks pass
 //        clockOut:   closes the WORK    ─┤
 //        startBreak: inserts the BREAK  ─┘
 //
-//    leaves the employee clocked OUT and permanently "on a break": the BREAK
-//    runs until somebody ends it by hand, and summarizeDay then books those
-//    break minutes against a period that has no work entry at all. Serialising
-//    all punches per user makes each pair of checks atomic with its write,
-//    so whichever action arrives second sees the first one's result and returns
-//    its normal message ("Bitte zuerst die Pause beenden." /
-//    "Sie müssen eingestempelt sein, um eine Pause zu starten.").
+//    The employee would be clocked OUT and permanently "on a break". With the
+//    lock, whichever action arrives second sees the first one's result and
+//    returns its normal message.
 
 export interface ClockResult {
   ok: boolean;
@@ -73,7 +65,7 @@ const CLOCK_LOCK_NAMESPACE = 20260730;
 
 /**
  * Map a cuid to the signed 32-bit key the advisory lock takes. A hash collision
- * only means two unrelated employees briefly serialise against each other — it
+ * only means two unrelated employees briefly serialise against each other, it
  * can never produce a wrong result.
  */
 function userLockKey(userId: string): number {

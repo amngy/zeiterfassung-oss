@@ -18,7 +18,7 @@ export interface EntryEditState {
 /**
  * Parse a Berlin wall-clock "YYYY-MM-DDTHH:mm" into an instant, rejecting times
  * that don't exist or are ambiguous because of the DST switch. Same round-trip
- * check the employee correction form uses — an admin override may skip the
+ * check the employee correction form uses, an admin override may skip the
  * approval queue and the period lock, but it may not invent a wall-clock time
  * that never happened.
  */
@@ -36,19 +36,16 @@ function berlinInstant(local: string, label: string): Date {
 }
 
 /**
- * Admin overrides a recorded time directly — no request, no approval, and not
- * bound by the period lock (correctionPolicy.lockAfterDays), which exists to
- * stop EMPLOYEES from reaching into a settled month. This is the deliberate
- * escape hatch for times that are simply wrong in the books and that nobody else
- * can fix: a 00:00 start from a mistyped backfill, a shift that ran past
- * midnight because the clock-out was forgotten, an import artefact.
+ * Admin overrides a recorded time directly: no request, no approval, and not
+ * bound by the period lock (correctionPolicy.lockAfterDays), which only stops
+ * EMPLOYEES from changing a settled month. The escape hatch for times that are
+ * simply wrong, e.g. a mistyped backfill or a forgotten clock-out.
  *
- * "Forceful" stops at the audit trail, not before it:
- *  - the original row is never touched — it is marked SUPERSEDED and the new
- *    version points back at it, so the previous value stays readable forever;
- *  - a reason is mandatory and is written to the append-only AuditLog under
- *    `timeentry.correct`, together with the old and the new interval, so the
- *    Protokoll shows exactly what an admin changed, when, and why.
+ * The audit trail still applies:
+ *  - the original row is marked SUPERSEDED and the new version points back at
+ *    it, so the previous value stays readable;
+ *  - a reason is mandatory and goes to the AuditLog under `timeentry.correct`
+ *    with the old and the new interval.
  */
 export async function adminCorrectEntryAction(
   _prev: EntryEditState | undefined,
@@ -101,11 +98,9 @@ export async function adminCorrectEntryAction(
 /**
  * Take a recorded time out of the reckoning ("löschen" in the UI).
  *
- * Needed as its own action because correcting is not always enough: where a day
- * carries duplicate entries — the same shift recorded two or three times — every
- * correction of one of them collides with its twins, so the only way to a clean
- * day is to drop the surplus rows. The row itself is kept and marked as
- * replaced, and the reason goes into the append-only log.
+ * Its own action because duplicate entries block each other: every correction
+ * of one collides with its twins, so the surplus rows have to go. The row is
+ * kept and marked as replaced; the reason goes into the audit log.
  */
 export async function adminRemoveEntryAction(
   _prev: EntryEditState | undefined,

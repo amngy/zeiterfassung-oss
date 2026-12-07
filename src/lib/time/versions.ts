@@ -1,7 +1,7 @@
 // Date-effective values: settings that rate recorded time, and a person's own
 // rating settings, are kept as versions with the day they take effect. The
 // version in force on a day is the one with the newest effectiveFrom on or
-// before it — exactly how work schedules already behave — so a change applies
+// before it, exactly how work schedules already behave, so a change applies
 // from its date onwards and the past keeps being rated as it was.
 
 export interface Versioned<T> {

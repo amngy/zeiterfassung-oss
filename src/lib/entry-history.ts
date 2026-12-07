@@ -1,4 +1,4 @@
-// Loads the version history of time entries (#33) — see @/lib/time/entry-history.
+// Loads the version history of time entries (#33), see @/lib/time/entry-history.
 
 import type { ClockChannel, ClockEventKind } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";

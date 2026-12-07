@@ -113,7 +113,7 @@ describe("checkDay", () => {
 
 });
 
-describe("checkPeriod — rest between days", () => {
+describe("checkPeriod: rest between days", () => {
   it("flags < 11h rest between consecutive worked days", () => {
     const p = summarizePeriod(
       "2026-06-15",
@@ -147,7 +147,7 @@ describe("checkPeriod — rest between days", () => {
   });
 
   it("does NOT flag a continuous shift that crosses midnight (no shift-vs-itself)", () => {
-    // Regression: the day-clipped segments abut at midnight (gap 0) — one shift.
+    // Regression: the day-clipped segments abut at midnight (gap 0), one shift.
     const p = summarizePeriod(
       "2026-06-15",
       "2026-06-16",
@@ -159,7 +159,7 @@ describe("checkPeriod — rest between days", () => {
   });
 });
 
-describe("checkPeriod — rest for minors", () => {
+describe("checkPeriod: rest for minors", () => {
   it("judges the rest before a minor's shift by JArbSchG (12 h), not the adult 11 h", () => {
     // 11.5 h between the shifts: fine for an adult, too short for a minor.
     const entries = [
@@ -176,7 +176,7 @@ describe("checkPeriod — rest for minors", () => {
   });
 });
 
-describe("checkPeriod — weekly maximum (JArbSchG §8: 40 h)", () => {
+describe("checkPeriod: weekly maximum (JArbSchG §8: 40 h)", () => {
   const weekly = MINOR;
 
   function busyWeek() {

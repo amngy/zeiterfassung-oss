@@ -1,6 +1,6 @@
 # Information der Beschäftigten zur Arbeitszeiterfassung (Art. 13 DSGVO)
 
-> **ENTWURF – rechtlich prüfen lassen.** Vorlage für die Information, die jeder
+> **ENTWURF: rechtlich prüfen lassen.** Vorlage für die Information, die jeder
 > beschäftigten Person **vor Beginn der Verarbeitung** auszuhändigen ist.
 > Platzhalter `[…]` ausfüllen und durch eine fachkundige Stelle prüfen lassen.
 
@@ -20,13 +20,13 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
 - **Stammdaten:** Name, dienstliche E-Mail, Rolle, Eintritts-/Austrittsdatum,
   Arbeitszeitmodell (Wochentage und Stunden), Bundesland (für Feiertage).
 - **Sondermerkmale**, soweit für gesetzliche Ansprüche erforderlich: Geburtsdatum
-  (Jugendarbeitsschutz), Schwerbehinderung (Zusatzurlaub), Minijob-Status.
+  (Jugendarbeitsschutz), Schwerbehinderung (Zusatzurlaub), Minijobstatus.
 - **Arbeitszeiten:** Beginn, Ende, Pausen, Korrekturen samt Begründung und Ihrer
   Angabe, ob und wann Sie eine Pause gemacht haben; [nur falls genutzt:]
   Buchungen im Arbeitszeitkonto (Anfangssaldo, Auszahlung, Verfall, Korrektur)
   samt Begründung.
 - **Pausenautomatik** [nur falls aktiviert]: Ist an einem Tag weniger Pause
-  erfasst, als § 4 ArbZG verlangt, wird bei der Berechnung eine Pause angesetzt —
+  erfasst, als § 4 ArbZG verlangt, wird bei der Berechnung eine Pause angesetzt,
   höchstens so viel, dass die Arbeitszeit nicht unter die Schwelle fällt, ab der
   die Pause Pflicht ist (z. B. 6:05 Std. → 6:00 Std.). Ihre erfassten Zeiten
   werden dabei **nicht** verändert; der Tag zeigt einen Hinweis. Haben Sie
@@ -36,7 +36,7 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
   (z. B. „Browser“, „QR-Code“ oder PIN am Terminal, dann mit dessen Bezeichnung wie
   „Eingang“). [Nur falls aktiviert:] zusätzlich der grob erkannte
   Gerätetyp (z. B. „iPhone · Safari“), damit sich prüfen lässt, ob eine
-  Stempelung plausibel ist — etwa ob ein Arbeitsende am Arbeitsplatz oder auf
+  Stempelung plausibel ist, etwa ob ein Arbeitsende am Arbeitsplatz oder auf
   einem Mobilgerät erfasst wurde. Es wird **keine** eindeutige Gerätekennung
   und **kein** Standort gespeichert.
 - **Prüfhinweis:** Endet ein Arbeitstag mit einem Ausstempeln über den
@@ -46,11 +46,11 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
   ausgewertet. An den Zeiten ändert sich nichts. Sie sehen in Ihren Zeiten, ob
   ein Tag „in Prüfung“ oder „geprüft“ ist.
 - **Abwesenheiten:** Urlaub und Krankheitstage. Bei Krankheit wird lediglich
-  vermerkt, **ob** eine AU-Bescheinigung vorliegt — **keine** Diagnosen oder
+  vermerkt, **ob** eine AU-Bescheinigung vorliegt, **keine** Diagnosen oder
   Gesundheitsdetails. Außerdem, soweit beantragt oder eingetragen:
   Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde,
   Freizeitausgleich, unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“
-  und Pflege — jeweils nur Art, Zeitraum (ggf. Stunden) und Ihre Notiz, ohne
+  und Pflege, jeweils nur Art, Zeitraum (ggf. Stunden) und Ihre Notiz, ohne
   Angaben zum Kind, zur gepflegten Person oder zu Befunden. Anträge für
   zurückliegende Tage werden als „nachträglich“ gekennzeichnet und brauchen eine
   Begründung.
@@ -92,7 +92,7 @@ Lohnabrechnung erforderlich ist.
 
 So lange, wie gesetzliche Aufbewahrungsfristen es verlangen (Arbeitszeitnachweise
 ≥ 2 Jahre; sozialversicherungs-/lohnsteuerrechtlich teils länger), gerechnet ab
-Ende des Kalenderjahres. Danach werden die Daten gelöscht — auch das
+Ende des Kalenderjahres. Danach werden die Daten gelöscht, auch das
 Urlaubskonto der betroffenen Jahre; das Konto
 ausgeschiedener Beschäftigter wird anonymisiert. Der Gerätetyp einer Stempelung wird
 schon nach [3] Monaten entfernt.

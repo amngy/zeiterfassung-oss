@@ -18,7 +18,7 @@ export default async function PairTerminalPage({
         {terminal ? (
           <>
             <p className="text-sm text-muted">
-              Dieses Gerät wird als Stempel-Terminal{" "}
+              Dieses Gerät wird als Stempelterminal{" "}
               <strong className="text-ink">„{terminal.label}“</strong> eingerichtet und zeigt danach
               dauerhaft einen wechselnden QR-Code an. Ein bisher für dieses Terminal gekoppeltes
               Gerät wird dabei abgemeldet.

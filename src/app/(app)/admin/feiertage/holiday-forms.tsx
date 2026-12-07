@@ -39,7 +39,7 @@ export function AddGiftedForm({ defaultYear }: { defaultYear: number }) {
         <Field
           label="Umfang"
           htmlFor="g-fraction"
-          info={`Ganzer Tag: Soll-Arbeitszeit wird auf 0 gesetzt, Halber Tag halbiert sie. Liegt der Tag in einem Urlaub, verbraucht er keinen bzw. nur einen halben Urlaubstag – nur an vertraglichen Arbeitstagen.`}
+          info={`Ganzer Tag setzt die Sollzeit auf 0, halber Tag halbiert sie. Im Urlaub kostet der Tag dann keinen bzw. nur einen halben Urlaubstag. Wirkt nur an vertraglichen Arbeitstagen.`}
         >
           <Select id="g-fraction" name="fraction" defaultValue="FULL">
             <option value="FULL">Ganzer Tag</option>
@@ -62,7 +62,7 @@ export function AddGiftedForm({ defaultYear }: { defaultYear: number }) {
           <CalendarPlus className="h-4 w-4" />
           Sonderfrei hinzufügen
         </Button>
-        <InfoHint>{`Fügt einen firmenweiten Sonderfrei-Tag hinzu – er gilt für alle Mitarbeiter unabhängig vom Bundesland und reduziert Soll-Zeit und Urlaubsverbrauch wie ein Feiertag.`}</InfoHint>
+        <InfoHint>{`Fügt einen firmenweiten freien Tag hinzu. Er gilt für alle, unabhängig vom Bundesland, und senkt Sollzeit und Urlaubsverbrauch wie ein Feiertag.`}</InfoHint>
       </div>
     </form>
   );

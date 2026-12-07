@@ -1,4 +1,4 @@
-// Presentational month calendar. Server-rendered, no interactivity — the caller
+// Presentational month calendar. Server-rendered, no interactivity, the caller
 // computes which days carry holidays/absences and passes them in as marks. Used
 // for both the employee's personal calendar and the admin team calendar.
 

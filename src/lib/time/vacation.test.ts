@@ -271,19 +271,19 @@ describe("wartezeitCompletedOn (BUrlG §4 + §§187/188 BGB)", () => {
 });
 
 describe("assessTeilurlaub (BUrlG §5(1))", () => {
-  it("does NOT pro-rate a first-half joiner — the Wartezeit completes in-year", () => {
+  it("does NOT pro-rate a first-half joiner: the Wartezeit completes in-year", () => {
     const a = assessTeilurlaub(2026, new Date("2026-04-01T00:00:00Z"), null);
     expect(a.proRate).toBe(false);
     expect(a.reason).toBe("NONE");
   });
 
-  it("pro-rates a second-half joiner — §5(1)(a)", () => {
+  it("pro-rates a second-half joiner: §5(1)(a)", () => {
     const a = assessTeilurlaub(2026, new Date("2026-09-01T00:00:00Z"), null);
     expect(a.proRate).toBe(true);
     expect(a.reason).toBe("WARTEZEIT_NOT_MET");
   });
 
-  it("pro-rates someone who leaves before completing the Wartezeit — §5(1)(b)", () => {
+  it("pro-rates someone who leaves before completing the Wartezeit: §5(1)(b)", () => {
     const a = assessTeilurlaub(
       2026,
       new Date("2026-02-01T00:00:00Z"),
@@ -293,7 +293,7 @@ describe("assessTeilurlaub (BUrlG §5(1))", () => {
     expect(a.reason).toBe("LEFT_BEFORE_WARTEZEIT");
   });
 
-  it("pro-rates a first-half leaver who HAD completed the Wartezeit — §5(1)(c)", () => {
+  it("pro-rates a first-half leaver who HAD completed the Wartezeit: §5(1)(c)", () => {
     const a = assessTeilurlaub(
       2026,
       new Date("2020-01-01T00:00:00Z"),
@@ -303,7 +303,7 @@ describe("assessTeilurlaub (BUrlG §5(1))", () => {
     expect(a.reason).toBe("LEFT_IN_FIRST_HALF");
   });
 
-  it("does NOT pro-rate a second-half leaver — full year is owed", () => {
+  it("does NOT pro-rate a second-half leaver: full year is owed", () => {
     const a = assessTeilurlaub(
       2026,
       new Date("2020-01-01T00:00:00Z"),
@@ -314,11 +314,11 @@ describe("assessTeilurlaub (BUrlG §5(1))", () => {
   });
 });
 
-describe("computeEntitlement — statutory vs. additional split", () => {
+describe("computeEntitlement: statutory vs. additional split", () => {
   const fullTime = { mon: 8, tue: 8, wed: 8, thu: 8, fri: 8, sat: 0, sun: 0 };
 
   it("grants the FULL statutory 20 days to an employee who joined 1 April", () => {
-    // The old engine returned 20 × 9/12 = 15 — five statutory days short.
+    // The old engine returned 20 × 9/12 = 15, five statutory days short.
     const e = computeEntitlement({
       year: 2026,
       statutoryDays: 20,

@@ -54,7 +54,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         <Check className="h-4 w-4" /> Gespeichert. Hier sind Ihre Wiederherstellungscodes.
       </p>
       <p className="text-sm text-ink">
-        Jeder Code funktioniert <strong>einmal</strong> anstelle des Codes aus der App — etwa wenn das Handy
+        Jeder Code funktioniert <strong>einmal</strong> anstelle des Codes aus der App, etwa wenn das Handy
         verloren ist. Bewahren Sie sie getrennt vom Handy auf (Passwortmanager, Ausdruck).{" "}
         <strong>Sie werden nur jetzt angezeigt.</strong>
       </p>
@@ -112,7 +112,7 @@ export function TwoFactorPanel(props: PanelProps) {
       <div className="space-y-5">
         <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">
           <li>Eine Authenticator-App öffnen (z. B. Microsoft Authenticator, Google Authenticator, 2FAS, Aegis).</li>
-          <li>Den QR-Code scannen — oder den Schlüssel von Hand eingeben.</li>
+          <li>Den QR-Code scannen oder den Schlüssel von Hand eingeben.</li>
           <li>Den sechsstelligen Code, den die App anzeigt, unten eintragen.</li>
         </ol>
         <div className="flex flex-wrap items-start gap-6">
@@ -126,7 +126,7 @@ export function TwoFactorPanel(props: PanelProps) {
           <div className="space-y-1 text-sm">
             <p className="text-muted">
               Schlüssel zur Eingabe von Hand{" "}
-              <InfoHint>{`Zeitbasiert (TOTP), 6 Stellen, 30 Sekunden — die Standardwerte jeder App. Den Schlüssel nicht weitergeben: Wer ihn kennt, kann Codes erzeugen.`}</InfoHint>
+              <InfoHint>{`Zeitbasiert (TOTP), 6 Stellen, 30 Sekunden: die Standardwerte jeder App. Den Schlüssel nicht weitergeben; wer ihn kennt, kann Codes erzeugen.`}</InfoHint>
             </p>
             <p className="break-all font-mono text-base tracking-wider text-ink">{props.pending.secret}</p>
           </div>

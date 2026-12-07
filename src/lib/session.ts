@@ -14,7 +14,7 @@ export interface SessionUser {
   name: string;
   email: string;
   role: Role;
-  /** An admin who has not set up a second factor yet (#14) — acts as EMPLOYEE. */
+  /** An admin who has not set up a second factor yet (#14), acts as EMPLOYEE. */
   twoFactorSetupRequired?: boolean;
 }
 
@@ -73,11 +73,9 @@ async function sessionUser(): Promise<SessionUser & { sessionVersion: number }> 
  * Returns the signed-in user or redirects to the login page.
  *
  * Confirms the account still exists in the database: a JWT can outlive the row
- * it points to — the account was deleted, or (before go-live) the database was
- * reset/reseeded with fresh ids while an old cookie lingered. Without this, any
- * page that later loads the user by id (e.g. getVacationAccount →
- * findUniqueOrThrow) throws P2025 and 500s the whole page instead of the stale
- * session simply being signed out. One indexed primary-key lookup per page.
+ * it points to (account deleted, database reseeded). Otherwise a later load by
+ * id would throw P2025 and 500 the page instead of signing the stale session
+ * out. One indexed primary-key lookup per page.
  */
 export async function requireUser(): Promise<SessionUser> {
   const user = await sessionUser();

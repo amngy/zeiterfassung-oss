@@ -1,4 +1,4 @@
-// Watches the MiLoG §17 recording deadline for Minijob accounts (#19) — see
+// Watches the MiLoG §17 recording deadline for Minijob accounts (#19), see
 // @/lib/time/minijob. Computed on every read from the stored entries, so
 // nothing has to be kept in sync.
 

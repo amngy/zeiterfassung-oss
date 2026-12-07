@@ -22,7 +22,7 @@ const SCHEDULE: ScheduleInput[] = [
   },
 ];
 
-/** Berlin wall-clock helper — June is CEST (UTC+2). */
+/** Berlin wall-clock helper, June is CEST (UTC+2). */
 const b = (iso: string) => new Date(`${iso}:00.000+02:00`);
 
 const work = (from: string, to: string): EntryInput => ({
@@ -91,7 +91,7 @@ describe("buildShifts", () => {
   });
 });
 
-describe("§3 ArbZG — daily maximum across midnight", () => {
+describe("§3 ArbZG: daily maximum across midnight", () => {
   it("flags a 12 h break-free night shift (old engine: no violations at all)", () => {
     const codes = codesFor([work("2026-06-15T18:00", "2026-06-16T06:00")], "2026-06-15", "2026-06-16");
     expect(codes).toContain("2026-06-15:MAX_DAILY_HOURS");
@@ -119,7 +119,7 @@ describe("§3 ArbZG — daily maximum across midnight", () => {
   });
 });
 
-describe("§4 ArbZG — the 15-minute block rule", () => {
+describe("§4 ArbZG: the 15-minute block rule", () => {
   it("flags six 5-minute pauses that sum to a valid 30 minutes", () => {
     const entries = [work("2026-06-15T08:00", "2026-06-15T16:30")];
     for (let i = 0; i < 6; i++) {
@@ -144,7 +144,7 @@ describe("§4 ArbZG — the 15-minute block rule", () => {
   });
 });
 
-describe("§5 ArbZG — rest between shifts", () => {
+describe("§5 ArbZG: rest between shifts", () => {
   it("flags an 8 h gap that sits INSIDE one calendar day", () => {
     // Night shift ends 06:00, back at 14:00 the same day. The old day-to-day
     // comparison could not see this at all.
@@ -162,7 +162,7 @@ describe("§5 ArbZG — rest between shifts", () => {
   });
 
   it("accepts a normal 15 h overnight rest", () => {
-    // 8 h of work needs a 30-minute break (§4), so give each day one — otherwise
+    // 8 h of work needs a 30-minute break (§4), so give each day one, otherwise
     // this would legitimately report BREAK_INSUFFICIENT and prove nothing.
     const codes = codesFor(
       [

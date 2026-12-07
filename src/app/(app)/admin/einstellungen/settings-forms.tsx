@@ -99,22 +99,22 @@ export function GeneralForm({ s }: { s: AppSettings }) {
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field
-          label="Standard-Urlaub (Tage bei 5-Tage-Woche)"
+          label="Standardurlaub (Tage bei 5-Tage-Woche)"
           htmlFor="g-vac"
           required
           hint="Vorschlag für neue Personen; mind. 20"
         >
           <Input id="g-vac" name="defaultVacationDays" type="number" step="0.5" min={0} max={365} defaultValue={s.defaultVacationDays} />
         </Field>
-        <Field label="Übertrag verfällt am — Tag" htmlFor="g-cod" required>
+        <Field label="Übertrag verfällt am: Tag" htmlFor="g-cod" required>
           <Input id="g-cod" name="carryOverCutoffDay" type="number" min={1} max={31} defaultValue={s.carryOverCutoffDay} />
         </Field>
         <Field
-          label="— Monat"
+          label="Monat"
           htmlFor="g-com"
           required
           hint="üblich 31.03."
-          info={`Stichtag, bis zu dem übertragener Urlaub genommen sein muss (§7 Abs. 3 BUrlG). Er steht im Hinweisschreiben. Verfallen kann Urlaub nur, wenn die Person rechtzeitig und konkret darauf hingewiesen wurde; gebucht wird ein Verfall bei der Person.`}
+          info={`Bis zu diesem Stichtag muss übertragener Urlaub genommen sein (§7 Abs. 3 BUrlG); er steht im Hinweisschreiben. Urlaub verfällt nur, wenn die Person rechtzeitig und konkret darauf hingewiesen wurde. Ein Verfall wird bei der Person gebucht.`}
         >
           <Input id="g-com" name="carryOverCutoffMonth" type="number" min={1} max={12} defaultValue={s.carryOverCutoffMonth} />
         </Field>
@@ -125,7 +125,7 @@ export function GeneralForm({ s }: { s: AppSettings }) {
           htmlFor="g-ret"
           required
           hint="ArbZG/MiLoG ≥ 2, Sozialversicherung ≈ 4"
-          info={`Gerechnet ab Ende des Kalenderjahres. Gelöscht wird nur nach Bestätigung unter Aufbewahrung. Weitere Fristen: Lohnkonto 6 Jahre (§41 EStG), Buchungsbelege 8 Jahre (§147 AO, seit 2025). Mit Steuerberater:in abstimmen.`}
+          info={`Gerechnet ab Ende des Kalenderjahres. Gelöscht wird nur nach Bestätigung unter Aufbewahrung. Andere Fristen: Lohnkonto 6 Jahre (§41 EStG), Buchungsbelege 8 Jahre (§147 AO). Mit der Steuerberatung abstimmen.`}
         >
           <Input id="g-ret" name="retentionYears" type="number" min={2} max={30} defaultValue={s.retentionYears} />
         </Field>
@@ -199,7 +199,7 @@ function EffectiveFrom({
 }
 
 // Rendered twice on one page (standard and JArbSchG profile), so every id is
-// prefixed per form — otherwise a label in the second form focuses the first.
+// prefixed per form, otherwise a label in the second form focuses the first.
 export function RuleProfileForm({
   p,
   minor,
@@ -287,7 +287,7 @@ export function BreakPolicyForm({
           label="Feste Pause (Minuten)"
           htmlFor="bp-fix"
           hint="0 = gesetzliches Minimum"
-          info={`Wird angesetzt, wenn zu wenig Pause erfasst ist — nie weniger als das gesetzliche Minimum und nie so viel, dass die Arbeitszeit unter die Schwelle fällt, ab der die Pause Pflicht ist (6:05 Std. → 6:00, ab 6:30 die vollen 30 Min.). Hat jemand bestätigt keine Pause gemacht, wird nichts abgezogen.`}
+          info={`Wird angesetzt, wenn zu wenig Pause erfasst ist. Mindestens das gesetzliche Minimum, aber nie so viel, dass die Arbeitszeit unter die Pflichtschwelle fällt (6:05 Std. → 6:00, ab 6:30 die vollen 30 Min.). Wer bestätigt, keine Pause gemacht zu haben, bekommt nichts abgezogen.`}
         >
           <Input id="bp-fix" name="fixedMinutes" type="number" min={0} max={240} defaultValue={b.fixedMinutes} />
         </Field>
@@ -295,7 +295,7 @@ export function BreakPolicyForm({
           label="Nie beendete Pause (Minuten)"
           htmlFor="bp-unf"
           hint="0 = nicht ansetzen"
-          info={`Länge, mit der eine begonnene, nie beendete Pause zählt — erst wenn die Arbeitssitzung vorbei ist.`}
+          info={`Länge, mit der eine begonnene, nie beendete Pause zählt (erst nach Ende der Arbeitssitzung).`}
         >
           <Input id="bp-unf" name="unfinishedBreakMinutes" type="number" min={0} max={240} defaultValue={b.unfinishedBreakMinutes} />
         </Field>
@@ -321,14 +321,14 @@ export function CorrectionPolicyForm({ s }: { s: AppSettings }) {
         name="selfCorrectionRequiresApproval"
         label="Eigene Korrekturen brauchen eine Freigabe (empfohlen)"
         defaultChecked={c.selfCorrectionRequiresApproval}
-        info={`Aus: Korrekturen der eigenen Zeiten wirken sofort — weiterhin versioniert, begründet und protokolliert, aber ohne Vier-Augen-Prinzip.`}
+        info={`Aus: Korrekturen der eigenen Zeiten wirken sofort: weiterhin versioniert, begründet und protokolliert, aber ohne Vier-Augen-Prinzip.`}
       />
       <Field
         label="Korrekturen durch Mitarbeitende bis … Tage zurück"
         htmlFor="cp-lock"
         hint="0 = unbegrenzt"
         className="max-w-xs"
-        info={`Ältere Einträge können Mitarbeitende nicht mehr selbst korrigieren — z. B. 30, damit abgerechnete Monate nicht mehr verändert werden. Ein nie beendeter Eintrag lässt sich immer abschließen; die Verwaltung kann jederzeit korrigieren.`}
+        info={`Ältere Einträge können Mitarbeitende nicht mehr selbst korrigieren, z. B. 30, damit abgerechnete Monate unverändert bleiben. Ein nie beendeter Eintrag lässt sich immer abschließen; die Verwaltung kann jederzeit korrigieren.`}
       >
         <Input id="cp-lock" name="lockAfterDays" type="number" min={0} max={3650} defaultValue={c.lockAfterDays} />
       </Field>
@@ -346,7 +346,7 @@ export function PunchPolicyForm({ s }: { s: AppSettings }) {
         name="recordDeviceType"
         label="Gerätetyp beim Stempeln erfassen"
         defaultChecked={s.punchPolicy.recordDeviceType}
-        info={`Speichert grob „iPhone · Safari“ o. ä. — ohne Gerätekennung oder Standort; ein Hinweis, kein Beweis. Mitbestimmungspflichtig (§87 Abs. 1 Nr. 6 BetrVG); die Beschäftigten sind vorab zu informieren (Art. 13 DSGVO).`}
+        info={`Speichert grob „iPhone · Safari“ o. ä., ohne Gerätekennung oder Standort. Ein Hinweis, kein Beweis. Mitbestimmungspflichtig (§87 Abs. 1 Nr. 6 BetrVG); Beschäftigte vorab informieren (Art. 13 DSGVO).`}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field

@@ -1,5 +1,5 @@
 /**
- * Branding — the one place that identifies a particular deployment.
+ * Branding, the one place that identifies a particular deployment.
  *
  * Rebranding an installation means editing this file and replacing the logo
  * in /public; no other file names the organisation. The colours reach the
@@ -11,7 +11,7 @@ export const BRAND = {
   appName: "Zeiterfassung",
   /** One sentence for the HTML meta description. */
   description:
-    "Arbeitszeiten, Pausen, Urlaub und Abwesenheiten erfassen — datenschutzkonform und revisionssicher.",
+    "Arbeitszeiten, Pausen, Urlaub und Abwesenheiten erfassen, datenschutzkonform und revisionssicher.",
   /**
    * Wordmark served from /public. On the primary-coloured header and login
    * panel it is placed on a white chip, so any logo that reads on white works.

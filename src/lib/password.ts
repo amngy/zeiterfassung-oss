@@ -18,7 +18,7 @@ export async function verifyPassword(
   try {
     return await verify(storedHash, plain, ARGON2_OPTIONS);
   } catch {
-    // Malformed hash or mismatch — never throw to the caller.
+    // Malformed hash or mismatch, never throw to the caller.
     return false;
   }
 }

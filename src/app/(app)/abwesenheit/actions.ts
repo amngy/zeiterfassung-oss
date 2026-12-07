@@ -65,7 +65,7 @@ export async function submitVacationRequest(
   refresh();
   const over =
     result.available !== null && result.available < 0
-      ? ` Achtung: Er übersteigt Ihren Resturlaub um ${String(-result.available).replace(".", ",")} Tage — die Verwaltung entscheidet.`
+      ? ` Achtung: Er übersteigt Ihren Resturlaub um ${String(-result.available).replace(".", ",")} Tage. Die Verwaltung entscheidet.`
       : "";
   return {
     ok: true,
@@ -109,7 +109,7 @@ export async function recordSickDay(
   return {
     ok: true,
     message: overlapsVacation
-      ? "Krankmeldung erfasst. Sie überschneidet sich mit genehmigtem Urlaub — die Verwaltung kann die Urlaubstage nach §9 BUrlG gutschreiben."
+      ? "Krankmeldung erfasst. Sie überschneidet sich mit genehmigtem Urlaub. Die Verwaltung kann die Urlaubstage nach §9 BUrlG gutschreiben."
       : "Krankmeldung erfasst.",
   };
 }

@@ -21,7 +21,7 @@ export function CorrectionDecision({ correctionId }: { correctionId: string }) {
         <label htmlFor={`decisionNote-${correctionId}`} className="text-sm font-medium text-ink">
           Anmerkung zur Entscheidung
         </label>
-        <InfoHint>{`Optionale Anmerkung zur Entscheidung. Sie wird dauerhaft im Protokoll gespeichert und der betroffenen Person bei ihrem Antrag angezeigt — bei Genehmigung wie bei Ablehnung. Kann leer bleiben.`}</InfoHint>
+        <InfoHint>{`Optional. Wird dauerhaft im Protokoll gespeichert und der Person bei ihrem Antrag angezeigt, bei Genehmigung wie bei Ablehnung.`}</InfoHint>
       </div>
       <Textarea
         id={`decisionNote-${correctionId}`}
@@ -39,7 +39,7 @@ export function CorrectionDecision({ correctionId }: { correctionId: string }) {
           <Button type="submit" name="decision" value="approve" disabled={pending}>
             <Check className="h-4 w-4" /> Genehmigen
           </Button>
-          <InfoHint>{`Übernimmt den Antrag sofort: Der bisherige Eintrag wird ersetzt (als überschrieben markiert, nicht gelöscht) bzw. bei einem Nachtrag neu angelegt. Alles wird protokolliert; die Entscheidung ist endgültig.`}</InfoHint>
+          <InfoHint>{`Übernimmt den Antrag sofort: Der bisherige Eintrag wird ersetzt (als überschrieben markiert, nicht gelöscht), ein Nachtrag neu angelegt. Wird protokolliert und ist endgültig.`}</InfoHint>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Button
@@ -51,7 +51,7 @@ export function CorrectionDecision({ correctionId }: { correctionId: string }) {
           >
             <X className="h-4 w-4" /> Ablehnen
           </Button>
-          <InfoHint>{`Lehnt den Antrag ab; die erfassten Zeiten bleiben unverändert. Die Ablehnung wird protokolliert und ist endgültig — der Antrag kann danach nicht erneut entschieden werden.`}</InfoHint>
+          <InfoHint>{`Lehnt den Antrag ab; die erfassten Zeiten bleiben unverändert. Wird protokolliert und ist endgültig.`}</InfoHint>
         </span>
       </div>
     </form>

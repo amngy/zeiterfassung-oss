@@ -69,7 +69,7 @@ export function lastMonthWeek(now = new Date()): { from: string; to: string; mon
   return { from: isoDay(monday), to: isoDay(monday + 4 * DAY_MS), month: isoDay(monday).slice(0, 7) };
 }
 
-/** Tuesday and Wednesday about nine weeks ahead — clear of anything seeded. */
+/** Tuesday and Wednesday about nine weeks ahead, clear of anything seeded. */
 export function futureLeave(now = new Date()): { from: string; to: string } {
   const base = Date.parse(`${berlinDay(now)}T00:00:00Z`) + 63 * DAY_MS;
   const dow = new Date(base).getUTCDay();
@@ -77,7 +77,7 @@ export function futureLeave(now = new Date()): { from: string; to: string } {
   return { from: isoDay(tuesday), to: isoDay(tuesday + DAY_MS) };
 }
 
-/** "Di, 15.12.2026" — how the app prints a day. */
+/** "Di, 15.12.2026", how the app prints a day. */
 export function germanDay(key: string): string {
   const [y, m, d] = key.split("-");
   const dow = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(`${key}T00:00:00Z`).getUTCDay()];

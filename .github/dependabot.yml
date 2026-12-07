@@ -9,7 +9,7 @@ updates:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
     ignore:
-      # TypeScript 7 (native compiler) — typescript-eslint, which next lint
+      # TypeScript 7 (native compiler): typescript-eslint, which next lint
       # loads, refuses to run on it yet. Revisit when it supports TS 7:
       # https://github.com/typescript-eslint/typescript-eslint/issues/10940
       - dependency-name: "typescript"

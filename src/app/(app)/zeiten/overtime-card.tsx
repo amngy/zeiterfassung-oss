@@ -11,7 +11,7 @@ export function OvertimeCard({ account }: { account: OvertimeAccount }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-1.5 text-base">
           Arbeitszeitkonto
-          <InfoHint>{`Ihr Saldo seit Beginn des Kontos (Ist + Abwesenheit − Soll, wie in der Übersicht unten), plus Buchungen der Verwaltung: Anfangssaldo, Auszahlung, Verfall / Kappung, Korrekturen. Freizeitausgleich beantragen Sie als Abwesenheit; er mindert das Konto von selbst.`}</InfoHint>
+          <InfoHint>{`Ihr Saldo seit Kontobeginn (Ist + Abwesenheit − Soll, wie in der Übersicht unten) plus Buchungen der Verwaltung: Anfangssaldo, Auszahlung, Verfall / Kappung, Korrekturen. Freizeitausgleich beantragen Sie als Abwesenheit; er mindert das Konto von selbst.`}</InfoHint>
         </CardTitle>
         <CardDescription>Geführt seit {formatDayKey(account.fromKey)}.</CardDescription>
       </CardHeader>

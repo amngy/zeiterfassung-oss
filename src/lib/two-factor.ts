@@ -1,11 +1,11 @@
 // Second factor for sign-in (#14): TOTP from an authenticator app, with
-// one-time recovery codes. Required for admins — see `adminNeedsTwoFactor` in
-// @/lib/session — and optional for everyone else.
+// one-time recovery codes. Required for admins, see `adminNeedsTwoFactor` in
+// @/lib/session, and optional for everyone else.
 //
 // The factor is checked inside the credentials `authorize` (src/auth.ts), in
 // the same request as the password: there is no half-signed-in state to
 // protect. Wrong codes are counted per account (`totpFailures`) and block the
-// second factor for a while — the password was right, so the source throttle
+// second factor for a while, the password was right, so the source throttle
 // in @/lib/auth-throttle would allow far too many guesses at six digits.
 
 import QRCode from "qrcode";
@@ -62,8 +62,8 @@ export interface PendingEnrolment {
 
 /**
  * Start (or restart) enrolment: a new secret that is not used until confirmed.
- * An account that already has a second factor must prove it first — a code
- * from the current device or a recovery code — so a session alone cannot
+ * An account that already has a second factor must prove it first, a code
+ * from the current device or a recovery code, so a session alone cannot
  * replace the device.
  */
 export async function beginEnrolment(userId: string, code: string = ""): Promise<void> {
@@ -99,7 +99,7 @@ async function replaceRecoveryCodes(tx: Prisma.TransactionClient, userId: string
 
 /**
  * Confirm enrolment with a code from the new device. Activates the secret,
- * replaces any recovery codes and returns the new ones — the only time they
+ * replaces any recovery codes and returns the new ones, the only time they
  * are ever shown.
  */
 export async function confirmEnrolment(userId: string, code: string, at: Date = new Date()): Promise<string[]> {
@@ -140,7 +140,7 @@ export async function confirmEnrolment(userId: string, code: string, at: Date = 
 type SecondFactorResult = "ok" | "invalid" | "blocked";
 
 /**
- * Check a second-factor input — a TOTP code or a recovery code — for an
+ * Check a second-factor input, a TOTP code or a recovery code, for an
  * account that has one, and consume it. Used at sign-in and before changes to
  * the factor itself.
  */

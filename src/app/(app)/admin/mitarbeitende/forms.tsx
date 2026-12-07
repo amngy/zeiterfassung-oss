@@ -42,7 +42,7 @@ const DAYS: { key: keyof WeekdayHours; label: string }[] = [
   { key: "sun", label: "So" },
 ];
 
-const WEEKDAY_HOURS_HINT = `Vertragliche Sollstunden je Wochentag (0,5-Schritte). Die Summe ergibt die Wochensollzeit und steuert Über-/Unterstunden sowie die Bewertung von Urlaubs- und Feiertagen. 0 = arbeitsfrei.`;
+const WEEKDAY_HOURS_HINT = `Vertragliche Sollstunden je Wochentag in Schritten von 0,5 (0 = arbeitsfrei). Die Summe ist die Wochensollzeit; sie bestimmt den Saldo und den Wert von Urlaubstagen und Feiertagen.`;
 
 function WeekdayHoursHeading() {
   return (
@@ -103,7 +103,7 @@ function RegionSelect({ id, defaultValue }: { id: string; defaultValue?: string 
   );
 }
 
-const AUTO_BREAK_EXEMPT_HINT = `Setzt die Pausenautomatik für diese Person aus: Es wird KEINE Pause automatisch abgezogen, wenn keine erfasst wurde. Gedacht für Verträge mit höchstens 6 Std. Tagessoll — dort würde ein gelegentliches Überschreiten der 6-Stunden-Grenze sonst 30 Minuten kosten, obwohl für die vertraglich geschuldete Zeit keine Pause vorgeschrieben ist. Eine Pause, die begonnen und nie beendet wurde, wird weiterhin angesetzt (sie hat ja stattgefunden). Der Arbeitszeit-Hinweis nach §4 ArbZG bleibt bestehen: Wer tatsächlich über 6 Std. arbeitet, braucht eine Pause — sie muss dann erfasst bzw. nachgetragen werden.`;
+const AUTO_BREAK_EXEMPT_HINT = `Schaltet die Pausenautomatik für diese Person ab: Ohne erfasste Pause wird nichts abgezogen. Gedacht für Verträge mit höchstens 6 Std. Tagessoll, bei denen ein gelegentliches Überschreiten sonst 30 Minuten kosten würde. Eine begonnene, nie beendete Pause wird weiterhin angesetzt. Der Hinweis nach §4 ArbZG bleibt: Wer über 6 Std. arbeitet, braucht eine Pause und muss sie erfassen oder nachtragen.`;
 
 function StatusFlags({
   isMinijob,
@@ -126,16 +126,16 @@ function StatusFlags({
       <div className="flex items-center gap-1.5">
         <label className="flex items-center gap-2.5 text-sm">
           <input type="checkbox" name="isMinijob" defaultChecked={isMinijob} className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
-          <span className="text-ink">Minijob (MiLoG §17 — 7-Tage-Frist)</span>
+          <span className="text-ink">Minijob (MiLoG §17, 7-Tage-Frist)</span>
         </label>
-        <InfoHint>{`Kennzeichnet das Konto als Minijob; der Vermerk erscheint auf den Monatsberichten (PDF/CSV). Für Minijob-Konten wird die Aufzeichnungsfrist nach MiLoG §17 überwacht (Beginn, Ende und Dauer bis zum Ablauf des siebten Folgetags): Einträge, deren Ende fehlt oder die erst nach Ablauf der Frist vollständig erfasst wurden, erscheinen unter „Korrekturen“, in „Alle Zeiten“ und im Monatsbericht.`}</InfoHint>
+        <InfoHint>{`Kennzeichnet das Konto als Minijob; der Vermerk steht auf den Monatsberichten (PDF/CSV). Die Aufzeichnungsfrist nach §17 MiLoG wird überwacht (Beginn, Ende und Dauer bis zum Ablauf des siebten Folgetags). Einträge mit fehlendem Ende oder verspäteter Erfassung erscheinen unter „Korrekturen“, in „Alle Zeiten“ und im Monatsbericht.`}</InfoHint>
       </div>
       <div className="flex items-center gap-1.5">
         <label className="flex items-center gap-2.5 text-sm">
           <input type="checkbox" name="exemptFromTimeRecording" defaultChecked={exempt} className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
           <span className="text-ink">Von Zeiterfassung befreit (leitend §5(3) BetrVG)</span>
         </label>
-        <InfoHint>{`Nimmt die Person aus Zeit-Auswertung und ArbZG-Überwachung heraus (z. B. leitende Angestellte); ihre Zeiten erscheinen nicht in Statistik und Verstoß-Prüfung.`}</InfoHint>
+        <InfoHint>{`Nimmt die Person aus der Auswertung und der Prüfung nach ArbZG heraus (z. B. leitende Angestellte).`}</InfoHint>
       </div>
       <div className="flex items-center gap-1.5">
         <label className="flex items-center gap-2.5 text-sm">
@@ -179,7 +179,7 @@ export function CreateUserForm({ defaultVacationDays }: { defaultVacationDays: n
           label="E-Mail"
           htmlFor="c-email"
           required
-          info={`Dient zugleich als Login-Name – eine Änderung ändert die Anmeldung. Muss eindeutig sein und wird klein geschrieben gespeichert.`}
+          info={`Dient zugleich als Anmeldename; eine Änderung ändert die Anmeldung. Muss eindeutig sein, wird klein geschrieben gespeichert.`}
         >
           <Input id="c-email" name="email" type="email" required autoComplete="off" />
         </Field>
@@ -188,7 +188,7 @@ export function CreateUserForm({ defaultVacationDays }: { defaultVacationDays: n
         <Field
           label="Rolle"
           htmlFor="c-role"
-          info={`Administrator:in hat vollen Zugriff auf Konten, Auswertungen und Einstellungen. Das letzte aktive Admin-Konto kann nicht herabgestuft oder deaktiviert werden.`}
+          info={`Administrator:in hat vollen Zugriff auf Konten, Auswertungen und Einstellungen. Das letzte aktive Adminkonto kann nicht herabgestuft oder deaktiviert werden.`}
         >
           <Select id="c-role" name="role" defaultValue="EMPLOYEE">
             <option value="EMPLOYEE">Mitarbeiter:in</option>
@@ -209,7 +209,7 @@ export function CreateUserForm({ defaultVacationDays }: { defaultVacationDays: n
           label="Eintritt"
           htmlFor="c-start"
           hint="optional"
-          info={`Beschäftigungsbeginn. Bei unterjährigem Eintritt wird der Jahresurlaub anteilig gezwölftelt (BUrlG §5). Beim Anlegen zugleich Startdatum der ersten Arbeitszeit-Regel.`}
+          info={`Beschäftigungsbeginn. Bei Eintritt im laufenden Jahr wird der Jahresurlaub anteilig berechnet (§5 BUrlG). Zugleich Startdatum der ersten Arbeitszeitregel.`}
         >
           <Input id="c-start" name="employmentStart" type="date" />
         </Field>
@@ -217,7 +217,7 @@ export function CreateUserForm({ defaultVacationDays }: { defaultVacationDays: n
           label="Geburtsdatum"
           htmlFor="c-birth"
           hint="für JArbSchG"
-          info={`Bestimmt den Minderjährigen-Status: dann gelten strengere Arbeitszeit-Regeln (JArbSchG) und ein höherer Mindesturlaub (JArbSchG §19).`}
+          info={`Für Minderjährige gelten strengere Arbeitszeitregeln und ein höherer Mindesturlaub (JArbSchG, §19).`}
         >
           <Input id="c-birth" name="birthDate" type="date" />
         </Field>
@@ -282,7 +282,7 @@ export function ProfileForm({
           label="E-Mail"
           htmlFor="p-email"
           required
-          info={`Dient zugleich als Login-Name; eine Änderung ändert die Anmeldeadresse. Wird automatisch klein geschrieben und muss eindeutig sein.`}
+          info={`Dient zugleich als Anmeldename; eine Änderung ändert die Anmeldung. Muss eindeutig sein, wird klein geschrieben gespeichert.`}
         >
           <Input id="p-email" name="email" type="email" defaultValue={user.email} required />
         </Field>
@@ -291,7 +291,7 @@ export function ProfileForm({
         <Field
           label="Rolle"
           htmlFor="p-role"
-          info={`Administrator:in erhält vollen Verwaltungszugriff. Das letzte aktive Admin-Konto kann nicht auf Mitarbeiter:in herabgestuft werden.`}
+          info={`Administrator:in erhält vollen Verwaltungszugriff. Das letzte aktive Adminkonto kann nicht auf Mitarbeiter:in herabgestuft werden.`}
         >
           <Select id="p-role" name="role" defaultValue={user.role}>
             <option value="EMPLOYEE">Mitarbeiter:in</option>
@@ -301,7 +301,7 @@ export function ProfileForm({
         <Field
           label="Bundesland (Feiertage)"
           htmlFor="p-region"
-          info={`Legt fest, welche gesetzlichen Feiertage für diese Person gelten (wirkt auf Soll-Zeiten und Urlaubstag-Zählung). Firmenstandard = Vorgabe aus den Einstellungen.`}
+          info={`Legt fest, welche gesetzlichen Feiertage für diese Person gelten. Firmenstandard = Vorgabe aus den Einstellungen.`}
         >
           <RegionSelect id="p-region" defaultValue={user.bundesland} />
         </Field>
@@ -327,7 +327,7 @@ export function ProfileForm({
           label="Geburtsdatum"
           htmlFor="p-birth"
           hint="für JArbSchG"
-          info={`Für unter 18-Jährige gelten strengere Arbeitszeitregeln (JArbSchG) und ein höherer Urlaubs-Mindestanspruch (§19 JArbSchG). Ohne Angabe werden diese Regeln nicht angewandt.`}
+          info={`Für Minderjährige gelten strengere Arbeitszeitregeln und ein höherer Mindesturlaub (JArbSchG, §19). Ohne Angabe werden diese Regeln nicht angewandt.`}
         >
           <Input id="p-birth" name="birthDate" type="date" defaultValue={user.birthDate} />
         </Field>
@@ -383,7 +383,7 @@ export function ScheduleForm({
       </Field>
       {from < todayKey && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Rückwirkend: Soll und Saldo ab dem {from.split("-").reverse().join(".")} werden neu berechnet —
+          Rückwirkend: Soll und Saldo ab dem {from.split("-").reverse().join(".")} werden neu berechnet,
           auch für Monate, die schon abgerechnet sein können. Genehmigter Urlaub ab diesem Tag wird neu gezählt.
         </p>
       )}
@@ -411,7 +411,7 @@ export function ResetPasswordForm({ userId }: { userId: string }) {
         htmlFor="r-pw"
         required
         hint="mind. 10 Zeichen, Buchstaben + Ziffern"
-        info={`Setzt ein neues Passwort und hebt eine etwaige Konto-Sperre auf (fehlgeschlagene Anmeldungen werden zurückgesetzt). Mindestens 10 Zeichen, Buchstaben und Ziffern.`}
+        info={`Setzt ein neues Passwort und hebt eine Kontosperre auf. Mindestens 10 Zeichen, Buchstaben und Ziffern.`}
       >
         <Input id="r-pw" name="password" type="text" required autoComplete="new-password" className="max-w-sm" />
       </Field>
@@ -436,7 +436,7 @@ export function KioskPinForm({ userId, hasPin }: { userId: string; hasPin: boole
       </Button>
       {state.pin && (
         <p className="rounded-lg bg-lime/15 px-3 py-2 text-sm text-lime-dark" role="status">
-          Neue PIN: <strong className="font-mono text-base tracking-widest">{state.pin}</strong> — bitte jetzt
+          Neue PIN: <strong className="font-mono text-base tracking-widest">{state.pin}</strong>. Bitte jetzt
           weitergeben; sie wird nicht noch einmal angezeigt.
         </p>
       )}

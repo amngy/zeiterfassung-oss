@@ -1,5 +1,5 @@
 // Presentational, server-rendered timesheet pieces. Pure formatting over the
-// PeriodSummary produced by the calc module — no client interactivity here.
+// PeriodSummary produced by the calc module, no client interactivity here.
 
 import Link from "next/link";
 import { AlertTriangle, Coffee, ShieldAlert } from "lucide-react";
@@ -21,9 +21,9 @@ import {
   type Violation,
 } from "@/lib/time";
 
-const STATUS_HINT = `„offen“: nicht ausgestempelt — zählt nicht, bis es korrigiert ist. „kein Eintrag“: Arbeitstag mit Soll ohne Buchung. „in Prüfung“: Ausstempeln über den Webzugang an einem langen Tag; die Verwaltung sieht es sich an, an den Zeiten ändert sich nichts.`;
+const STATUS_HINT = `„offen“: nicht ausgestempelt, zählt erst nach Korrektur. „kein Eintrag“: Arbeitstag mit Soll ohne Buchung. „in Prüfung“: langer Tag, per Webzugang ausgestempelt; die Verwaltung sieht ihn sich an, die Zeiten bleiben unverändert.`;
 
-const REVIEW_HINT = `Der Tag endete mit einem Ausstempeln über den Webzugang und liegt deutlich über dem Soll. Die Verwaltung sieht ihn sich an; an den Zeiten ändert sich dadurch nichts.`;
+const REVIEW_HINT = `Der Tag endete mit einem Ausstempeln über den Webzugang und liegt deutlich über dem Soll. Die Verwaltung sieht ihn sich an; die Zeiten bleiben unverändert.`;
 
 /** #32: a day closed by a remote clock-out, flagged for an admin's look. */
 function ReviewBadge({ state }: { state?: "open" | "reviewed" }) {
@@ -32,7 +32,7 @@ function ReviewBadge({ state }: { state?: "open" | "reviewed" }) {
   return null;
 }
 
-const ABSENCE_HINT = `Gutgeschriebene Zeit für genehmigte bezahlte Abwesenheit: Urlaub, Krankheit, Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde. Freizeitausgleich schreibt nichts gut (geht vom Saldo ab); bei unbezahltem Urlaub, Elternzeit, Mutterschutz, „Kind krank“ und Pflege entfällt stattdessen das Soll. Saldo = Ist + Abwesenheit − Soll.`;
+const ABSENCE_HINT = `Gutgeschriebene Zeit für genehmigte bezahlte Abwesenheit (Urlaub, Krankheit, Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde). Freizeitausgleich schreibt nichts gut. Bei unbezahltem Urlaub, Elternzeit, Mutterschutz, „Kind krank“ und Pflege entfällt stattdessen das Soll. Saldo = Ist + Abwesenheit − Soll.`;
 
 /** "Urlaub", "Krank", "Elternzeit", …, plus the half-day marker when only part of it is covered. */
 function absenceLabel(day: DaySummary): string | null {
@@ -125,7 +125,7 @@ function DayStatusBadge({ day }: { day: DaySummary }) {
   if (day.hasOpenAnomaly) return <Badge tone="danger">prüfen</Badge>;
   if (day.isRunning) return <Badge tone="info">läuft</Badge>;
   // An approved absence explains an empty working day, so it is shown INSTEAD of
-  // "kein Eintrag" — the day is accounted for and needs nothing from anybody.
+  // "kein Eintrag", the day is accounted for and needs nothing from anybody.
   const absence = absenceLabel(day);
   // Unpaid kinds drop the Soll, so their working days show up here with 0 Soll.
   const dropsSoll = day.absence ? ABSENCE_TREATMENT[day.absence.kind] === "NO_SOLL" : false;
@@ -170,7 +170,7 @@ export function ViolationList({
         <div className="mb-3 flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-danger" />
           <h3 className="text-base font-medium text-teal">
-            Arbeitszeit-Hinweise ({violations.length})
+            Arbeitszeithinweise ({violations.length})
           </h3>
         </div>
         <ul className="space-y-2">
@@ -227,7 +227,7 @@ export function TimesheetTable({
                 <th className="px-4 py-2.5 text-right font-medium">
                   <span className="inline-flex items-center gap-1">
                     Pause
-                    <InfoHint>{`Vom Tag abgezogene Pausenzeit. Ein Sternchen (*) bedeutet, dass die Pausenautomatik beteiligt war — weil eine Pause nie beendet oder gar keine erfasst wurde. Der Grund steht im Arbeitszeit-Hinweis zu diesem Tag.`}</InfoHint>
+                    <InfoHint>{`Vom Tag abgezogene Pausenzeit. Ein Sternchen (*) zeigt, dass die Pausenautomatik beteiligt war. Den Grund nennt der Arbeitszeithinweis zum Tag.`}</InfoHint>
                   </span>
                 </th>
                 <th className="px-4 py-2.5 text-right font-medium">
@@ -310,7 +310,7 @@ export function TimesheetTable({
                         {flaggedDays.has(day.date) && (
                           <AlertTriangle
                             className="h-4 w-4 text-danger"
-                            aria-label="Arbeitszeit-Hinweis"
+                            aria-label="Arbeitszeithinweis"
                           />
                         )}
                       </div>
@@ -476,7 +476,7 @@ export function DayDetail({
         {day.hasOpenAnomaly && (
           <div className="mb-3 flex items-start gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>Offener oder über 16 Stunden langer Eintrag — nicht in Ist und Saldo enthalten, bitte über eine Korrektur richtigstellen.</span>
+            <span>Offener oder über 16 Stunden langer Eintrag: nicht in Ist und Saldo enthalten, bitte über eine Korrektur richtigstellen.</span>
           </div>
         )}
 
@@ -530,7 +530,7 @@ function SegmentRow({ seg }: { seg: DaySegment }) {
       </span>
       {seg.autoCompleted && (
         <span className="text-xs text-muted">
-          nie beendet — automatisch angesetzt
+          nie beendet, automatisch angesetzt
         </span>
       )}
       {seg.noBreak && <span className="text-xs text-muted">keine Pause (bestätigt)</span>}

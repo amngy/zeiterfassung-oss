@@ -1,17 +1,16 @@
-// Append-only audit trail (revisionssicher). Every create/correct/decision is
-// recorded here with actor, timestamp, old→new value and a mandatory reason.
-// The AuditLog table has NO foreign keys, so the history survives user
-// anonymisation/erasure (DSGVO Art. 17 vs. retention duties).
+// Append-only audit trail (revisionssicher). Every create, correction and
+// decision is recorded with actor, timestamp, old→new value and a mandatory
+// reason. The AuditLog table has NO foreign keys, so the history survives user
+// anonymisation (DSGVO Art. 17 vs. retention duties).
 //
-// There is intentionally no update helper and no delete helper — the trail is
-// write-once, with two narrow exceptions. The retention purge (@/lib/retention)
-// deletes whole rows once their retention period has ended, and records that it
-// did. And `redactAuditForSubject` below, which
-// DSGVO Art. 17 requires. It never deletes a row and never touches `action`,
-// `targetType`, `targetId`, `actorUserId` or `createdAt`; it only overwrites the
-// personal data inside `oldValue`/`newValue`/`reason` with a marker, so the log
-// still proves THAT a change happened and when — which is exactly what the
-// retention duties (GoBD, § 147 AO, ArbZG § 16(2)) need it for.
+// There is intentionally no update or delete helper. Two narrow exceptions:
+//  - the retention purge (@/lib/retention) deletes whole rows once their
+//    retention period has ended, and records that it did;
+//  - `redactAuditForSubject` below (DSGVO Art. 17) overwrites only the personal
+//    data inside `oldValue`/`newValue`/`reason` with a marker. It never deletes
+//    a row or touches `action`, `targetType`, `targetId`, `actorUserId` or
+//    `createdAt`, so the log still proves THAT a change happened and when
+//    (GoBD, § 147 AO, ArbZG § 16(2)).
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
@@ -52,7 +51,7 @@ export const REDACTED = "[anonymisiert]";
 
 /**
  * Payload keys that carry a person's identity. Only redacted on rows whose
- * `targetType` is "User" — a `name` inside a Holiday payload is a public
+ * `targetType` is "User", a `name` inside a Holiday payload is a public
  * calendar fact, not personal data, and must survive.
  */
 const IDENTITY_KEYS = new Set(["name", "email"]);
@@ -60,7 +59,7 @@ const IDENTITY_KEYS = new Set(["name", "email"]);
 /** Payload keys that carry free text somebody typed (can contain anything). */
 const FREE_TEXT_KEYS = new Set(["note", "reason", "decisionNote", "comment"]);
 
-/** A literal shorter than this is not scrubbed — too likely to hit real words. */
+/** A literal shorter than this is not scrubbed, too likely to hit real words. */
 const MIN_LITERAL_LENGTH = 3;
 
 export interface AuditRedactionScope {
@@ -85,7 +84,7 @@ interface RedactOptions {
   literals: readonly string[];
 }
 
-/** Case-insensitive literal replace — no regex, so names with `.`/`+` are safe. */
+/** Case-insensitive literal replace, no regex, so names with `.`/`+` are safe. */
 function replaceLiteral(haystack: string, needle: string): string {
   const hay = haystack.toLowerCase();
   const pin = needle.toLowerCase();
@@ -135,7 +134,7 @@ function sameJson(a: unknown, b: unknown): boolean {
  *  - rows ABOUT the subject (their User row, their entries/absences/corrections/
  *    schedules, or a payload referencing their id) lose every identity and
  *    free-text value plus the whole `reason` column;
- *  - rows they merely ACTED on describe a COLLEAGUE's record — blanking those
+ *  - rows they merely ACTED on describe a COLLEAGUE's record, blanking those
  *    would punch holes in someone else's history, so only stray mentions of the
  *    subject's own name or e-mail are scrubbed out of the text there.
  *
@@ -317,7 +316,7 @@ async function resolveActors(
   return rows.map((r) => {
     const subj = subjectUserId(r);
     let subjectName: string | null = subj ? nameById.get(subj) ?? null : null;
-    // Holidays have no employee subject — fall back to the holiday's own name.
+    // Holidays have no employee subject, fall back to the holiday's own name.
     if (!subjectName && r.targetType === "Holiday") {
       subjectName = holidayName(r.newValue) ?? holidayName(r.oldValue);
     }

@@ -18,23 +18,12 @@ import {
   overtimeLimitsSchema,
 } from "@/lib/validation/settings";
 
-// Every save below writes its setting(s) AND its audit record inside a single
-// prisma.$transaction.
+// Every save below writes its settings AND its audit record in one
+// prisma.$transaction, so a save is all-or-nothing and always audited. Separate
+// transactions could commit half a rule set with no audit row.
 //
-// Previously the general form fanned its seven upserts out over `Promise.all`
-// (i.e. seven separate transactions) and then wrote the audit row in an eighth.
-// A rejection anywhere in that fan-out made Promise.all reject with some of the
-// settings already COMMITTED and no audit row written at all: the company was
-// left running on a half-applied rule set — say a new carry-over cut-off but the
-// old retention period — with nothing in the append-only trail to say it had
-// happened or who did it. In a system whose whole premise is a revisionssicher
-// audit trail, an unrecorded partial write is the worst of the failure modes.
-// One transaction per action makes each save all-or-nothing and always audited.
-//
-// The upserts are awaited sequentially rather than with Promise.all: an
-// interactive transaction is a single connection, so concurrent writes on it
-// would only queue anyway, and firing several upserts against the same table at
-// once is a needless deadlock risk.
+// The upserts are awaited sequentially: an interactive transaction is a single
+// connection, so concurrent writes would only queue and risk a deadlock.
 
 export interface SettingsState {
   ok?: boolean;
@@ -126,7 +115,7 @@ async function saveVersion<K extends RatingKey>(
   }
   refresh();
   const de = from.data.split("-").reverse().join(".");
-  return { section, ok: true, message: `${label} gespeichert — gilt ab ${de}.` };
+  return { section, ok: true, message: `${label} gespeichert, gilt ab ${de}.` };
 }
 
 export async function saveRuleProfileAction(
@@ -145,7 +134,7 @@ export async function saveMinorRuleProfileAction(
     formData,
     () =>
       minorRuleProfileSchema.safeParse({ ...ruleFields(formData), maxHoursPerWeek: num(formData, "maxHoursPerWeek") }),
-    "Jugend-Regelprofil",
+    "Jugendregelprofil",
   );
 }
 
@@ -196,7 +185,7 @@ export async function saveCorrectionPolicyAction(
     await audit(tx, admin.id, "settings.correctionPolicy", parsed.data);
   });
   refresh();
-  return { section: "correctionPolicy", ok: true, message: "Governance-Einstellungen gespeichert." };
+  return { section: "correctionPolicy", ok: true, message: "Korrekturregeln gespeichert." };
 }
 
 export async function savePunchPolicyAction(
@@ -215,7 +204,7 @@ export async function savePunchPolicyAction(
     await audit(tx, admin.id, "settings.punchPolicy", parsed.data);
   });
   refresh();
-  return { section: "punchPolicy", ok: true, message: "Stempel-Einstellungen gespeichert." };
+  return { section: "punchPolicy", ok: true, message: "Stempeleinstellungen gespeichert." };
 }
 
 export async function saveOvertimeLimitsAction(

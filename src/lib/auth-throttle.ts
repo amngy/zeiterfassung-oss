@@ -2,48 +2,33 @@ import { prisma } from "@/lib/db";
 
 // ── Login throttling ─────────────────────────────────────────────────────────
 //
-// THREAT MODEL AND WHY THERE ARE TWO COUNTERS
+// WHY THERE ARE TWO COUNTERS
 //
-// The original design had exactly one counter, keyed to the VICTIM: five bad
-// passwords locked the account for 15 minutes. Nothing was keyed to the
-// attacker, which turned the security control into a denial-of-service weapon —
-// anyone who knows a colleague's e-mail address can lock them out at will, and
-// re-arm it every 15 minutes. Pointed at every admin address it locks
-// administration out of production altogether, because the only unlock paths
-// (`resetUserPassword`, editing the account) need an admin who can still log in.
-//
-// So there are now two counters, and the important part is their RELATIVE size:
+// A single counter keyed to the account is a denial-of-service weapon: anyone
+// who knows a colleague's e-mail address can lock them out at will, and aimed
+// at every admin address it locks administration out of production.
 //
 //   1. Per source (IP): at most MAX_SOURCE_FAILURES failures per
-//      WINDOW_MINUTES. Exceeding it rejects every further attempt from that
-//      source until the window rolls over. This is the primary control — it
-//      costs the attacker nothing to trip and costs the victim nothing at all.
+//      WINDOW_MINUTES; further attempts from that source are rejected until
+//      the window rolls over. This is the primary control.
 //
-//   2. Per account: the classic lock, but it now needs BOTH
-//      MAX_LOGIN_ATTEMPTS failures AND failures from at least
-//      MIN_DISTINCT_SOURCES different sources.
+//   2. Per account: the classic lock, but it needs BOTH MAX_LOGIN_ATTEMPTS
+//      failures AND failures from at least MIN_DISTINCT_SOURCES sources.
 //
 // MAX_LOGIN_ATTEMPTS (25) is deliberately larger than MAX_SOURCE_FAILURES (15):
-// a single source is cut off at 15 and therefore can NEVER drive one account to
-// 25 on its own. The account lock survives only for what it is actually good
-// at — distributed credential stuffing, where each source stays under its own
-// limit — and is unreachable for the single-attacker DoS above.
+// a single source is cut off at 15 and can NEVER drive an account to 25 alone.
+// The account lock therefore only catches distributed credential stuffing.
 //
-// Neither block is permanent and neither needs an operator to clear it: the
-// source window and the account lock both expire after 15 minutes on their own.
-// That is what makes it safe to fail CLOSED when the client address cannot be
-// determined (see `clientIp`).
+// Both blocks expire after 15 minutes on their own; no operator is needed. That
+// makes it safe to fail CLOSED when the client address cannot be determined
+// (see `clientIp`).
 //
-// Secondary benefit: because src/auth.ts now runs an argon2id verification on
-// every login path (to close the timing oracle), each request costs the server
-// ~25 ms of CPU. The source check runs BEFORE that verification, so a blocked
-// attacker is rejected with a single indexed query and cannot use the login
-// endpoint as a CPU-exhaustion lever.
+// The source check runs BEFORE the argon2id verification in src/auth.ts
+// (~25 ms CPU), so a blocked attacker costs one indexed query.
 //
 // STORAGE: table "LoginThrottle", created by migration
-// 20260730130000_security_hardening. It is intentionally not in
-// prisma/schema.prisma and is only ever touched through raw SQL from this
-// module — see the migration for the drift caveat.
+// 20260730130000_security_hardening and only touched through raw SQL from this
+// module. See the migration for the drift caveat.
 
 /** Failures one source may produce per window before it is cut off. */
 export const MAX_SOURCE_FAILURES = 15;
@@ -67,26 +52,22 @@ const NO_ACCOUNT = "";
 /**
  * Resolve the client address from the proxy headers.
  *
- * IMPORTANT: every one of these headers is client-controllable unless the proxy
- * in front of the app SETS it. Railway's edge documents exactly one such header,
- * `X-Real-IP`; it does not promise to overwrite `X-Forwarded-For`, whose first
- * entry is therefore whatever the client sent. Trusting that entry let a single
- * attacker rotate a forged value per request: the source throttle never tripped,
- * and — worse — the per-account lock (which needs MIN_DISTINCT_SOURCES) became
- * reachable from one machine again, reviving the lock-out-a-colleague DoS.
+ * IMPORTANT: each of these headers is client-controllable unless the proxy in
+ * front of the app SETS it. Railway's edge documents exactly one: `X-Real-IP`.
+ * It does not promise to overwrite `X-Forwarded-For`, whose first entry is
+ * whatever the client sent; trusting it would let one attacker forge a new
+ * source per request and defeat both throttles.
  *
  * So `X-Real-IP` is the default. Behind a different proxy, set
  * CLIENT_IP_HEADER to the header that proxy overwrites (e.g. `cf-connecting-ip`
- * behind Cloudflare). For `x-forwarded-for` the LAST entry is used — the one
- * appended by the proxy closest to the app — never the client-supplied first.
- * If the app is ever run with a direct public port, no header is trustworthy
- * and the per-account lock is the only remaining control.
+ * behind Cloudflare). For `x-forwarded-for` the LAST entry is used (appended by
+ * the proxy closest to the app). With a direct public port no header is
+ * trustworthy and the per-account lock is the only remaining control.
  *
- * When the header is absent (local `next dev`, or a broken proxy configuration)
- * every attempt lands in one shared `unknown` bucket, i.e. the throttle fails
- * CLOSED. That is deliberate: a proxy misconfiguration should be noticeable
- * rather than silently disable brute-force protection, and the worst case is a
- * 15-minute delay because the window expires by itself.
+ * When the header is absent (local `next dev`, broken proxy configuration)
+ * every attempt lands in one shared `unknown` bucket: the throttle fails
+ * CLOSED. A misconfiguration should be noticeable rather than silently disable
+ * brute-force protection; the worst case is a 15-minute delay.
  */
 export function clientIp(headers: Headers | null | undefined): string {
   if (!headers) return UNKNOWN_SOURCE;
@@ -142,7 +123,7 @@ export async function isSourceBlocked(ip: string): Promise<boolean> {
  * Record a failed attempt.
  *
  * `userId` is null when the e-mail matched no account, or matched an account
- * that is inactive or already locked — those attempts still count against the
+ * that is inactive or already locked, those attempts still count against the
  * SOURCE (hammering a locked account is just as abusive) but must not touch the
  * account counter, so a lock can never be extended by attacking it.
  */
@@ -163,7 +144,7 @@ export async function recordFailedLogin(args: {
   // The account lock is the distributed-attack control only: it needs the high
   // failure count AND several distinct sources. A single source is cut off at
   // MAX_SOURCE_FAILURES (< MAX_LOGIN_ATTEMPTS) long before it gets here, so one
-  // attacker can no longer lock a colleague — or every admin — out.
+  // attacker can no longer lock a colleague, or every admin, out.
   if (user.failedLoginAttempts < MAX_LOGIN_ATTEMPTS) return;
   if ((await distinctSources(userId)) < MIN_DISTINCT_SOURCES) return;
 
@@ -189,7 +170,7 @@ export async function recordSuccessfulLogin(args: {
   // and then succeeds does not leave their office IP closer to the limit.
   // Scoped to the source that just succeeded on purpose: a legitimate login must
   // not wipe the failures some other address has been racking up against the
-  // same account — those are exactly the evidence the account lock exists for.
+  // same account, those are exactly the evidence the account lock exists for.
   try {
     await prisma.$executeRaw`
       DELETE FROM "LoginThrottle" WHERE "ip" = ${args.ip} AND "userId" = ${args.userId}

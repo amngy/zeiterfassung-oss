@@ -1,6 +1,6 @@
 // Monatsabschluss (#16). Once a person's month has gone to payroll, an admin
 // closes it; from then on nothing that changes that month's figures is
-// accepted — time corrections, backfills, absences — for anyone, admins
+// accepted, time corrections, backfills, absences, for anyone, admins
 // included, until the month is re-opened with a reason. Both steps are audited.
 //
 // Punching is not checked: only a month that has ended can be closed, and a
@@ -62,7 +62,7 @@ export async function closedMonthMessage(
 /**
  * Why a change that takes effect from `fromKey` ON (a rule version, a work
  * schedule) must be refused, or null: it would re-rate every month from that
- * day, so none of them may be closed — for `userId`, or for anyone when the
+ * day, so none of them may be closed, for `userId`, or for anyone when the
  * change applies to everybody.
  */
 export async function closedMonthSinceMessage(

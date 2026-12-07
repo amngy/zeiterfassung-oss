@@ -10,7 +10,7 @@ const anna = fullTimeSchedule();
 // A fixed "now" well after the June scenarios, so those days are closed/past.
 const AFTER = berlin("2026-07-01", "00:00");
 
-describe("summarizeDay — worked / break / overtime", () => {
+describe("summarizeDay: worked / break / overtime", () => {
   it("a full day with a 45-min break yields 8:15 worked, +0:15 balance", () => {
     // Acceptance: clock a full day with a break, see correct totals.
     const entries = [
@@ -70,7 +70,7 @@ describe("summarizeDay — worked / break / overtime", () => {
   });
 });
 
-describe("summarizeDay — open entries (completeness)", () => {
+describe("summarizeDay: open entries (completeness)", () => {
   it("counts a still-running entry live, up to asOf", () => {
     const now = berlin("2026-06-16", "10:00"); // Tuesday
     const entries = [work(berlin("2026-06-16", "08:00"), null)];
@@ -111,7 +111,7 @@ describe("summarizeDay — open entries (completeness)", () => {
   });
 });
 
-describe("summarizeDay — non-working days and holidays", () => {
+describe("summarizeDay: non-working days and holidays", () => {
   it("a Saturday is a non-working, empty day with zero expected", () => {
     const d = summarizeDay("2026-06-20", [], anna, { asOf: AFTER });
     expect(d.isWorkingDay).toBe(false);
@@ -131,7 +131,7 @@ describe("summarizeDay — non-working days and holidays", () => {
   });
 });
 
-describe("summarizeDay — DST and midnight", () => {
+describe("summarizeDay: DST and midnight", () => {
   it("computes real elapsed time across the spring-forward gap", () => {
     // 01:00 → 04:00 wall clock on 2026-03-29, but 02:00–03:00 is skipped → 2h.
     const entries = [work(berlin("2026-03-29", "01:00"), berlin("2026-03-29", "04:00"))];
@@ -170,7 +170,7 @@ describe("summarizeDay — DST and midnight", () => {
   it("renders a cross-midnight shift as a 00:00 start on the FOLLOWING day", () => {
     // Why this is pinned: a "start time of 00:00" in the timesheet is usually
     // NOT a row stored at midnight. It is the second half of a shift that ran
-    // past 24:00 — most often a forgotten clock-out closed the next morning.
+    // past 24:00, most often a forgotten clock-out closed the next morning.
     // The clipped slice is what gets displayed, so 00:00 appears although the
     // stored start is the previous evening. Anyone hunting midnight starts in
     // the data needs to know the display can manufacture them.
@@ -188,7 +188,7 @@ describe("summarizeDay — DST and midnight", () => {
   it("an entry still open from yesterday also renders 00:00 today", () => {
     const entries = [work(berlin("2026-06-15", "22:00"), null)];
     const p = summarizePeriod("2026-06-15", "2026-06-16", entries, anna, {
-      asOf: berlin("2026-06-16", "08:00"), // 10 h open — inside the 16 h anomaly cap
+      asOf: berlin("2026-06-16", "08:00"), // 10 h open, inside the 16 h anomaly cap
     });
     expect(p.days[1]!.segments.map((s) => formatClock(s.start))).toEqual(["00:00"]);
   });
@@ -219,7 +219,7 @@ describe("summarizePeriod", () => {
   });
 });
 
-describe("summarizeDay — closed entries longer than 16 h", () => {
+describe("summarizeDay: closed entries longer than 16 h", () => {
   // A clock-in on 3 Jul, closed on 9 Oct with that day's date as its end.
   const longEntry = [work(berlin("2026-07-03", "08:58"), berlin("2026-10-09", "07:30"))];
   const now = berlin("2026-11-30", "12:00");

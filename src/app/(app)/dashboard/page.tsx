@@ -39,8 +39,8 @@ export default async function DashboardPage() {
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
               <strong>{monthViolations}</strong>{" "}
-              {monthViolations === 1 ? "Arbeitszeit-Hinweis" : "Arbeitszeit-Hinweise"} in
-              diesem Monat — zur Übersicht.
+              {monthViolations === 1 ? "Arbeitszeithinweis" : "Arbeitszeithinweise"} in
+              diesem Monat. Zur Übersicht.
             </span>
           </div>
         </Link>

@@ -92,7 +92,7 @@ export function AdminRecordForm({
           label="Von"
           htmlFor="r-start"
           required
-          info={`Beginn des Zeitraums. Gezählt werden nur vertragliche Arbeitstage; Wochenenden und Feiertage werden automatisch ausgeschlossen.`}
+          info={`Beginn des Zeitraums. Gezählt werden nur vertragliche Arbeitstage, keine Wochenenden und Feiertage.`}
         >
           <Input id="r-start" name="startDate" type="date" defaultValue={todayKey} required />
         </Field>
@@ -105,7 +105,7 @@ export function AdminRecordForm({
         <Field
           label="Nur stundenweise"
           htmlFor="r-hours"
-          hint="optional, nur bei einem einzelnen Tag — z. B. 2,5 für einen Arzttermin"
+          hint="optional, nur bei einem einzelnen Tag, z. B. 2,5 für einen Arzttermin"
           className="max-w-xs"
         >
           <Input id="r-hours" name="hours" inputMode="decimal" placeholder="Stunden" />
@@ -133,7 +133,7 @@ export function AdminRecordForm({
             <input type="checkbox" name="sickNoteOnFile" className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
             <span className="text-ink">AU-Bescheinigung liegt vor</span>
           </label>
-          <InfoHint>{`Bestätigt eine vorliegende Arbeitsunfähigkeitsbescheinigung. Nur damit können Krankheitstage, die in einen genehmigten Urlaub fallen, dem Urlaubskonto gutgeschrieben werden (§9 BUrlG).`}</InfoHint>
+          <InfoHint>{`Bestätigt, dass die Arbeitsunfähigkeitsbescheinigung vorliegt. Erst dann werden Krankheitstage im genehmigten Urlaub gutgeschrieben (§9 BUrlG).`}</InfoHint>
         </div>
       )}
 

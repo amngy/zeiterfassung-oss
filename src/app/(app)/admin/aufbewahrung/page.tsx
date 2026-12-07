@@ -13,11 +13,11 @@ import { purgeExpiredAction } from "./actions";
 export const metadata: Metadata = { title: "Aufbewahrung" };
 
 const ROWS: { key: keyof RetentionCounts; label: string; info: string }[] = [
-  { key: "timeEntries", label: "Zeiteinträge", info: "Arbeits- und Pausenzeiten, die vor dem Stichtag begonnen haben — auch ersetzte und stornierte Versionen." },
+  { key: "timeEntries", label: "Zeiteinträge", info: "Arbeits- und Pausenzeiten, die vor dem Stichtag begonnen haben, auch ersetzte und stornierte Versionen." },
   { key: "clockEvents", label: "Stempelereignisse", info: "Die einzelnen Stempelungen (Zeitpunkt, Erfassungsweg) zu diesen Einträgen. Sie fallen mit ihrem Eintrag weg." },
   { key: "corrections", label: "Korrekturanträge", info: "Vor dem Stichtag gestellte Anträge, gleich ob offen, genehmigt oder abgelehnt." },
   { key: "absences", label: "Abwesenheiten", info: "Urlaub, Krankheit und andere Abwesenheiten, die vor dem Stichtag geendet haben. Eine Abwesenheit über den Stichtag hinweg bleibt." },
-  { key: "vacationYears", label: "Urlaubskonto-Einträge", info: "Jahresabschlüsse, Urlaubsbuchungen (Übertrag, Zusatztage, Verfall …) und Urlaubshinweise der Jahre vor dem Stichtag." },
+  { key: "vacationYears", label: "Urlaubskontoeinträge", info: "Jahresabschlüsse, Urlaubsbuchungen (Übertrag, Zusatztage, Verfall …) und Urlaubshinweise der Jahre vor dem Stichtag." },
   { key: "auditEntries", label: "Protokolleinträge", info: "Einträge im Änderungsprotokoll, die vor dem Stichtag geschrieben wurden. Die Löschung selbst wird protokolliert (nur Anzahl und Stichtag)." },
 ];
 
@@ -43,8 +43,8 @@ export default async function AdminRetentionPage({
         <h1 className="text-2xl font-medium tracking-tight text-ink">Einstellungen</h1>
         <SectionTabs tabs={SETTINGS_TABS} active="/admin/aufbewahrung" />
         <p className="text-sm text-muted">
-          Daten, deren Aufbewahrungsfrist abgelaufen ist, sind zu löschen (Art. 5 Abs. 1 lit. e, Art. 17
-          DSGVO). Die Löschung läuft nicht automatisch, sondern erst nach Ihrer Bestätigung.
+          Daten mit abgelaufener Aufbewahrungsfrist sind zu löschen (Art. 5 Abs. 1 lit. e, Art. 17
+          DSGVO). Gelöscht wird erst nach Ihrer Bestätigung.
         </p>
       </header>
 
@@ -60,14 +60,14 @@ export default async function AdminRetentionPage({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Archive className="h-4 w-4 text-teal" /> Abgelaufene Datensätze
-            <InfoHint>{`Fristen laufen ab dem Ende des Kalenderjahres, in dem ein Datensatz entstanden ist. Bei ${report.retentionYears} Jahren darf heute alles gelöscht werden, was vor dem ${cutoff} liegt. Arbeitszeitmodelle und Feiertage bleiben, ebenso alles ab dem Stichtag.`}</InfoHint>
+            <InfoHint>{`Die Frist beginnt mit dem Ende des Kalenderjahres, in dem ein Datensatz entstanden ist. Bei ${report.retentionYears} Jahren darf heute alles vor dem ${cutoff} gelöscht werden. Arbeitszeitmodelle und Feiertage bleiben.`}</InfoHint>
           </CardTitle>
           <CardDescription>
             Aufbewahrungsfrist {report.retentionYears} Jahre (
             <Link href="/admin/einstellungen" className="text-teal underline underline-offset-2">
               Einstellungen
             </Link>
-            ){report.configuredYears < MIN_RETENTION_YEARS && <> — eingestellt sind {report.configuredYears}, gesetzlich gelten mindestens {MIN_RETENTION_YEARS}</>}.
+            ){report.configuredYears < MIN_RETENTION_YEARS && <>; eingestellt sind {report.configuredYears}, gesetzlich gelten mindestens {MIN_RETENTION_YEARS}</>}.
             Stichtag: alles vor dem <strong>{cutoff}</strong>.
           </CardDescription>
         </CardHeader>
@@ -109,7 +109,7 @@ export default async function AdminRetentionPage({
             )}
             {report.inactiveWithoutEnd > 0 && (
               <p className="mt-1 text-xs text-muted">
-                {report.inactiveWithoutEnd} deaktivierte Konten ohne Austrittsdatum bleiben unberührt — ohne
+                {report.inactiveWithoutEnd} deaktivierte Konten ohne Austrittsdatum bleiben unberührt, denn ohne
                 Datum lässt sich die Frist nicht berechnen. Bei Bedarf das Austrittsdatum im Konto eintragen.
               </p>
             )}
@@ -126,7 +126,7 @@ export default async function AdminRetentionPage({
               </div>
               <p className="mb-3 text-xs text-muted">
                 Unwiderruflich. Vorher prüfen, ob für einzelne Unterlagen längere Fristen gelten (z. B.
-                Lohnunterlagen, laufende Verfahren), und eine Sicherung anlegen — in älteren Sicherungen bleiben
+                Lohnunterlagen, laufende Verfahren), und eine Sicherung anlegen. In älteren Sicherungen bleiben
                 die Daten bis zu deren Löschung erhalten. Zur Bestätigung <strong>LÖSCHEN</strong> eingeben.
               </p>
               <form action={purgeExpiredAction} className="flex flex-wrap items-center gap-2">

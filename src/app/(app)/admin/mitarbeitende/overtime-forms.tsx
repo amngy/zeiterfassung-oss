@@ -33,7 +33,7 @@ export function StartOvertimeForm({ userId, defaultMonth }: { userId: string; de
         <Field
           label="Konto ab Monat"
           htmlFor="ot-from"
-          info={`Ab dem 1. dieses Monats wird der tägliche Saldo aufsummiert. Liegen davor keine oder unvollständige Zeiten in der App, einen späteren Monat wählen und den bisherigen Stand als Anfangssaldo eintragen. Der Beginn lässt sich danach nicht mehr ändern.`}
+          info={`Ab dem 1. dieses Monats wird der tägliche Saldo aufsummiert. Fehlen davor Zeiten in der App, einen späteren Monat wählen und den bisherigen Stand als Anfangssaldo eintragen. Der Beginn lässt sich später nicht mehr ändern.`}
         >
           <Input id="ot-from" name="fromMonth" type="month" defaultValue={defaultMonth} max={defaultMonth} required />
         </Field>

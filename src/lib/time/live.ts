@@ -12,9 +12,9 @@ export interface LiveStatus {
   state: LiveState;
   /** When the current state began (work start, or break start). */
   since: Date | null;
-  /** Open WORK entry id — target for clock-out / start-break. */
+  /** Open WORK entry id, target for clock-out / start-break. */
   openWorkId?: string;
-  /** Open BREAK entry id — target for end-break. */
+  /** Open BREAK entry id, target for end-break. */
   openBreakId?: string;
   /** An open entry older than the plausibility cap that needs resolving. */
   anomalyEntryId?: string;

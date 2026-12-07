@@ -1,4 +1,4 @@
-// Zeiterfassung — data model
+// Zeiterfassung, data model
 //
 // Design principles baked into this schema:
 //  - TimeEntry is NEVER updated in place. A correction creates a NEW row that
@@ -246,14 +246,14 @@ model TimeEntry {
 // transaction as the TimeEntry it creates or completes, and never updated.
 // It records HOW a punch arrived, which the entry itself cannot: a TimeEntry
 // carries one start and one end, but the two punches behind them can come from
-// different devices — and the closing one is where abuse happens. Admin
+// different devices, and the closing one is where abuse happens. Admin
 // corrections and backfills are not punches and write no ClockEvent; they are
 // versioned and audited instead.
 model ClockEvent {
   id          String         @id @default(cuid())
   userId      String
   kind        ClockEventKind
-  // Server time — identical to the instant written to the entry.
+  // Server time, identical to the instant written to the entry.
   at          DateTime
   channel     ClockChannel
   // Coarse, parsed from the User-Agent ("iPhone · Safari"). An indicator, not
@@ -328,7 +328,7 @@ model CorrectionRequest {
 
   // Break declaration accompanying a WORK correction (§4 ArbZG).
   //
-  // Employees must state whether a break was taken — a corrected shift that
+  // Employees must state whether a break was taken, a corrected shift that
   // says nothing about breaks is not a complete record, and the rule check
   // would otherwise read the silence as "no break" without anyone having said
   // so. Tri-state on purpose:
@@ -382,7 +382,7 @@ model Absence {
 
   // Retroactive administrative correction (shortened holiday, wrong type, a
   // spell that turned out to be sickness, …). The absence row itself is edited
-  // in place — unlike TimeEntry it is a decision, not a punch — so these three
+  // in place, unlike TimeEntry it is a decision, not a punch, so these three
   // fields plus the audit log are what make the change accountable afterwards.
   correctedById    String?
   correctedAt      DateTime?
@@ -424,7 +424,7 @@ model Setting {
 // Date-effective versions of the settings that decide how recorded time is
 // rated: "breakPolicy", "ruleProfile", "minorRuleProfile". Hours are calculated
 // whenever they are shown, never stored, so a plain setting changed today used
-// to re-rate every past month too — including months already handed to
+// to re-rate every past month too, including months already handed to
 // payroll. Each change is a new version with the day it takes effect; a day is
 // rated with the version in force on it (newest effectiveFrom on or before it).
 model SettingVersion {
@@ -488,15 +488,12 @@ model MonthClosing {
   @@unique([userId, month])
 }
 
-// Source-keyed (IP) login throttling — the missing half of brute-force defence.
+// Source-keyed (IP) login throttling.
 //
-// `User.failedLoginAttempts` / `lockedUntil` lock the ACCOUNT, which meant an
-// attacker who knew a colleague's address could keep that person permanently
-// locked out, and aimed at every admin address could lock administration out of
-// production entirely. This table rate-limits the SOURCE first, so the attacker
-// is cut off long before the victim's account is touched. Written via raw SQL in
-// src/lib/auth-throttle.ts; modelled here so `prisma migrate dev` does not see
-// drift and offer to drop the table.
+// `User.failedLoginAttempts` / `lockedUntil` lock the ACCOUNT, which alone lets
+// anyone who knows an address lock that person out. This table rate-limits the
+// SOURCE first. Written via raw SQL in src/lib/auth-throttle.ts; modelled here
+// so `prisma migrate dev` does not see drift and offer to drop the table.
 model LoginThrottle {
   ip     String
   /**
@@ -514,7 +511,7 @@ model LoginThrottle {
 }
 
 // One-time recovery codes for the second factor, for when the phone is gone.
-// Only a SHA-256 of each code is stored (60 random bits — a slow hash would add
+// Only a SHA-256 of each code is stored (60 random bits, a slow hash would add
 // nothing). A used code keeps its row with `usedAt`, so the page can say how
 // many are left.
 model RecoveryCode {
@@ -552,7 +549,7 @@ model VacationYear {
   disabilityBonusDays Float @default(0)
 
   /**
-   * Why the statutory part was (or was not) pro-rated — a TeilurlaubReason.
+   * Why the statutory part was (or was not) pro-rated, a TeilurlaubReason.
    */
   teilurlaubReason String?
   note             String?
@@ -620,7 +617,7 @@ model AuditLog {
   @@index([createdAt])
 }
 
-// Arbeitszeitkonto (#22): what moves the balance besides the worked time —
+// Arbeitszeitkonto (#22): what moves the balance besides the worked time,
 // opening balance, payout, forfeiture, corrections, and the carry forward the
 // retention purge writes before it deletes old records (#17). Never changed or
 // deleted (except by that purge): a wrong booking is reversed by a counter

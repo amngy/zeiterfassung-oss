@@ -8,7 +8,7 @@ import { requireActiveUser } from "@/lib/session";
 import { activeTerminalForCode } from "@/lib/terminals";
 
 // Punches from a scanned terminal code (channel QR). The code is checked again
-// here, at the moment of the punch — the page only showed it was valid then.
+// here, at the moment of the punch, the page only showed it was valid then.
 // `code` arrives from the client (a bound argument), so it is untrusted input.
 
 type Punch = (userId: string, ctx: PunchContext) => Promise<ClockResult>;

@@ -136,7 +136,7 @@ export default async function AbsencePage({
                 {
                   tone: "gifted",
                   label: "Sonderfrei",
-                  hint: `Betrieblich geschenkter freier Tag (z. B. Heiligabend), zusätzlich zu gesetzlichen Feiertagen; ggf. nur halbtags. Senkt die Soll-Stunden und verbraucht keinen Urlaub.`,
+                  hint: `Vom Betrieb geschenkter freier Tag (z. B. Heiligabend), ggf. nur halbtags. Senkt das Soll und kostet keinen Urlaub.`,
                 },
                 { tone: "vacation", label: "Urlaub" },
                 { tone: "vacation-pending", label: "beantragt" },
@@ -215,7 +215,7 @@ function VacationAccountCard({
             <li key={c.label} className="flex items-start gap-2">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
               <span>
-                {c.label} {account.year}: <strong>{fmtDays(c.value)}</strong> Tage — {c.note}
+                {c.label} {account.year}: <strong>{fmtDays(c.value)}</strong> Tage · {c.note}
               </span>
             </li>
           ))}
@@ -229,7 +229,7 @@ const STATUS: Record<string, { label: string; tone: "warning" | "lime" | "danger
   PENDING: { label: "ausstehend", tone: "warning" },
   APPROVED: { label: "genehmigt", tone: "lime" },
   REJECTED: { label: "abgelehnt", tone: "danger" },
-  // Was in force and an administrator withdrew it after the fact — see
+  // Was in force and an administrator withdrew it after the fact, see
   // adminCancelAbsence. Kept visible so a corrected record never looks lost.
   CANCELLED: { label: "storniert", tone: "danger" },
 };
@@ -286,7 +286,7 @@ function AbsenceList({
                       {a.creditedBackFromVacation && (
                         <>
                           {" · Urlaub gutgeschrieben (§9 BUrlG) "}
-                          <InfoHint>{`Diese Krankheit fiel in einen genehmigten Urlaub; die überschneidenden Arbeitstage wurden dem Urlaubskonto wieder gutgeschrieben (§9 BUrlG) und stehen erneut zur Verfügung.`}</InfoHint>
+                          <InfoHint>{`Die Krankheit fiel in genehmigten Urlaub. Die betroffenen Urlaubstage wurden wieder gutgeschrieben (§9 BUrlG).`}</InfoHint>
                         </>
                       )}
                     </p>

@@ -15,7 +15,7 @@ export default async function TerminalPage() {
         <div className="max-w-md space-y-2 text-center">
           <h1 className="text-xl font-medium text-ink">Kein Terminal eingerichtet</h1>
           <p className="text-sm text-muted">
-            Dieses Gerät ist nicht (mehr) als Stempel-Terminal gekoppelt. Unter Verwaltung →
+            Dieses Gerät ist nicht (mehr) als Stempelterminal gekoppelt. Unter Verwaltung →
             Terminals lässt sich ein Kopplungslink erzeugen, der hier geöffnet wird.
           </p>
         </div>

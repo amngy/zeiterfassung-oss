@@ -1,5 +1,5 @@
 // The single source of truth for "how many hours is this person expected to
-// work on this date". It also subtracts public/gifted holidays —
+// work on this date". It also subtracts public/gifted holidays,
 // the SAME function drives both overtime/undertime AND vacation-day counting,
 // so the two can never diverge (a hard requirement of the spec).
 
@@ -13,7 +13,7 @@ import { berlinDayKey, weekdayOfKey } from "./tz";
  * `fallbackToEarliest` (opt-in) instead returns the earliest schedule on record
  * for a day that predates every schedule row, treating it as the employee's
  * baseline pattern. Only leave counting opts in (see {@link expectedHoursForDate}
- * and vacationDayFraction) — the overtime calc keeps the default so it never
+ * and vacationDayFraction), the overtime calc keeps the default so it never
  * invents expected hours for dates before the first schedule row.
  */
 export function scheduleForDay(
@@ -53,7 +53,7 @@ export function weekdayHours(hours: WeekdayHours, dayKey: string): number {
  *  - … reduced by any holiday: FULL → 0, HALF → half the contracted hours.
  *
  * A holiday only ever *reduces* expected hours; it never adds. A holiday on a
- * non-working day (contracted 0) stays 0 — i.e. it is neutral, exactly as the
+ * non-working day (contracted 0) stays 0, i.e. it is neutral, exactly as the
  * spec requires for employees who never work that weekday.
  *
  * `fallbackToEarliest` is forwarded to {@link scheduleForDay}; leave counting

@@ -69,7 +69,7 @@ export async function addGiftedHolidayAction(
       actorId: admin.id,
     });
     refresh();
-    return { ok: true, message: "Sonderfrei-Tag hinzugefügt." };
+    return { ok: true, message: "Firmenfreier Tag hinzugefügt." };
   } catch (e) {
     if (e instanceof HolidayError) return { error: e.message };
     throw e;

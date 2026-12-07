@@ -16,7 +16,7 @@ const PAGE = "/konto/zwei-faktor";
 
 export interface TwoFactorState {
   error?: string;
-  /** Freshly generated recovery codes — shown once, never stored in clear. */
+  /** Freshly generated recovery codes, shown once, never stored in clear. */
   codes?: string[];
   message?: string;
 }

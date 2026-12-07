@@ -1,6 +1,6 @@
 // Holiday data layer: seeds the legally-correct public Feiertage per year/region
 // from the `date-holidays` library (movable feasts derive from Easter, so they
-// MUST be computed per year — never a fixed list), and builds the per-day
+// MUST be computed per year, never a fixed list), and builds the per-day
 // FULL/HALF effect map the pure calc module consumes for both overtime and
 // vacation-day counting.
 //
@@ -26,7 +26,7 @@ export function resolveRegion(
   return userBundesland?.trim() || settings.defaultBundesland;
 }
 
-/** A pure date (UTC midnight) for a "YYYY-MM-DD" key — how @db.Date is stored. */
+/** A pure date (UTC midnight) for a "YYYY-MM-DD" key, how @db.Date is stored. */
 function dateKeyToUtc(dayKey: string): Date {
   return new Date(`${dayKey}T00:00:00.000Z`);
 }
@@ -147,7 +147,7 @@ export async function getHolidaysInRange(
         OR: [{ bundesland: region }, { bundesland: null }],
       },
     }),
-    // Recurring (always gifted) — projected per year below, so no date filter.
+    // Recurring (always gifted), projected per year below, so no date filter.
     prisma.holiday.findMany({
       where: { recurringAnnually: true, OR: [{ bundesland: region }, { bundesland: null }] },
     }),
@@ -167,19 +167,14 @@ export async function getHolidaysInRange(
 
   // Read-time fallback for years nobody seeded.
   //
-  // The seed only ever covers thisYear and thisYear+1, and railway.json runs
-  // only `prisma migrate deploy` — the seed never runs on deploy. So on
-  // 1 January of an unseeded year an instance silently had ZERO Feiertage: every
-  // public holiday became a normal working day (−8 h undertime each) and leave
-  // over it consumed extra days, with no warning anywhere, because the only
-  // surface is /admin/feiertage and that defaults to the CURRENT year.
+  // The seed only covers thisYear and thisYear+1 and never runs on deploy
+  // (railway.json runs only `prisma migrate deploy`). Without this fallback an
+  // unseeded year would silently have ZERO Feiertage: every public holiday a
+  // normal working day, and leave over it consuming extra days.
   //
-  // Deriving the statutory days here means a missing seed can no longer produce
-  // silently wrong hours. Seeded rows still win: they are applied after these,
-  // so a manual override or a deletion continues to take precedence.
-  // Only the region's own public holidays say a year was seeded — a single
-  // company day off in an unseeded year must not switch the fallback off and
-  // with it every public holiday of that year.
+  // Seeded rows still win: they are applied after these, so a manual override or
+  // a deletion takes precedence. Only the region's own public holidays say a year
+  // was seeded; a single company day off must not switch the fallback off.
   const derived: HolidayInfo[] = [];
   const seededYears = new Set(seededRows.map((h) => utcToDateKey(h.date).slice(0, 4)));
   for (let y = Number(fromKey.slice(0, 4)); y <= Number(toKey.slice(0, 4)); y++) {
@@ -278,7 +273,7 @@ async function recountFor(dayKey: string, recurring: boolean, actorId: string, w
   });
 }
 
-/** The days a holiday row falls on up to this year — the ones a closed month could contain. */
+/** The days a holiday row falls on up to this year, the ones a closed month could contain. */
 function affectedDays(dayKey: string, recurring: boolean): string[] {
   if (!recurring) return [dayKey];
   const days: string[] = [];

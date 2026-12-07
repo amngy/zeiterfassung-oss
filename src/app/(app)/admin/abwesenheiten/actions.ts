@@ -32,7 +32,7 @@ function refresh(): void {
   revalidatePath("/abwesenheit");
   revalidatePath("/dashboard");
   // An absence now credits the day's Soll, so every view that shows a balance
-  // is stale the moment one changes — not just the leave screens.
+  // is stale the moment one changes, not just the leave screens.
   revalidatePath("/zeiten");
   revalidatePath("/admin/zeiten");
   revalidatePath("/admin/auswertung");
@@ -85,7 +85,7 @@ export async function confirmSickNoteAction(formData: FormData): Promise<void> {
     ({ credited } = await confirmSickNote({ sickId, actorId: admin.id }));
   });
   if (credited) {
-    redirect(`/admin/abwesenheiten?ok=${encodeURIComponent("AU vermerkt — die Urlaubstage im Krankheitszeitraum wurden gutgeschrieben (§9 BUrlG).")}`);
+    redirect(`/admin/abwesenheiten?ok=${encodeURIComponent("AU vermerkt. Die Urlaubstage im Krankheitszeitraum wurden gutgeschrieben (§9 BUrlG).")}`);
   }
 }
 
@@ -152,7 +152,7 @@ export async function adminRecordAbsenceAction(
 /**
  * Admin corrects an absence already on file (Nicole's case: the holiday has to
  * end on 30.07. because she fell ill from 03.08.). The consumed leave days are
- * recomputed from the corrected range — see adminUpdateAbsence.
+ * recomputed from the corrected range, see adminUpdateAbsence.
  */
 export async function correctAbsenceAction(
   _prev: AdminAbsenceState | undefined,

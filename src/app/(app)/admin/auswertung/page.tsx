@@ -122,7 +122,7 @@ export default async function AdminStatsPage({
       value: formatSigned(stats.totals.balanceMs),
       icon: TrendingUp,
       tone: stats.totals.balanceMs < 0 ? ("danger" as const) : ("lime" as const),
-      info: `Ist + Abwesenheit − Soll, nur bis heute gerechnet: Soll-Stunden der restlichen Monatstage zählen noch nicht.`,
+      info: `Ist + Abwesenheit − Soll, nur bis heute gerechnet: Sollstunden der restlichen Monatstage zählen noch nicht.`,
     },
     {
       label: "Erfasste Mitarbeitende",
@@ -277,7 +277,7 @@ export default async function AdminStatsPage({
         <CardHeader>
           <CardTitle className="flex items-center gap-1.5 text-base">
             Arbeitszeitkonten
-            <InfoHint>{`Stand heute je Person mit Arbeitszeitkonto: täglicher Saldo seit Beginn des Kontos plus Buchungen. Eingerichtet und gebucht wird bei der Person (Mitarbeitende → Person). Grenzen unter Einstellungen; markiert wird nur, gebucht wird nichts automatisch.`}</InfoHint>
+            <InfoHint>{`Stand heute je Person mit Arbeitszeitkonto: täglicher Saldo seit Kontobeginn plus Buchungen. Einrichten und buchen unter Mitarbeitende → Person. Grenzen (Einstellungen) werden nur markiert; gebucht wird nichts automatisch.`}</InfoHint>
           </CardTitle>
         </CardHeader>
         <CardContent className="px-0">

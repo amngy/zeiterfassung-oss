@@ -1,4 +1,4 @@
-// Retention cutoff (#17). Pure — the purge itself lives in @/lib/retention.
+// Retention cutoff (#17). Pure, the purge itself lives in @/lib/retention.
 
 /**
  * The floor for any configured period: working-time records must be kept for

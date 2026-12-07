@@ -1,6 +1,6 @@
-# Verfahrensdokumentation — Zeiterfassung (GoBD)
+# Verfahrensdokumentation: Zeiterfassung (GoBD)
 
-> **ENTWURF – rechtlich prüfen lassen.** Beschreibt, wie das System Arbeitszeiten
+> **ENTWURF: rechtlich prüfen lassen.** Beschreibt, wie das System Arbeitszeiten
 > erfasst, korrigiert, schützt und für die Lohnabrechnung exportiert. Dient als
 > Grundlage einer GoBD-Verfahrensdokumentation und ist an den Betrieb anzupassen.
 
@@ -27,8 +27,8 @@ Vorgang wird das Konto erneut gegen die Datenbank geprüft.
 Abwesenheitsanträge entscheidet eine Administratorin nicht selbst, solange es
 mindestens eine weitere aktive Administration (mit eingerichteter
 Zwei-Faktor-Anmeldung) gibt; das gilt auch für das direkte Eintragen eigener
-Abwesenheiten. Ist sie die einzige, ist die Entscheidung möglich — sonst bliebe
-der Antrag liegen —, und das Protokoll kennzeichnet sie als „eigener Antrag,
+Abwesenheiten. Ist sie die einzige, ist die Entscheidung möglich, sonst bliebe
+der Antrag liegen, und das Protokoll kennzeichnet sie als „eigener Antrag,
 keine zweite Verwaltung“.
 
 ## 3. Erfassung (Vollständigkeit, Tagesaktualität)
@@ -37,7 +37,7 @@ Zeiten werden als **Arbeits-** und **Pausenintervalle** mit absoluten Zeitstempe
 erfasst (Zeitzone Europe/Berlin für Tagesgrenzen). Das System erkennt **Lücken
 aktiv**: offene Einträge (eingestempelt, nie ausgestempelt), Arbeitstage ganz ohne
 Eintrag und unplausibel lange offene Schichten werden gekennzeichnet und müssen
-über den regulären Korrekturweg aufgelöst werden — es wird **niemals automatisch
+über den regulären Korrekturweg aufgelöst werden; es wird **niemals automatisch
 ein Ende geraten oder still geschlossen**.
 
 Gestempelt wird im Browser oder per **QR-Code an einem Terminal** (z. B. Tablet
@@ -56,7 +56,7 @@ Hash gespeichert); Vergabe, Entfernen und das Ein-/Ausschalten am Terminal
 werden protokolliert. Nach 5 falschen PINs ist das Konto, nach 20 falschen PINs
 binnen 15 Minuten das Terminal für 15 Minuten für die PIN-Eingabe gesperrt.
 Solche Stempelungen tragen den Erfassungsweg „Terminal“ mit dessen
-Bezeichnung. Eine PIN beweist nicht, wer am Gerät stand — wer sie kennt, kann
+Bezeichnung. Eine PIN beweist nicht, wer am Gerät stand: Wer sie kennt, kann
 für die Person stempeln; deshalb ist sie nur so vertraulich wie ein Passwort zu
 behandeln.
 
@@ -71,18 +71,18 @@ gearbeitete Zeit vergütet.
 Ist die **Pausenautomatik** aktiviert (Einstellungen → Pausenautomatik), setzt das
 System deshalb eine Pause an:
 
-- **Nie beendete Pause:** Sie wird mit der konfigurierten festen Länge gewertet —
+- **Nie beendete Pause:** Sie wird mit der konfigurierten festen Länge gewertet,
   aber erst, wenn die zugehörige Arbeitssitzung beendet ist oder als vergessenes
   Ausstempeln gilt. Solange die Sitzung läuft, bleibt die Pause unangetastet.
 - **Keine Pause erfasst:** Überschreitet die Arbeitszeit die Pausenschwelle des
-  Regelprofils (§4 ArbZG), wird die fehlende Pausenzeit abgezogen — **gleitend**:
+  Regelprofils (§4 ArbZG), wird die fehlende Pausenzeit abgezogen, **gleitend**:
   höchstens so viel, wie die Schwelle überschritten ist. Nach §2 Abs. 1 ArbZG
   ist Arbeitszeit die Zeit *ohne* Pausen; ein Abzug, der den Tag unter die
   Schwelle drückt, ab der die Pause geschuldet ist, hätte in §4 keine Grundlage.
   Beispiele: 6:05 h → 6:00 h, ab 6:30 h volle 30 Minuten; 9:40 h → 9:00 h, ab
   9:45 h volle 45 Minuten. Der Abzug wird je **Schicht** ermittelt, damit auch
   eine über Mitternacht laufende Schicht erfasst wird. Ein automatischer Abzug
-  beweist nicht, dass eine Pause genommen wurde (BAG 12.02.2025 – 5 AZR 51/24),
+  beweist nicht, dass eine Pause genommen wurde (BAG 12.02.2025, 5 AZR 51/24),
   und nimmt deshalb nicht mehr, als §4 trägt.
 - **Ausdrücklich ohne Pause:** Ist für eine Schicht bestätigt, dass ohne Pause
   gearbeitet wurde (genehmigte Korrektur mit der Angabe „keine Pause gemacht“
@@ -99,9 +99,9 @@ Pausenautomatik ist damit eine Absicherung gegen zu hohe Zeitgutschriften, **kei
 Ersatz für die nach §16(2) ArbZG geforderte Aufzeichnung der tatsächlichen Zeiten**.
 Sie ist abschaltbar; ohne sie wird ausschließlich erfasste Pausenzeit abgezogen.
 
-Einstellungen, die bestimmen, wie Zeiten **bewertet** werden — Pausenautomatik,
-Regelprofil, Jugend-Regelprofil und die Ausnahme einzelner Konten vom
-Pausenabzug —, sind **ab einem Datum wirksam** („gilt ab“). Eine Änderung wirkt
+Einstellungen, die bestimmen, wie Zeiten **bewertet** werden, Pausenautomatik,
+Regelprofil, Jugendregelprofil und die Ausnahme einzelner Konten vom
+Pausenabzug, sind **ab einem Datum wirksam** („gilt ab“). Eine Änderung wirkt
 ab dem gewählten Tag; frühere Tage behalten die Regeln, mit denen sie bewertet
 wurden, sodass ausgewertete und abgerechnete Monate sich nicht nachträglich
 verändern. Eine noch nicht wirksame Änderung kann zurückgenommen werden. Jede
@@ -120,7 +120,7 @@ protokolliert.
 
 ## 4. Unveränderbarkeit und Korrekturen (Revisionssicherheit)
 
-- Ein erfasster Zeitwert wird **nie überschrieben** — weder von Beschäftigten noch
+- Ein erfasster Zeitwert wird **nie überschrieben**, weder von Beschäftigten noch
   von der Administration.
 - Eine Korrektur erzeugt eine **neue Version**, die auf das Original verweist; das
   Original wird als „ersetzt" markiert, aber nicht gelöscht.
@@ -129,7 +129,7 @@ protokolliert.
   konfigurierbar (Voreinstellung: Genehmigung erforderlich).
 - Beschäftigte beantragen Korrekturen immer als **Arbeitszeit** (Beginn und
   Ende); eine Pause wird nicht als eigener Zeitraum „gebucht“. Sie müssen
-  zwingend angeben, **ob in dieser Zeit eine Pause gemacht wurde** — und wenn
+  zwingend angeben, **ob in dieser Zeit eine Pause gemacht wurde**, und wenn
   ja, wann. Eine korrigierte Schicht ohne Aussage zur Pause wäre kein
   vollständiger Nachweis: die Prüfung nach §4 ArbZG würde das Fehlen sonst als
   „keine Pause" auslegen, ohne dass das jemand erklärt hat. Die Angabe wird am
@@ -146,22 +146,22 @@ protokolliert.
   Person und unabhängig von der Rückwirkungssperre, die für Beschäftigte gilt. Das
   ist der Weg für Werte, die nachweislich falsch erfasst wurden und die sonst
   niemand mehr berichtigen könnte (z. B. ein durch vergessenes Ausstempeln über
-  Mitternacht laufender Eintrag oder ein fehlerhafter Sammel-Nachtrag). Die
+  Mitternacht laufender Eintrag oder ein fehlerhafter Sammelnachtrag). Die
   Unveränderbarkeit bleibt dabei vollständig gewahrt: auch dieser Eingriff
   überschreibt nichts, sondern erzeugt eine neue Version, verlangt zwingend eine
   Begründung und wird protokolliert.
 - Die Administration kann einen Eintrag zusätzlich **aus der Wertung nehmen**
   („Entfernen"). Das ist kein Löschen: die Zeile wird wie bei einer Korrektur als
   *ersetzt* markiert, zählt nicht mehr in Nachweisen und Auswertungen, bleibt aber
-  im Rohdaten-Export mit Versionen und im Protokoll dauerhaft sichtbar. Der Weg ist notwendig für
-  **Doppelerfassungen** — dieselbe Schicht mehrfach angelegt —, denn solange
+  im Rohdatenexport mit Versionen und im Protokoll dauerhaft sichtbar. Der Weg ist notwendig für
+  **Doppelerfassungen**, dieselbe Schicht mehrfach angelegt, denn solange
   mehrere Einträge dieselbe Zeit abdecken, lässt sich keiner von ihnen korrigieren,
   ohne dass die Zeit doppelt gewertet würde. Auch hier gilt Begründungspflicht.
 - Unter „Einzelne Zeiten korrigieren" zeigt der **Verlauf** eines korrigierten
   Eintrags alle früheren Fassungen mit Zeiten, ursprünglichen Stempelungen
   (Erfassungsweg, ggf. Gerätetyp) sowie Zeitpunkt, Person und Grund der Änderung.
 - Jede Erstellung/Korrektur/Entscheidung wird mit **Akteur, Zeitpunkt, Alt-Wert,
-  Neu-Wert und Pflicht-Begründung** in einem **append-only-Protokoll** festgehalten.
+  Neu-Wert und Pflichtbegründung** in einem **append-only-Protokoll** festgehalten.
   Das Protokoll kennt keine Änderungsfunktion; gelöscht werden Einträge nur nach
   Ablauf der Aufbewahrungsfrist (Abschnitt 8), und auch das wird protokolliert.
 
@@ -219,7 +219,7 @@ bescheinigung vermerkt ist („AU liegt vor“, ein Klick), werden die
 überschneidenden Urlaubstage automatisch gutgeschrieben; ohne AU nicht.
 
 **Nachträgliche Anträge.** Urlaub und andere Abwesenheiten für vergangene Tage
-können mit Pflicht-Begründung beantragt werden; sie sind als „nachträglich“
+können mit Pflichtbegründung beantragt werden; sie sind als „nachträglich“
 gekennzeichnet und werden wie jeder Antrag genehmigt oder abgelehnt. Urlaub
 wird regelmäßig im Voraus erteilt; ob ein zurückliegender Tag nachträglich als
 Urlaub gelten soll, ist eine Entscheidung der Administration. Übersteigt ein
@@ -233,7 +233,7 @@ Arbeitszeitmodells im Jahr anteilig je Zeitraum (BAG 9 AZR 53/14). Gesetzlicher
 Mindesturlaub (§3 BUrlG), Zusatzurlaub bei Schwerbehinderung (§208 SGB IX),
 Jugendliche (§19 JArbSchG) und Zwölftelung bei Ein- und Austritt (§5 BUrlG)
 werden berücksichtigt. Alles, was ein einzelnes Jahr darüber hinaus verändert,
-ist eine **Buchung** für dieses Jahr mit Pflicht-Begründung: Übertrag aus dem
+ist eine **Buchung** für dieses Jahr mit Pflichtbegründung: Übertrag aus dem
 Vorjahr, zusätzliche Tage (z. B. Kulanz), Kürzung (z. B. Elternzeit, §17 BEEG),
 Abgeltung bei Austritt (§7 Abs. 4 BUrlG), Verfall und Korrektur. Buchungen
 werden nicht geändert oder gelöscht, sondern durch eine Gegenbuchung storniert.
@@ -245,7 +245,7 @@ erzeugt dafür je Person und Jahr ein **Hinweisschreiben (PDF)** mit den offenen
 Tagen und dem Stichtag und vermerkt, wann es erteilt wurde. Der
 **Jahresabschluss** (ab dem 1. Januar, unter Abwesenheiten) friert den
 Anspruch des Vorjahres ein und bucht den Rest als Übertrag; verfallen lässt
-er nichts. Ein Verfall wird nach dem Stichtag je Person gebucht — und nur
+er nichts. Ein Verfall wird nach dem Stichtag je Person gebucht, und nur
 dort, wo der Hinweis dokumentiert ist. Ein erneuter Jahresabschluss ersetzt den
 zuvor gebuchten Übertrag per Gegenbuchung.
 
@@ -255,7 +255,7 @@ beantragt und genehmigt werden; nur Urlaub belastet das Urlaubskonto:
 | Art | Wirkung im Zeitkonto |
 |---|---|
 | Sonderurlaub (§616 BGB), Fortbildung, Dienstreise, Bildungsurlaub (z. B. AWbG NRW), Ehrenamt / Behörde | Gutschrift wie Urlaub (Sollzeit wird ausgeglichen) |
-| Freizeitausgleich | keine Gutschrift — das Tagessoll wird aus dem Überstundensaldo genommen |
+| Freizeitausgleich | keine Gutschrift, das Tagessoll wird aus dem Überstundensaldo genommen |
 | unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“ (§ 45 SGB V), Pflege (§2 PflegeZG) | die Sollzeit entfällt anteilig (wie an einem Feiertag); keine Gutschrift, keine Minusstunden |
 
 Sonderurlaub, Ehrenamt / Behörde und Fortbildung können auch **stundenweise**
@@ -270,7 +270,7 @@ Höchstzahl wird nicht erzwungen.
 
 ### 6.1 Bewertung im Zeitkonto
 
-Ein **Feiertag senkt** die Sollzeit — an ihm ist keine Arbeit geschuldet.
+Ein **Feiertag senkt** die Sollzeit: An ihm ist keine Arbeit geschuldet.
 Genehmigter Urlaub und erfasste Krankheit (und die übrigen bezahlten Arten, siehe
 Tabelle oben) werden dagegen **gutgeschrieben**: Die
 Sollzeit des Tages bleibt bestehen und wird bis zu ihrer Höhe als Abwesenheitszeit
@@ -280,7 +280,7 @@ in Zeitnachweis und Export, und es gilt durchgängig
 
 > **Saldo = Ist + Abwesenheit − Soll**
 
-Ein halber Urlaubstag schreibt das halbe Tagessoll gut — also genau den Anteil, der
+Ein halber Urlaubstag schreibt das halbe Tagessoll gut, also genau den Anteil, der
 auch dem Urlaubskonto belastet wurde. Wurde an einem Abwesenheitstag gearbeitet,
 wird nur die Differenz bis zum Soll ergänzt; darüber hinausgehende Arbeitszeit
 bleibt Mehrarbeit. Nur **genehmigte** Abwesenheiten werden gutgeschrieben; ein
@@ -288,7 +288,7 @@ beantragter, noch nicht genehmigter Urlaub wirkt sich nicht aus.
 
 ### 6.2 Nachträgliche Korrektur durch die Administration
 
-Eine Abwesenheit ist — anders als ein Stempelzeitpunkt — keine Messung, sondern
+Eine Abwesenheit ist, anders als ein Stempelzeitpunkt, keine Messung, sondern
 eine **Entscheidung**. Ändern sich die zugrunde liegenden Tatsachen (ein Urlaub
 wird durch eine Erkrankung verkürzt, ein Zeitraum wurde unter der falschen Art
 erfasst), ist die Entscheidung selbst zu ändern. Die Administration kann daher
@@ -319,13 +319,13 @@ Korrektur an einem alten Tag wirkt sich deshalb sofort aus.
 
 - **Buchungsarten:** Anfangssaldo (z. B. Übertrag aus einem früheren Verfahren),
   Auszahlung und Verfall / Kappung (mindern das Konto stets), Korrektur (mit
-  Vorzeichen). Jede Buchung trägt Datum, Stunden, eine **Pflicht-Begründung**
+  Vorzeichen). Jede Buchung trägt Datum, Stunden, eine **Pflichtbegründung**
   und die buchende Person und wird protokolliert.
 - **Freizeitausgleich** wird nicht gebucht, sondern als Abwesenheit
   „Freizeitausgleich“ erfasst: Der Tag schreibt nichts gut, seine Sollzeit
   mindert das Konto von selbst.
 - **Unveränderbarkeit:** Buchungen werden weder geändert noch gelöscht. Eine
-  falsche Buchung wird **storniert** — durch eine Gegenbuchung mit dem Datum des
+  falsche Buchung wird **storniert**, durch eine Gegenbuchung mit dem Datum des
   Stornos, die auf die ursprüngliche verweist. Bereits ausgewertete Monate
   bleiben so unverändert.
 - **Grenzen:** Unter Einstellungen lassen sich eine Ober- und eine Untergrenze
@@ -361,13 +361,13 @@ Stempelereignissen, Korrekturanträge, Abwesenheiten, Urlaubskonten der Jahre vo
 dem Stichtag (Jahresabschlüsse, Buchungen, Hinweisschreiben) und
 Protokolleinträge. Deaktivierte Konten mit Austrittsdatum vor dem Stichtag
 werden anonymisiert. Lohnrelevante Unterlagen haben eigene, längere Fristen
-(Lohnkonto 6 Jahre, §41 EStG; Buchungsbelege 8 Jahre, §147 AO seit 2025) —
+(Lohnkonto 6 Jahre, §41 EStG; Buchungsbelege 8 Jahre, §147 AO seit 2025),
 maßgeblich sind die Exporte in der Lohnbuchhaltung. Unabhängig davon wird der Gerätetyp von Stempelungen nach
 einer eigenen, kürzeren Frist entfernt (Einstellungen → Stempeln,
 Voreinstellung 3 Monate); Zeitpunkt und Erfassungsweg bleiben. Arbeitszeitmodelle, Feiertage und die datierten Fassungen der Einstellungen bleiben. Der Vorgang wird
 mit Stichtag und Anzahl je Art protokolliert, ohne Inhalte. In älteren
 Sicherungen bleiben gelöschte Daten bis zu deren Rotation erhalten. Datensparsamkeit (keine Biometrie, kein Standort,
-keine Gerätekennung), HTTPS, argon2id-Hashing, Login-Sperre, Sicherheits-Header.
+keine Gerätekennung), HTTPS, argon2id-Hashing, Loginsperre, Sicherheits-Header.
 
 Konten mit Verwaltungsrechten brauchen eine Zwei-Faktor-Anmeldung (Code aus
 einer Authenticator-App, TOTP nach RFC 6238); bis sie eingerichtet ist, wirkt

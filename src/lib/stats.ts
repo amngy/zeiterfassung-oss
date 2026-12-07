@@ -1,7 +1,7 @@
 // Statistics aggregation for the admin dashboard. Every figure comes from
-// getPeriodReport — the same calculation each employee sees on their own
+// getPeriodReport, the same calculation each employee sees on their own
 // timesheet and the payroll exports use (Pausenautomatik, exemptions,
-// date-effective rules, shift-based checks) — so the numbers cannot diverge.
+// date-effective rules, shift-based checks), so the numbers cannot diverge.
 
 import { prisma } from "@/lib/db";
 import { getPeriodReport, getPeriodSummary } from "@/lib/timesheet";

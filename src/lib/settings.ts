@@ -10,7 +10,7 @@ import type { OvertimeLimits } from "@/lib/time/overtime";
 type Db = PrismaClient | Prisma.TransactionClient;
 
 /**
- * Configurable working-time rule profile — the thresholds the checks and the
+ * Configurable working-time rule profile, the thresholds the checks and the
  * Pausenautomatik use. Date-effective (see SettingVersion): a change applies
  * from the day it is given for, and earlier days keep their rules.
  */
@@ -29,16 +29,14 @@ export interface MinorRuleProfile extends RuleProfile {
 }
 
 /**
- * Pausenautomatik — what the system books when the record contains no usable
- * break. Without it, two everyday mistakes silently inflate paid time: a break
- * started and never ended (it cannot be measured, so it used to be dropped) and
- * a day worked straight through with no break booked at all.
+ * Pausenautomatik: what the system books when the record contains no usable
+ * break. Without it two everyday mistakes inflate paid time: a break started
+ * and never ended, and a day worked straight through with no break booked.
  *
  * The recorded punches are never rewritten. The break is applied when the
- * timesheet is calculated, reported as its own figure, and raises a hint asking
- * for the real time to be entered — §16(2) ArbZG wants the ACTUAL times on file,
- * so this is a stop-gap that keeps the payroll figure honest, not a substitute
- * for a correction.
+ * timesheet is calculated, reported as its own figure, and raises a hint to
+ * enter the real time. §16(2) ArbZG wants the ACTUAL times on file, so this is
+ * a stop-gap, not a substitute for a correction.
  */
 export interface BreakPolicy {
   /** Master switch. Off → only recorded break time is ever deducted. */
@@ -59,8 +57,8 @@ export interface BreakPolicy {
 /**
  * What is recorded about HOW a punch arrived. The channel (browser, terminal,
  * NFC, QR) is always kept. The coarse device type of the employee's own device
- * ("iPhone · Safari") is a technical facility suited to monitoring behaviour —
- * §87(1) Nr. 6 BetrVG co-determination and an Art. 13 notice come first — so it
+ * ("iPhone · Safari") is a technical facility suited to monitoring behaviour,
+ * §87(1) Nr. 6 BetrVG co-determination and an Art. 13 notice come first, so it
  * is off until the operator switches it on (privacy by default, Art. 25(2)).
  */
 export interface PunchPolicy {
@@ -129,7 +127,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     // worked time and the overtime balance, which is the more harmful default of
     // the two. `fixedMinutes: 30` matches the §4 first tier, so out of the box
     // the automatic deduction IS the statutory minimum (30 min above 6 h, 45 min
-    // above 9 h) — raise it if the company books a longer standard lunch.
+    // above 9 h), raise it if the company books a longer standard lunch.
     enabled: true,
     fixedMinutes: 30,
     unfinishedBreakMinutes: 30,

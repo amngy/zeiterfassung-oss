@@ -1,7 +1,7 @@
 // Version history of a time entry (#33). A correction never overwrites: it
 // marks the row SUPERSEDED and creates a new ACTIVE row whose `supersedesId`
 // points back. Walking that chain from the ACTIVE row yields every earlier
-// version — with its original punches, which the new row (not punched) lacks.
+// version, with its original punches, which the new row (not punched) lacks.
 
 export type PunchEdge = "Beginn" | "Ende";
 
@@ -16,7 +16,7 @@ export interface VersionRow {
   punches: { edge: PunchEdge; via: string }[];
 }
 
-/** The change that created a version — read from the audit log. */
+/** The change that created a version, read from the audit log. */
 export interface VersionChange {
   /** Display name, null when unknown (e.g. the account was deleted). */
   actor: string | null;

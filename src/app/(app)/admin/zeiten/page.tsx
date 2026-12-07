@@ -38,7 +38,7 @@ import { getMonthClosing } from "@/lib/month-closing";
 
 export const metadata: Metadata = { title: "Alle Zeiten" };
 
-/** Berlin wall-clock "YYYY-MM-DDTHH:mm" — the format <input datetime-local> wants. */
+/** Berlin wall-clock "YYYY-MM-DDTHH:mm", the format <input datetime-local> wants. */
 function berlinLocal(instant: Date): string {
   return formatInTimeZone(instant, BUSINESS_TZ, "yyyy-MM-dd'T'HH:mm");
 }
@@ -95,7 +95,7 @@ async function loadEditableEntries(
       endClock: r.end ? formatClock(r.end) : "offen",
       crossesMidnight: r.end !== null && berlinDayKey(r.end) !== startKey,
       // Clock times are rendered as HH:mm, so the whole first minute of a Berlin
-      // day reads as "00:00" — flag the same window the display collapses.
+      // day reads as "00:00", flag the same window the display collapses.
       startsAtMidnight: r.start.getTime() - berlinDayRange(startKey).start.getTime() < 60_000,
       note: r.note,
       source: r.source,
@@ -257,7 +257,7 @@ export default async function AdminTimesheetsPage({
             <div className="flex items-start gap-2 rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger">
               <Badge tone="danger">offen</Badge>
               <span>
-                In diesem Monat gibt es einen offenen oder über 16 Stunden langen Eintrag (vermutlich vergessenes Ausstempeln) —
+                In diesem Monat gibt es einen offenen oder über 16 Stunden langen Eintrag (vermutlich vergessenes Ausstempeln),
                 bitte über eine Korrektur richtigstellen.
               </span>
             </div>
@@ -284,7 +284,7 @@ export default async function AdminTimesheetsPage({
             <CardHeader>
               <div className="flex items-center gap-2">
                 <CardTitle className="text-base">Einzelne Zeiten korrigieren</CardTitle>
-                <InfoHint>{`Die tatsächlich gespeicherten Stempelungen dieses Monats — nicht die auf den Kalendertag zugeschnittene Tabellenansicht. Hier kann die Verwaltung eine falsch erfasste Zeit direkt richtigstellen, auch rückwirkend und ohne Antrag der betroffenen Person.`}</InfoHint>
+                <InfoHint>{`Die tatsächlich gespeicherten Stempelungen des Monats, nicht die auf Kalendertage zugeschnittene Tabelle. Die Verwaltung kann sie hier direkt korrigieren, auch rückwirkend und ohne Antrag.`}</InfoHint>
               </div>
               <CardDescription>
                 Zeigt jede erfasste Stempelung mit ihrem echten Beginn und Ende. Eine Änderung

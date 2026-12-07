@@ -14,7 +14,7 @@ next-env.d.ts
 # testing
 /coverage
 
-# environment — never commit real secrets
+# environment: never commit real secrets
 .env
 .env.local
 .env.*.local

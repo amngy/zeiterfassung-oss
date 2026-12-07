@@ -32,7 +32,7 @@ function policy(over: Partial<AutoBreakPolicy> = {}): AutoBreakPolicy {
 
 const ON = policy();
 
-describe("autoBreakDeductionMs — how much is booked", () => {
+describe("autoBreakDeductionMs: how much is booked", () => {
   it("books nothing below the first threshold", () => {
     expect(autoBreakDeductionMs(5 * H, 0, ON)).toBe(0);
     expect(autoBreakDeductionMs(6 * H, 0, ON)).toBe(0); // exactly 6h needs none
@@ -46,7 +46,7 @@ describe("autoBreakDeductionMs — how much is booked", () => {
     // 11 h worked stays above 9 h even after the 30-minute tier → 45 applies.
     expect(autoBreakDeductionMs(11 * H, 0, ON)).toBe(45 * MIN);
     // 9:10 falls under 9 h once 30 minutes are out of it, so 30 is what §4 asks
-    // for — deducting 45 here would take a quarter-hour nobody owes.
+    // for, deducting 45 here would take a quarter-hour nobody owes.
     expect(autoBreakDeductionMs(9 * H + 10 * MIN, 0, ON)).toBe(30 * MIN);
   });
 
@@ -77,7 +77,7 @@ describe("a) a break that was started and never ended", () => {
     brk(berlin("2026-06-16", "14:00"), null, "b1"),
   ];
 
-  it("used to vanish entirely — the employee was paid for the lunch", () => {
+  it("used to vanish entirely: the employee was paid for the lunch", () => {
     // Unchanged behaviour without a policy, pinned so the regression is visible.
     const d = summarizeDay("2026-06-16", openBreakDay, anna, { asOf: AFTER });
     expect(d.breakMs).toBe(0);
@@ -105,7 +105,7 @@ describe("a) a break that was started and never ended", () => {
   });
 
   it("is left running while the work session it belongs to is still live", () => {
-    // The employee may simply still be at lunch — cutting the break short here
+    // The employee may simply still be at lunch, cutting the break short here
     // would start crediting them work time while they are away.
     const now = berlin("2026-06-16", "14:50");
     const entries = [
@@ -171,7 +171,7 @@ describe("b) no break recorded at all", () => {
   });
 
   it("does not touch a day that is still running", () => {
-    // The break has not been missed yet — it just has not happened.
+    // The break has not been missed yet, it just has not happened.
     const now = berlin("2026-06-16", "15:00");
     const entries = [work(berlin("2026-06-16", "08:00"), null)];
     const d = summarizeDay("2026-06-16", entries, anna, { asOf: now, autoBreak: ON });
@@ -265,7 +265,7 @@ describe("the automatic break is never silent", () => {
   });
 });
 
-describe("sliding deduction — never below the threshold that made the break owed", () => {
+describe("sliding deduction: never below the threshold that made the break owed", () => {
   // §4 ArbZG attaches the break to working time without breaks (§2(1)). Taking
   // 30 min off 6:05 h leaves 5:35 h, which needs no break at all.
   it("takes only what brings the day down to 6 h", () => {

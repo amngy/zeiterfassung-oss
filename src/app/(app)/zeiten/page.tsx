@@ -111,7 +111,7 @@ export default async function ZeitenPage({
   const href = (v: TimesheetView, d: string) => `/zeiten?view=${v}&d=${d}`;
 
   // WORK entries on the viewed day that the employee can correct, each with the
-  // break recorded inside it. Breaks are not offered as entries of their own —
+  // break recorded inside it. Breaks are not offered as entries of their own,
   // they are stated with the work time. Full (un-clipped) bounds, so a
   // cross-midnight shift prefills its true span.
   const dayForForm = view === "day" ? sheet.period.days[0] : undefined;
@@ -278,7 +278,7 @@ export default async function ZeitenPage({
 
 /**
  * A plausible end for a forgotten clock-out: 17:00 on the day the entry started,
- * or start + 1 min if the entry began later than that. Never "now" — a punch left
+ * or start + 1 min if the entry began later than that. Never "now", a punch left
  * open over a weekend would otherwise suggest booking 60+ hours of work.
  */
 function suggestEnd(start: Date): string {

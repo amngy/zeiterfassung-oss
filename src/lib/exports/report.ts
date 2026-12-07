@@ -57,7 +57,7 @@ export interface ReportTotals {
   balanceMs: number;
   /**
    * The running balance as of today (worked − expected counting only days up to
-   * today). Only set when the period actually contains today — for a closed past
+   * today). Only set when the period actually contains today, for a closed past
    * month it is identical to `balanceMs` and is therefore reported as null, so
    * "Saldo" never silently means two different things.
    */
@@ -86,7 +86,7 @@ export interface MonthlyReport {
 }
 
 /** Marker put in a day's note column when that day has a forgotten clock-out. */
-export const OPEN_ENTRY_NOTE = "offener oder über 16 h langer Eintrag — nicht gezählt";
+export const OPEN_ENTRY_NOTE = "offener oder über 16 h langer Eintrag, nicht gezählt";
 
 /** Marker for a day whose break was (partly) booked by the Pausenautomatik. */
 export const AUTO_BREAK_NOTE = "Pause automatisch angesetzt";
@@ -94,18 +94,18 @@ export const AUTO_BREAK_NOTE = "Pause automatisch angesetzt";
 /**
  * Document-level note whenever the month contains an automatically booked break.
  * A payroll figure that includes time nobody clocked has to say so on the
- * document itself — the reader cannot be expected to infer it from a column.
+ * document itself, the reader cannot be expected to infer it from a column.
  */
 export const AUTO_BREAK_WARNING =
   "Hinweis: In diesem Monat wurde an mindestens einem Tag eine Pause automatisch " +
   "angesetzt, weil keine (oder eine nie beendete) Pause erfasst war. Die betroffenen Tage " +
-  "sind in der Spalte „Hinweis“ markiert. Die Pausenautomatik ersetzt keine Korrektur — " +
+  "sind in der Spalte „Hinweis“ markiert. Die Pausenautomatik ersetzt keine Korrektur; " +
   "bitte die tatsächliche Pausenzeit nachtragen und den Nachweis neu erzeugen.";
 
 /** Document-level warning shown when any day in the period is affected. */
 export const OPEN_ENTRY_WARNING =
   "Achtung: In diesem Monat gibt es mindestens einen offenen oder über 16 Stunden langen Eintrag (vermutlich vergessenes " +
-  "Ausstempeln). Die Arbeitszeit der betroffenen Tage ist NICHT in Ist und Saldo enthalten — " +
+  "Ausstempeln). Die Arbeitszeit der betroffenen Tage ist NICHT in Ist und Saldo enthalten; " +
   "bitte über eine Korrektur richtigstellen und den Nachweis neu erzeugen.";
 
 /**
@@ -384,7 +384,7 @@ export async function loadRawEntries(
   opts: { userId?: string; includeSuperseded?: boolean } = {},
 ): Promise<RawEntryRow[]> {
   // TimeEntry.start is an absolute instant while the business day is Europe/Berlin,
-  // so the window must be the Berlin day range — exactly like getTimesheet does.
+  // so the window must be the Berlin day range, exactly like getTimesheet does.
   // A UTC window would drop the month's own first 1–2 hours and pull in the next
   // month's, making this file disagree with the monthly CSV/PDF of the same month.
   const start = berlinDayRange(fromKey).start;

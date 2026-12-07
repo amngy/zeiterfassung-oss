@@ -63,13 +63,11 @@ export const sickRecordSchema = z
 export type SickRecordInput = z.infer<typeof sickRecordSchema>;
 
 /**
- * Admin corrects an absence that is already on file — Nicole's case: a holiday
- * booked to 06.08. has to end on 30.07. because she fell ill, and the illness
- * goes on the record separately.
+ * Admin corrects an absence that is already on file, e.g. a holiday booked to
+ * 06.08. has to end on 30.07. because the person fell ill.
  *
- * The reason is REQUIRED. Changing a record after the fact is exactly the kind
- * of edit that has to be able to explain itself later, and the appended audit
- * entry is only as useful as the sentence written here.
+ * The reason is REQUIRED: the audit entry is only as useful as the sentence
+ * written here.
  */
 export const absenceCorrectionSchema = z
   .object({

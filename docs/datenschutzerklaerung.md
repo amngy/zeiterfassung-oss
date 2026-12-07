@@ -1,6 +1,6 @@
-# Datenschutzerklärung — Zeiterfassung
+# Datenschutzerklärung: Zeiterfassung
 
-> **ENTWURF – rechtlich prüfen lassen.** Dieses Dokument ist eine technische
+> **ENTWURF: rechtlich prüfen lassen.** Dieses Dokument ist eine technische
 > Vorlage und ersetzt keine Rechtsberatung. Bitte vor Verwendung durch eine
 > fachkundige Stelle (Datenschutzbeauftragte:r, Fachanwält:in) prüfen und an die
 > tatsächlichen Verhältnisse des Betriebs anpassen. Platzhalter in `[eckigen
@@ -21,17 +21,17 @@ verarbeitet werden insbesondere:
   Bundesland (für Feiertage), Beschäftigungsmerkmale (z. B. Minijob, leitende
   Funktion), ggf. Geburtsdatum (zur Anwendung des Jugendarbeitsschutzes) und
   Status der Schwerbehinderung (für den gesetzlichen Zusatzurlaub). [Nur falls
-  genutzt:] eine PIN zum Stempeln am Terminal — nur als nicht umkehrbarer Hash
+  genutzt:] eine PIN zum Stempeln am Terminal, nur als nicht umkehrbarer Hash
   gespeichert.
 - Arbeitszeitdaten: Beginn, Ende und Dauer von Arbeits- und Pausenzeiten,
   Korrekturen und deren Begründungen; [Nur falls genutzt:] Buchungen im
   Arbeitszeitkonto (z. B. Auszahlung oder Verfall von Stunden) mit Begründung; je Stempelung der Erfassungsweg
   (z. B. Browser, QR-Code oder PIN am Terminal, dann mit der Bezeichnung des
   Terminals, z. B. „Eingang“). [Nur falls aktiviert:] zusätzlich der grob erkannte
-  Gerätetyp (z. B. „iPhone · Safari“) — ohne eindeutige Gerätekennung und ohne
+  Gerätetyp (z. B. „iPhone · Safari“), ohne eindeutige Gerätekennung und ohne
   Standort.
 - Abwesenheiten: Urlaub und Krankheitszeiten (inkl. Vorliegen einer AU-
-  Bescheinigung als Ja/Nein-Kennzeichen — **keine Diagnosedaten**) sowie
+  Bescheinigung als Ja/Nein-Kennzeichen, **keine Diagnosedaten**) sowie
   Sonderurlaub, Fortbildung, Dienstreise, Bildungsurlaub, Ehrenamt / Behörde,
   Freizeitausgleich, unbezahlter Urlaub, Elternzeit, Mutterschutz, „Kind krank“
   (§ 45 SGB V) und Pflege (PflegeZG), jeweils nur Art und
@@ -40,17 +40,17 @@ verarbeitet werden insbesondere:
 
 Es findet **keine** biometrische Erfassung, **keine** Standortverfolgung und
 **keine** Leistungsbewertung statt. [Nur falls aktiviert:] Der Gerätetyp dient
-ausschließlich der Plausibilitätsprüfung einzelner Stempelungen — etwa ob ein
-Arbeitsende am Arbeitsplatz oder auf einem Mobilgerät erfasst wurde — und wird
+ausschließlich der Plausibilitätsprüfung einzelner Stempelungen, etwa ob ein
+Arbeitsende am Arbeitsplatz oder auf einem Mobilgerät erfasst wurde, und wird
 nicht zu Profilen ausgewertet. [Bei Betriebsrat: Grundlage ist die
 Betriebsvereinbarung vom …]
 
 ## 3. Rechtsgrundlagen
 
-- **§ 26 Abs. 1 BDSG** i. V. m. **Art. 6 Abs. 1 lit. b/f DSGVO** — Verarbeitung
+- **§ 26 Abs. 1 BDSG** i. V. m. **Art. 6 Abs. 1 lit. b/f DSGVO**: Verarbeitung
   zur Durchführung des Beschäftigungsverhältnisses bzw. berechtigtes Interesse an
   einer ordnungsgemäßen Arbeitszeiterfassung.
-- **Art. 6 Abs. 1 lit. c DSGVO** — Erfüllung rechtlicher Pflichten
+- **Art. 6 Abs. 1 lit. c DSGVO**: Erfüllung rechtlicher Pflichten
   (Arbeitszeitaufzeichnungspflicht; ArbZG, MiLoG § 17, Nachweis- und
   Aufbewahrungspflichten).
 - Die Verarbeitung beruht **nicht auf Einwilligung**, da diese im

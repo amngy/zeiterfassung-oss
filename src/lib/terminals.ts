@@ -14,7 +14,7 @@ import { writeAudit } from "@/lib/audit";
 // and the browser on the tablet never sees one. A code is accepted for its own
 // window and the two before it (at most 90 s): enough to scan, sign in if needed
 // and confirm, too short for a photo of the code to be worth keeping. It cannot
-// stop a colleague relaying a live photo — like the device type, a QR punch is
+// stop a colleague relaying a live photo, like the device type, a QR punch is
 // an indicator of presence, not proof.
 //
 // Pairing: an admin issues a one-time code (valid 15 min) and opens the pairing
@@ -138,7 +138,7 @@ export async function terminalForCookie(value: string | undefined): Promise<Term
 
 /**
  * Record that the terminal is showing codes; written at most every 5 min.
- * Returns whether it wrote — the caller re-issues the device cookie then.
+ * Returns whether it wrote, the caller re-issues the device cookie then.
  */
 export async function touchTerminal(id: string, at = new Date()): Promise<boolean> {
   const res = await prisma.clockTerminal.updateMany({
@@ -289,7 +289,7 @@ export async function setTerminalActive(terminalId: string, active: boolean, act
     const res = await tx.clockTerminal.updateMany({
       where: { id: terminalId, active: !active },
       // Deactivating also drops the device token and any open pairing code, so
-      // reactivating needs a fresh pairing — a stolen tablet stays locked out.
+      // reactivating needs a fresh pairing, a stolen tablet stays locked out.
       data: active ? { active } : { active, tokenHash: null, pairCodeHash: null, pairExpiresAt: null },
     });
     if (res.count === 0) return;

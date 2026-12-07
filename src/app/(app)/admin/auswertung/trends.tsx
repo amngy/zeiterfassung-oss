@@ -37,7 +37,7 @@ const METRICS: { key: Metric; label: string; description: string }[] = [
     key: "saldo",
     label: "Saldo",
     description:
-      "Ist + Abwesenheit − Soll, aufsummiert ab Beginn des Arbeitszeitkontos bzw. dem ersten erfassten Tag bis heute — steigt bei Mehrarbeit, fällt bei Minusstunden.",
+      "Ist + Abwesenheit − Soll, aufsummiert ab Beginn des Arbeitszeitkontos bzw. dem ersten erfassten Tag bis heute. Steigt bei Mehrarbeit, fällt bei Minusstunden.",
   },
   {
     key: "soll",

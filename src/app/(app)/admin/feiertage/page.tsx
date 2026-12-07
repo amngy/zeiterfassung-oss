@@ -53,8 +53,9 @@ export default async function AdminHolidaysPage({
         <CardHeader>
           <CardTitle className="text-base">Sonderfrei hinzufügen</CardTitle>
           <CardDescription>
-            Firmenfreie Tage wie Rosenmontag, Heiligabend oder Silvester — ganz oder halbtags. Sie senken die
-            Sollzeit und kosten keinen Urlaub; bereits genehmigter Urlaub wird neu gezählt.
+            Firmenfreie Tage wie Rosenmontag, Heiligabend oder Silvester, ganz oder halbtags. Sie
+            senken die Sollzeit und kosten keinen Urlaub; bereits genehmigter Urlaub wird neu
+            gezählt.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -92,7 +93,7 @@ export default async function AdminHolidaysPage({
           </form>
           <HolidaySection
             title={`Sonderfrei / firmenfrei (${giftedRows.length})`}
-            empty="Keine Sonderfrei-Tage."
+            empty="Keine firmenfreien Tage."
             rows={giftedRows}
           />
         </CardContent>

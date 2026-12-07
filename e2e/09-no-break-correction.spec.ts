@@ -5,7 +5,7 @@ import { EMPLOYEE, STATE, berlinDay, germanDay } from "./helpers";
 // The reported bug: a day clocked 08:00–14:30 without a break gets the
 // automatic break deducted; the employee corrects it ("no break taken") and
 // the administration saw a request to book a 6½-hour BREAK. A correction is
-// always working time now, with the break stated inside it — and once approved,
+// always working time now, with the break stated inside it, and once approved,
 // nothing is deducted for that shift (the §4 hint stays).
 
 const DAY_MS = 86_400_000;

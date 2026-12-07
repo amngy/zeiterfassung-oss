@@ -1,4 +1,4 @@
-// Removes the second factor of ONE account (#14) — for when the last admin has
+// Removes the second factor of ONE account (#14), for when the last admin has
 // lost their phone and their recovery codes, so no other admin can reset it in
 // the app (Mitarbeitende → Konto → Zwei-Faktor zurücksetzen).
 //

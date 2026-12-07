@@ -139,8 +139,8 @@ export default async function AdminEmployeeDetailPage({
         <CardHeader>
           <CardTitle className="text-base">Arbeitszeiten</CardTitle>
           <CardDescription>
-            Eine neue Arbeitszeit gilt ab dem gewählten Datum; frühere Zeiträume bleiben unverändert
-            (effektiv-datiert, kein Neuberechnen der Vergangenheit).
+            Eine neue Arbeitszeit gilt ab dem gewählten Datum; frühere Zeiträume bleiben
+            unverändert.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -157,7 +157,7 @@ export default async function AdminEmployeeDetailPage({
                     <th className="px-4 py-2 font-medium">
                       <span className="inline-flex items-center gap-1">
                         Gültig ab
-                        <InfoHint>{`Datum, ab dem die Zeile gilt. 'aktuell' kennzeichnet die eine Zeile, die heute gilt: die jüngste mit 'Gültig ab' heute oder früher. Ältere Zeilen gelten für ihren damaligen Zeitraum weiter; künftig datierte greifen erst ab ihrem Datum.`}</InfoHint>
+                        <InfoHint>{`Datum, ab dem die Zeile gilt. „aktuell“ markiert die Zeile, die heute gilt. Ältere Zeilen gelten für ihren damaligen Zeitraum weiter, künftige erst ab ihrem Datum.`}</InfoHint>
                       </span>
                     </th>
                     <th className="px-4 py-2 font-medium">Verteilung</th>
@@ -239,7 +239,7 @@ export default async function AdminEmployeeDetailPage({
               scaledHint={
                 workingDays > 0 && Math.abs(workingDays - 5) > 0.001
                   ? `= ${de(scaledDays)} Tage bei ${de(workingDays)} Arbeitstagen/Woche (${year})`
-                  : "Vollzeit-Wert laut Vertrag"
+                  : "Vollzeitwert laut Vertrag"
               }
               isSchwerbehindert={user.isSchwerbehindert}
               schwerbehindertFrom={user.schwerbehindertFrom}
@@ -279,7 +279,7 @@ export default async function AdminEmployeeDetailPage({
         <CardHeader>
           <CardTitle className="flex items-center gap-1.5 text-base">
             Arbeitszeitkonto
-            <InfoHint>{`Der tägliche Saldo (Ist + Abwesenheit − Soll) ab Beginn des Kontos, plus Buchungen: Anfangssaldo, Auszahlung, Verfall / Kappung und Korrekturen. Freizeitausgleich wird als Abwesenheit „Freizeitausgleich“ eingetragen und mindert das Konto von selbst. Buchungen werden nie geändert oder gelöscht; ein Fehler wird storniert (Gegenbuchung mit heutigem Datum, frühere Monate bleiben wie ausgewertet). Alles wird protokolliert.`}</InfoHint>
+            <InfoHint>{`Täglicher Saldo (Ist + Abwesenheit − Soll) ab Kontobeginn plus Buchungen: Anfangssaldo, Auszahlung, Verfall / Kappung, Korrekturen. Freizeitausgleich wird als Abwesenheit eingetragen und mindert das Konto von selbst. Buchungen werden nie geändert oder gelöscht, sondern storniert (Gegenbuchung mit heutigem Datum). Alles wird protokolliert.`}</InfoHint>
           </CardTitle>
           <CardDescription>
             {overtime
@@ -344,7 +344,7 @@ export default async function AdminEmployeeDetailPage({
             >
               <FileJson className="h-4 w-4" /> Daten exportieren (Art. 15)
             </Link>
-            <InfoHint>{`Lädt alle zu dieser Person gespeicherten Daten als JSON herunter (DSGVO-Auskunft, Art. 15): Profil, Zeiten, Korrekturen, Abwesenheiten, Urlaubskonto und Protokoll. Ohne Passwort-Hash.`}</InfoHint>
+            <InfoHint>{`Lädt alle Daten der Person als JSON herunter (Auskunft nach Art. 15 DSGVO): Profil, Zeiten, Korrekturen, Abwesenheiten, Urlaubskonto und Protokoll. Das Passwort ist nicht enthalten.`}</InfoHint>
             <Link
               href={`/admin/zeiten?user=${user.id}`}
               className="inline-flex items-center gap-2 rounded-xl border border-teal/30 bg-white px-4 py-2 text-sm font-medium text-teal hover:bg-surface"
@@ -367,9 +367,9 @@ export default async function AdminEmployeeDetailPage({
                 {user.active ? "Konto deaktivieren" : "Konto aktivieren"}
               </button>
             </form>
-            <InfoHint>{`Sperrt die Anmeldung, löscht aber keine Daten. Das letzte aktive Admin-Konto kann nicht deaktiviert werden.`}</InfoHint>
+            <InfoHint>{`Sperrt die Anmeldung, löscht aber keine Daten. Das letzte aktive Adminkonto kann nicht deaktiviert werden.`}</InfoHint>
             <p className="text-xs text-muted">
-              Deaktivieren statt Löschen — Arbeitszeitnachweise unterliegen gesetzlichen
+              Deaktivieren statt Löschen: Arbeitszeitnachweise unterliegen gesetzlichen
               Aufbewahrungsfristen.
             </p>
           </div>
@@ -392,7 +392,7 @@ export default async function AdminEmployeeDetailPage({
                   </button>
                 </form>
               )}
-              <InfoHint>{`Für verlorene Handys ohne Wiederherstellungscodes: entfernt App-Verknüpfung und Codes. Danach genügt das Passwort, bis die Person neu einrichtet — bei Konten mit Verwaltungsrechten wird das sofort nach der Anmeldung verlangt. Das eigene Konto wird unter „Mein Konto“ verwaltet. Wird protokolliert.`}</InfoHint>
+              <InfoHint>{`Für verlorene Handys ohne Wiederherstellungscodes: entfernt die Verknüpfung zur App und die Codes. Danach genügt das Passwort, bis die Person neu einrichtet; Konten mit Verwaltungsrechten müssen das sofort nach der Anmeldung tun. Das eigene Konto wird unter „Mein Konto“ verwaltet. Wird protokolliert.`}</InfoHint>
             </div>
           )}
 
@@ -414,7 +414,7 @@ export default async function AdminEmployeeDetailPage({
                     </button>
                   </form>
                 )}
-                <InfoHint>{`Für Personen ohne Smartphone: Am Stempel-Terminal Namen antippen und die sechsstellige PIN eingeben. Funktioniert nur an Terminals, an denen „Stempeln mit PIN“ eingeschaltet ist (Verwaltung → Terminals). Die PIN wird nur einmal angezeigt; eine neue ersetzt die alte. Nach ${MAX_PIN_FAILURES} falschen Versuchen ist die PIN ${PIN_BLOCK_MINUTES} Minuten gesperrt. Wird protokolliert.`}</InfoHint>
+                <InfoHint>{`Für Personen ohne Smartphone: am Terminal den Namen antippen und die sechsstellige PIN eingeben. Nur an Terminals mit „Stempeln mit PIN“ (Verwaltung → Terminals). Die PIN wird nur einmal angezeigt; eine neue ersetzt die alte. Nach ${MAX_PIN_FAILURES} falschen Versuchen ist sie ${PIN_BLOCK_MINUTES} Minuten gesperrt. Wird protokolliert.`}</InfoHint>
               </div>
               <KioskPinForm userId={user.id} hasPin={user.kioskPinSet} />
             </div>
@@ -424,10 +424,10 @@ export default async function AdminEmployeeDetailPage({
             <div className="rounded-xl border border-danger/20 bg-danger/[0.04] p-4">
               <div className="mb-2 flex items-center gap-2 text-sm font-medium text-danger">
                 <ShieldAlert className="h-4 w-4" /> Anonymisieren (DSGVO Art. 17)
-                <InfoHint>{`Unwiderruflich: überschreibt Name, E-Mail, Geburtsdatum, Bundesland und Schwerbehindertenstatus, löscht Freitext-Notizen aus Zeiten/Abwesenheiten und deaktiviert das Konto. Arbeitszeit-Fakten bleiben erhalten.`}</InfoHint>
+                <InfoHint>{`Unwiderruflich: überschreibt Name, E-Mail, Geburtsdatum, Bundesland und Schwerbehindertenstatus, löscht Notizen aus Zeiten und Abwesenheiten und deaktiviert das Konto. Die Arbeitszeiten bleiben erhalten.`}</InfoHint>
               </div>
               <p className="mb-3 text-xs text-muted">
-                Entfernt personenbezogene Daten unwiderruflich; Arbeitszeit-Fakten bleiben für die
+                Entfernt personenbezogene Daten unwiderruflich; Arbeitszeitdaten bleiben für die
                 gesetzliche Aufbewahrung erhalten. Erst nach Ablauf der Aufbewahrungsfrist anwenden.
                 Zur Bestätigung <strong>ANONYMISIEREN</strong> eingeben.
               </p>

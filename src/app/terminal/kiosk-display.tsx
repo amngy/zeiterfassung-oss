@@ -115,7 +115,7 @@ export function KioskDisplay({
     <main className="flex min-h-screen flex-col bg-teal text-white">
       {signedInWarning && (
         <p className="bg-danger px-6 py-2 text-center text-sm font-medium text-white">
-          Auf diesem Gerät ist noch ein Benutzerkonto angemeldet. Bitte abmelden — das Terminal ist
+          Auf diesem Gerät ist noch ein Benutzerkonto angemeldet. Bitte abmelden, das Terminal ist
           für alle zugänglich.
         </p>
       )}

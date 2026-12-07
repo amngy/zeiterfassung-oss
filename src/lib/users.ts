@@ -3,7 +3,7 @@
 // resetting passwords and (de)activating accounts. Every mutation is written to
 // the append-only audit trail; password values are NEVER logged.
 //
-// Accounts are deactivated, never hard-deleted (retention duties) — see the
+// Accounts are deactivated, never hard-deleted (retention duties), see the
 // DSGVO layer (@/lib/dsgvo) for anonymisation after the retention period.
 
 import { Prisma } from "@/generated/prisma/client";
@@ -406,7 +406,7 @@ export async function setUserActive(args: {
   const { actorId, userId, active } = args;
 
   await prisma.$transaction(async (tx) => {
-    // Read, guard and write all inside one serialised transaction — see
+    // Read, guard and write all inside one serialised transaction, see
     // lockAdminGuard for why the guard is worthless outside it.
     await lockAdminGuard(tx);
 
@@ -490,33 +490,27 @@ export async function changeOwnPassword(args: {
  * Constant key for the transaction-level advisory lock that serialises every
  * operation which can remove an active administrator.
  *
- * Uses the single-bigint form of pg_advisory_xact_lock, which Postgres keeps in
- * a different key space (pg_locks.objsubid = 1) from the two-integer form used
- * for the per-user clock lock in @/lib/clock (objsubid = 2), so the two
- * can never collide. A BigInt literal rather than a number so that the value
- * Prisma binds is unambiguously int8, matching the function's signature.
+ * Single-bigint form of pg_advisory_xact_lock: a different key space from the
+ * two-integer form of the per-user clock lock in @/lib/clock, so the two never
+ * collide. A BigInt literal so Prisma binds it as int8.
  */
 const ADMIN_GUARD_LOCK_KEY = 2026073001n;
 
 /**
  * Take the admin guard lock for the rest of the current transaction.
  *
- * WHY: `assertNotLastAdmin` is a check-then-act guard. Run outside the
- * transaction that follows it (or inside it, but without serialisation) two
- * concurrent admin sessions each COUNT one other active admin, each conclude
- * "there is a spare", and each commit — leaving ZERO active administrators.
- * This is a total production lockout, recoverable only with direct database
- * access, because every path that could restore an admin needs an admin who can
- * still log in. Postgres' default READ COMMITTED isolation does not prevent it,
- * and no unique/partial index can express "at least one row must exist".
+ * WHY: `assertNotLastAdmin` is a check-then-act guard. Without serialisation
+ * two concurrent admin sessions each COUNT one other active admin and each
+ * commit, leaving ZERO active administrators: a production lockout recoverable
+ * only with direct database access. READ COMMITTED does not prevent it, and no
+ * index can express "at least one row must exist".
  *
- * pg_advisory_xact_lock takes a plain mutex on a constant key and releases it at
- * COMMIT or ROLLBACK — no cleanup path to forget. Every transaction that can
- * demote, deactivate or anonymise an administrator must take it BEFORE reading
- * the admin count, and must do the count with the same `tx` client.
+ * pg_advisory_xact_lock takes a mutex on a constant key and releases it at
+ * COMMIT or ROLLBACK. Every transaction that can demote, deactivate or
+ * anonymise an administrator must take it BEFORE reading the admin count, and
+ * must count with the same `tx` client.
  *
- * Exported because src/lib/dsgvo.ts `anonymizeUser` performs the same
- * check-then-act and needs the same lock.
+ * Exported because `anonymizeUser` in src/lib/dsgvo.ts needs the same lock.
  */
 export async function lockAdminGuard(tx: Prisma.TransactionClient): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_GUARD_LOCK_KEY})`;
@@ -526,7 +520,7 @@ export async function lockAdminGuard(tx: Prisma.TransactionClient): Promise<void
  * Guard: there must always remain at least one other ACTIVE admin.
  *
  * Only sound when called with a transaction client whose transaction already
- * holds {@link lockAdminGuard} — otherwise see the race described there.
+ * holds {@link lockAdminGuard}, otherwise see the race described there.
  */
 export async function assertNotLastAdmin(
   tx: Prisma.TransactionClient,

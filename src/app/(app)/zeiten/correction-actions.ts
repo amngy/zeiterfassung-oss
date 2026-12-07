@@ -104,11 +104,9 @@ export async function submitCorrection(
 /**
  * Close a forgotten, still-running entry so the employee is unblocked at once.
  *
- * This is the fix for the reported lockout: without it, a shift that was never
- * clocked out keeps failing every clock-in against the one-open-entry index,
- * the clock card shows no buttons in the ANOMALY state, and the correction form
- * never offered the running entry as a target — the app told people to "please
- * correct it" while offering no way to do so.
+ * A shift that was never clocked out fails every clock-in against the
+ * one-open-entry index, and the clock card shows no buttons in the ANOMALY
+ * state. This action is the way out.
  */
 export async function resolveOpenEntryAction(
   _prev: CorrectionFormState | undefined,

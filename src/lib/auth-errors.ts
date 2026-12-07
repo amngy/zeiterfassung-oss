@@ -15,7 +15,7 @@ export class SecondFactorInvalid extends CredentialsSignin {
   code = "2fa_invalid";
 }
 
-/** Too many wrong codes in a row — the second factor is blocked for a while. */
+/** Too many wrong codes in a row, the second factor is blocked for a while. */
 export class SecondFactorBlocked extends CredentialsSignin {
   code = "2fa_blocked";
 }

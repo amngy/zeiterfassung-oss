@@ -5,9 +5,9 @@
 // looks at the counts first and confirms. The cutoff is recomputed when the
 // purge runs, never taken from the page that showed the counts.
 //
-// WHAT GOES — everything dated before 1 January of the cutoff year
+// WHAT GOES, everything dated before 1 January of the cutoff year
 // (see retentionCutoffYear), for every person, active or not:
-//   TimeEntry          start before the cutoff — with their ClockEvents (and
+//   TimeEntry          start before the cutoff, with their ClockEvents (and
 //                      anything hanging off those) by cascade. A later version
 //                      that superseded a deleted one loses only the link.
 //   CorrectionRequest  created before the cutoff
@@ -20,7 +20,7 @@
 // period (Einstellungen → Stempeln) `ClockEvent.deviceLabel` is cleared; time
 // and channel stay.
 // Accounts: an inactive, not yet anonymised person whose Austrittsdatum lies
-// before the cutoff is anonymised (anonymizeUser) — their records are gone by
+// before the cutoff is anonymised (anonymizeUser), their records are gone by
 // then anyway. Without an Austrittsdatum nobody can tell when the period
 // started, so such accounts are listed but left alone.
 //
@@ -173,7 +173,7 @@ export interface PurgeResult {
   anonymized: number;
 }
 
-/** Rows deleted — cleared device types are counted separately. */
+/** Rows deleted, cleared device types are counted separately. */
 export function totalRecords(c: RetentionCounts): number {
   return c.timeEntries + c.clockEvents + c.corrections + c.absences + c.vacationYears + c.auditEntries;
 }
@@ -220,7 +220,7 @@ export async function purgeExpiredRecords(actorId: string, asOf: Date = new Date
       auditEntries,
       deviceLabels,
     };
-    // Counts and the cutoff only — the deleted content must not survive here.
+    // Counts and the cutoff only, the deleted content must not survive here.
     await writeAudit(tx, {
       actorUserId: actorId,
       action: "retention.purge",

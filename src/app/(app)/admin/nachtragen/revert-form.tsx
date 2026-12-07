@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { revertBatchAction, type BatchState } from "./actions";
 
 /**
- * Undo one batch. The rows are marked SUPERSEDED rather than deleted — a
+ * Undo one batch. The rows are marked SUPERSEDED rather than deleted, a
  * mistaken backfill has to stay visible in the history and in the raw export,
  * it just stops counting toward anyone's hours.
  */

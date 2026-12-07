@@ -1,17 +1,15 @@
 // Turning recorded absence SPANS into the per-day effects the timesheet needs.
 //
-// An Absence is stored as one row per spell ("20.07. – 06.08., Urlaub"), which
-// is the right shape for the leave account but the wrong one for a timesheet:
-// the day calculator asks a question per calendar day. This module does that
-// expansion, and settles the two rules that decide what a day ends up being.
+// An Absence is stored as one row per spell ("20.07. – 06.08., Urlaub"), the
+// right shape for the leave account. The day calculator asks per calendar day,
+// so this module expands spells and settles what a day ends up being.
 //
 // WHY A DAY OFF IS A CREDIT AND NOT A REDUCED SOLL
-// A public holiday lowers the expected hours (see schedule.ts) — nobody owes
-// work on it. Leave and sickness are different: the hours stay owed and are
-// PAID anyway (Entgeltfortzahlung, §11 BUrlG / §3 EFZG). Modelling them as a
-// credit rather than as a hole in the Soll is what keeps the month's Soll equal
-// to the contract, keeps the credit visible as its own figure instead of a
-// silently smaller target, and makes a part-worked sick day come out right.
+// A public holiday lowers the expected hours (see schedule.ts): nobody owes
+// work on it. Leave and sickness differ: the hours stay owed and are PAID
+// anyway (§11 BUrlG / §3 EFZG). A credit keeps the month's Soll equal to the
+// contract, shows the credit as its own figure, and makes a part-worked sick
+// day come out right.
 
 import type { AbsenceEffect, AbsenceKind } from "./types";
 import { absenceRank } from "./absence-kinds";
@@ -33,7 +31,7 @@ export interface AbsenceSpan {
 }
 
 /**
- * The share of a single day a span covers — mirroring exactly what the leave
+ * The share of a single day a span covers, mirroring exactly what the leave
  * account was charged, so a half day credits half the Soll and not a whole one.
  * A one-day spell with either half flag is half a day (never a quarter).
  */
@@ -53,7 +51,7 @@ function fractionForDay(span: AbsenceSpan, dayKey: string): number {
  * Two spells can legitimately cover the same day: §9 BUrlG lets sickness fall
  * inside an approved holiday, and that day is then a SICK day whose holiday is
  * credited back. So sickness wins over leave, and between two spells of the
- * same kind the larger share wins — never the last one read, which would make
+ * same kind the larger share wins, never the last one read, which would make
  * the result depend on row order.
  *
  * `clampFrom`/`clampTo` bound the expansion to the range being displayed, so a

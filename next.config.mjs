@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const isProd = process.env.NODE_ENV === "production";
 
-// Content-Security-Policy. Self-hosted only — no external CDNs/fonts/analytics
+// Content-Security-Policy. Self-hosted only, no external CDNs/fonts/analytics
 // (a DSGVO requirement), so everything is 'self'. Next injects small inline
 // bootstrap scripts and inline styles, hence 'unsafe-inline'; dev/HMR also needs
 // 'unsafe-eval' and a websocket connection. A stricter nonce-based policy can be
