@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireActiveUser } from "@/lib/session";
+import { notifyAbsenceDecision } from "@/lib/notifications";
 import {
   AbsenceError,
   adminCancelAbsence,
@@ -64,7 +66,11 @@ export async function decideAbsenceAction(formData: FormData): Promise<void> {
   const absenceId = String(formData.get("absenceId") ?? "");
   const decision = String(formData.get("decision") ?? "");
   if (!absenceId || (decision !== "approve" && decision !== "reject")) return;
-  await oneClick(() => decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve" }));
+  await oneClick(async () => {
+    await decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve" });
+    // After the response, and only once the decision is committed.
+    after(() => notifyAbsenceDecision(absenceId));
+  });
 }
 
 /** §9 BUrlG credit-back for a sick spell recorded before the one-click AU. */

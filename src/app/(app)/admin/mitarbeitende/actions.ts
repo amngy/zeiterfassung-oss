@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireActiveUser } from "@/lib/session";
 import {
   UserError,
@@ -12,6 +13,9 @@ import {
   resetUserPassword,
 } from "@/lib/users";
 import { anonymizeUser } from "@/lib/dsgvo";
+import { AccountTokenError, sendAccountLink } from "@/lib/account-tokens";
+import { mailEnabled } from "@/lib/mail/config";
+import { notifyLeaveNotice } from "@/lib/notifications";
 import { TwoFactorError, resetTwoFactor } from "@/lib/two-factor";
 import { unlinkSsoAccount } from "@/lib/sso-accounts";
 import { issueKioskPin, KioskPinError, removeKioskPin } from "@/lib/kiosk-pin";
@@ -89,6 +93,9 @@ export async function createUserAction(
     schedule: sched.data,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  // Without mail there is no invitation, so the password stays required.
+  const invite = !parsed.data.password && mailEnabled();
+  if (!parsed.data.password && !invite) return { error: "Bitte ein Passwort angeben." };
 
   let newId: string;
   try {
@@ -98,6 +105,22 @@ export async function createUserAction(
     throw e;
   }
   refresh(newId);
+  if (invite) {
+    // The account exists now; a failed mail is reported, the link can be sent again.
+    const sent = await sendAccountLink({ actorId: admin.id, userId: newId }).catch(
+      (e: unknown) => {
+        if (e instanceof AccountTokenError) return null;
+        throw e;
+      },
+    );
+    if (!sent?.mailed) {
+      redirect(
+        `/admin/mitarbeitende/${newId}?fehler=${encodeURIComponent(
+          "Das Konto wurde angelegt, die Einladung konnte aber nicht gesendet werden. Bitte unten erneut senden.",
+        )}`,
+      );
+    }
+  }
   redirect(`/admin/mitarbeitende/${newId}`);
 }
 
@@ -181,6 +204,24 @@ export async function resetPasswordAction(
   }
   refresh(parsed.data.userId);
   return { ok: true, message: "Passwort zurückgesetzt." };
+}
+
+/** Mail the person an invitation (no password yet) or a password reset link. */
+export async function sendAccountLinkAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) return { error: "Konto nicht gefunden." };
+  try {
+    const sent = await sendAccountLink({ actorId: admin.id, userId });
+    if (!sent.mailed) return { error: "Die E-Mail konnte nicht gesendet werden. Bitte die Mail-Einstellungen prüfen." };
+    return {
+      ok: true,
+      message: sent.kind === "INVITE" ? "Einladung gesendet." : "Link zum Zurücksetzen gesendet.",
+    };
+  } catch (e) {
+    if (e instanceof AccountTokenError) return { error: e.message };
+    throw e;
+  }
 }
 
 /** Activate / deactivate (form posts the desired target state). */
@@ -430,5 +471,13 @@ export async function recordLeaveReminderAction(_prev: FormState, formData: Form
   const admin = await requireAdmin();
   const userId = String(formData.get("userId") ?? "");
   const year = Number(formData.get("year"));
-  return leaveAction(userId, () => recordLeaveReminder({ userId, year, actorId: admin.id }), "Hinweis vermerkt.");
+  return leaveAction(
+    userId,
+    async () => {
+      await recordLeaveReminder({ userId, year, actorId: admin.id });
+      // The letter goes out after the response, from the notice just recorded.
+      after(() => notifyLeaveNotice(userId, year));
+    },
+    mailEnabled() ? "Hinweis vermerkt. Das Schreiben wird per E-Mail gesendet." : "Hinweis vermerkt.",
+  );
 }

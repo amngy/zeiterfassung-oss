@@ -3,6 +3,7 @@ import { ShieldCheck, Clock3, CalendarDays } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BRAND } from "@/config/brand";
 import { safeInternalPath } from "@/lib/safe-redirect";
+import { mailEnabled } from "@/lib/mail/config";
 import { LoginForm } from "./login-form";
 import { SsoButtons } from "./sso-buttons";
 
@@ -95,6 +96,14 @@ export default async function LoginPage({
           <SsoButtons next={next} />
 
           <LoginForm next={next} />
+
+          {mailEnabled() && (
+            <p className="mt-4 text-center text-sm">
+              <a href="/passwort-vergessen" className="text-teal underline underline-offset-2">
+                Passwort vergessen?
+              </a>
+            </p>
+          )}
 
           <p className="mt-6 text-center text-xs text-muted">
             Probleme bei der Anmeldung? Bitte wenden Sie sich an Ihre

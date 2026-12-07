@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireActiveUser } from "@/lib/session";
 import { decideCorrection, CorrectionError } from "@/lib/corrections";
+import { notifyCorrectionDecision } from "@/lib/notifications";
 import { markRemoteReviewed, PunchReviewError } from "@/lib/punch-review";
 
 export interface DecisionState {
@@ -37,6 +39,7 @@ export async function decideCorrectionAction(
     throw e;
   }
 
+  after(() => notifyCorrectionDecision(correctionId));
   revalidatePath("/admin/korrekturen");
   revalidatePath("/zeiten");
   revalidatePath("/dashboard");

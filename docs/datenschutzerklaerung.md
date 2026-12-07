@@ -45,6 +45,12 @@ verarbeitet werden insbesondere:
   „Urlaub“], ohne Art, Notiz, AU-Vermerk und Stunden. Dafür werden geheime
   Zugangs-Token nur als nicht umkehrbarer Hash gespeichert, mit Zeitpunkt der
   Anlage und letzten Nutzung.
+- [Falls E-Mail-Versand eingerichtet ist:] E-Mail-Benachrichtigungen an Ihre
+  dienstliche Adresse: Link zum Festlegen oder Zurücksetzen des Passworts (nur als
+  nicht umkehrbarer Hash gespeichert, einmal verwendbar, 60 Minuten bzw. 7 Tage
+  gültig), Entscheidung über Urlaubs- und Korrekturanträge (mit Zeitraum und ggf.
+  Anmerkung der Verwaltung) und das Hinweisschreiben zum Resturlaub als PDF.
+  Angaben zu Krankheit werden nie per E-Mail versendet.
 - Protokolldaten zu Änderungen (Wer, Wann, Was, Alt→Neu, Grund).
 
 Es findet **keine** biometrische Erfassung, **keine** Standortverfolgung und
@@ -75,7 +81,10 @@ zur Lohnabrechnung erforderlich. Wer das Kalender-Abo einrichtet, ruft den Kalen
 über den eigenen Kalenderdienst (z. B. Microsoft, Google) ab; dieser speichert ihn
 dort. Er enthält nur Name, Zeitraum und „abwesend“ [Team-Kalender für Beschäftigte
 nur, wenn eingeschaltet; sonst nur eigene Abwesenheiten, für die Verwaltung das
-Team]. Gesundheitsbezogene Arten sind darin nicht erkennbar. **Es werden keine Drittdienste für Analyse,
+Team]. Gesundheitsbezogene Arten sind darin nicht erkennbar. [Falls E-Mail-Versand
+eingerichtet ist:] E-Mails werden über den SMTP-Dienst [Anbieter, Sitz, Auftragsverarbeitungsvertrag
+nach Art. 28 DSGVO] versendet, der dabei Adresse, Betreff und Inhalt der Nachricht
+verarbeitet. **Es werden keine Drittdienste für Analyse,
 Tracking oder externe Schriftarten/CDNs eingebunden.**
 
 [Nur falls Single Sign-on eingerichtet:] Die Anmeldung erfolgt über den

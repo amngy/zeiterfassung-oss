@@ -189,6 +189,7 @@ model User {
   monthClosings    MonthClosing[]
   accessTokens     AccessToken[]
   ssoAccounts      Account[]
+  accountTokens    AccountToken[]
 
   @@index([active])
 }
@@ -699,4 +700,40 @@ model Account {
   @@unique([provider, subject])
   @@unique([userId, provider])
   @@index([userId])
+}
+
+// What an AccountToken is for. PASSWORD_RESET: the person asked for a new
+// password (or an administrator sent the link). INVITE: first password of an
+// account that was created without one.
+enum AccountTokenKind {
+  PASSWORD_RESET
+  INVITE
+}
+
+// A single-use link sent by e-mail that lets its holder set a password. Only
+// the SHA-256 of the token is stored; the row is deleted when the link is used
+// and expires on its own (`expiresAt`). Kept apart from AccessToken, which is
+// long-lived and never expires. See src/lib/account-tokens.ts.
+model AccountToken {
+  id        String           @id @default(cuid())
+  userId    String
+  kind      AccountTokenKind
+  tokenHash String           @unique
+  expiresAt DateTime
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+// Source-keyed (IP) counter for "Passwort vergessen" requests, so one source
+// cannot make the server send mail in bulk. Written via raw SQL in
+// src/lib/account-tokens.ts; modelled here so `prisma migrate dev` sees no drift.
+model ResetRequestThrottle {
+  ip          String   @id
+  requests    Int      @default(0)
+  windowStart DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([windowStart])
 }
