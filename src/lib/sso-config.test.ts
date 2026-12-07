@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enabledProvidersOf, parseSsoEnv, ssoSessionHours, SsoConfigError } from "./sso-config";
+import { enabledProvidersOf, parseSsoEnv, ssoSessionHours, ssoStatus, SsoConfigError } from "./sso-config";
 
 const TID = "11111111-2222-3333-4444-555555555555";
 const entraEnv = (issuer: string) => ({
@@ -75,5 +75,61 @@ describe("ssoSessionHours", () => {
     for (const v of ["abc", "0", "-1", "721", "Infinity"]) {
       expect(() => ssoSessionHours({ AUTH_SSO_SESSION_HOURS: v })).toThrow(SsoConfigError);
     }
+  });
+});
+
+describe("ssoStatus", () => {
+  const SECRETS = ["client-id-LEAK", "client-secret-LEAK"];
+  const env = {
+    AUTH_URL: "https://zeit.firma.de/",
+    AUTH_TRUST_HOST: "true",
+    AUTH_SSO_SESSION_HOURS: "8",
+    AUTH_MICROSOFT_ENTRA_ID_ID: SECRETS[0],
+    AUTH_MICROSOFT_ENTRA_ID_SECRET: SECRETS[1],
+    AUTH_MICROSOFT_ENTRA_ID_ISSUER: `https://login.microsoftonline.com/${TID}/v2.0`,
+    AUTH_OIDC_ID: SECRETS[0],
+    AUTH_OIDC_SECRET: SECRETS[1],
+    AUTH_OIDC_ISSUER: "https://user:pw-LEAK@login.firma.de/realms/firma",
+    AUTH_OIDC_NAME: "Firmenkonto",
+  };
+
+  it("lists every provider with status, details and callback URL", () => {
+    const status = ssoStatus(env, parseSsoEnv(env));
+    expect(status.providers.map((p) => [p.id, p.active])).toEqual([
+      ["microsoft-entra-id", true],
+      ["google", false],
+      ["oidc", true],
+    ]);
+    expect(status.providers[0]).toMatchObject({
+      details: [{ label: "Tenant-ID", value: TID }],
+      callbackUrl: "https://zeit.firma.de/api/auth/callback/microsoft-entra-id",
+    });
+    expect(status.providers[1]).toMatchObject({ details: [], callbackUrl: "https://zeit.firma.de/api/auth/callback/google" });
+    expect(status.providers[2]!.details).toEqual([
+      { label: "Name", value: "Firmenkonto" },
+      { label: "Aussteller", value: "https://login.firma.de/realms/firma" },
+    ]);
+    expect(status).toMatchObject({ authUrl: { state: "set", origin: "https://zeit.firma.de" }, trustHost: true, sessionHours: 8 });
+  });
+
+  it("names the variables of an inactive provider", () => {
+    const google = ssoStatus({}, {}).providers[1]!;
+    expect(google.active).toBe(false);
+    expect(google.variables).toEqual(["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "AUTH_GOOGLE_HD"]);
+  });
+
+  it("contains no secret value, not even a prefix", () => {
+    const json = JSON.stringify(ssoStatus(env, parseSsoEnv(env)));
+    for (const secret of [...SECRETS, "pw-LEAK", "client-", "LEAK"]) expect(json).not.toContain(secret);
+  });
+
+  it("reports a missing or invalid AUTH_URL and gives no callback URLs", () => {
+    const missing = ssoStatus({}, {});
+    expect(missing.authUrl).toEqual({ state: "missing", origin: null });
+    expect(missing.providers.every((p) => p.callbackUrl === null)).toBe(true);
+    expect(ssoStatus({ AUTH_URL: "not a url" }, {}).authUrl.state).toBe("invalid");
+    expect(ssoStatus({ AUTH_URL: "ftp://x.de" }, {}).authUrl.state).toBe("invalid");
+    expect(ssoStatus({}, {}).trustHost).toBe(false);
+    expect(ssoStatus({}, {}).sessionHours).toBe(12);
   });
 });

@@ -6,6 +6,7 @@ import {
   absenceDecisionMail,
   correctionDecisionMail,
   leaveNoticeMail,
+  mailSettingsChangedMail,
 } from "@/lib/mail/templates";
 import { leaveNoticeLetter } from "@/lib/exports/leave-notice";
 import { ABSENCE_LABEL, isAbsenceKind } from "@/lib/time/absence-kinds";
@@ -118,5 +119,36 @@ export async function notifyLeaveNotice(userId: string, year: number): Promise<v
     });
   } catch (e) {
     console.error("notifications: leave notice mail failed", e);
+  }
+}
+
+/**
+ * The mail settings were changed: tell the OTHER active administrators. Changing
+ * the SMTP server is the one setting that lets someone read future reset and
+ * invitation mails. Sent through the new settings; names no server or password.
+ */
+export async function notifyMailSettingsChanged(actorId: string): Promise<void> {
+  try {
+    if (!(await mailEnabled())) return;
+    const [actor, admins] = await Promise.all([
+      prisma.user.findUnique({ where: { id: actorId }, select: { name: true } }),
+      prisma.user.findMany({
+        where: { role: "ADMIN", active: true, anonymizedAt: null, id: { not: actorId } },
+        select: RECIPIENT,
+      }),
+    ]);
+    const link = `${await mailLinkOrigin()}/admin/e-mail`;
+    for (const admin of admins) {
+      if (!mayMail(admin)) continue;
+      const mail = mailSettingsChangedMail({
+        appName: BRAND.appName,
+        name: admin.name,
+        actorName: actor?.name ?? "einer Administration",
+        link,
+      });
+      await sendMail({ to: admin.email, ...mail });
+    }
+  } catch (e) {
+    console.error("notifications: mail settings notice failed", e);
   }
 }

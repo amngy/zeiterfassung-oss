@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/session";
-import { enabledProviders, ssoEnabled } from "@/lib/sso";
 import { prisma } from "@/lib/db";
 import {
   getAppSettings,
@@ -20,7 +19,6 @@ import {
   PunchPolicyForm,
   OvertimeLimitsForm,
   CalendarFeedForm,
-  SsoPolicyForm,
   type VersionRow,
 } from "./settings-forms";
 
@@ -152,21 +150,6 @@ export default async function AdminSettingsPage() {
           <CalendarFeedForm s={s} />
         </CardContent>
       </Card>
-
-      {ssoEnabled && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Anmeldung</CardTitle>
-            <CardDescription>
-              Single Sign-on ist eingerichtet ({enabledProviders.map((p) => p.label).join(", ")}). Das Passwort
-              bleibt als Notzugang bestehen.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SsoPolicyForm s={s} />
-          </CardContent>
-        </Card>
-      )}
 
       <p className="text-xs text-muted">
         Alle Schwellen sind technische Voreinstellungen und ersetzen keine Rechtsberatung.

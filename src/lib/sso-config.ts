@@ -134,3 +134,87 @@ export function ssoSessionHours(env: Env): number {
   }
   return hours;
 }
+
+// ── Read-only status for Einstellungen → Anmeldung ───────────────────────────
+
+export interface SsoProviderStatus {
+  id: SsoProviderId;
+  name: string;
+  active: boolean;
+  /** Non-secret facts of an active provider: label, value. */
+  details: { label: string; value: string }[];
+  /** The variables an operator sets to switch it on (names only). */
+  variables: string[];
+  /** Redirect URI to register at the provider; null without a valid AUTH_URL. */
+  callbackUrl: string | null;
+}
+
+export interface SsoStatus {
+  providers: SsoProviderStatus[];
+  /** "set" with a valid URL, "invalid" when set but unusable, "missing". */
+  authUrl: { state: "set" | "invalid" | "missing"; origin: string | null };
+  trustHost: boolean;
+  sessionHours: number;
+}
+
+function withoutCredentials(url: string): string {
+  const u = new URL(url);
+  u.username = "";
+  u.password = "";
+  return u.toString().replace(/\/$/, "");
+}
+
+/**
+ * What the Anmeldung tab shows. Built from the parsed config and the variable
+ * NAMES only: no client secret, client ID or any other credential is read into
+ * the result, not even a prefix.
+ */
+export function ssoStatus(env: Env, config: SsoConfig): SsoStatus {
+  const raw = set(env, "AUTH_URL");
+  let origin: string | null = null;
+  if (raw) {
+    try {
+      const url = new URL(raw);
+      if (url.protocol === "https:" || url.protocol === "http:") origin = url.origin;
+    } catch {
+      // reported as "invalid"
+    }
+  }
+  const callback = (id: SsoProviderId) => (origin ? `${origin}/api/auth/callback/${id}` : null);
+  return {
+    providers: [
+      {
+        id: "microsoft-entra-id",
+        name: "Microsoft Entra ID",
+        active: !!config.entra,
+        details: config.entra ? [{ label: "Tenant-ID", value: config.entra.tenantId }] : [],
+        variables: ["AUTH_MICROSOFT_ENTRA_ID_ID", "AUTH_MICROSOFT_ENTRA_ID_SECRET", "AUTH_MICROSOFT_ENTRA_ID_ISSUER"],
+        callbackUrl: callback("microsoft-entra-id"),
+      },
+      {
+        id: "google",
+        name: "Google Workspace",
+        active: !!config.google,
+        details: config.google ? [{ label: "Domain", value: config.google.hostedDomain }] : [],
+        variables: ["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "AUTH_GOOGLE_HD"],
+        callbackUrl: callback("google"),
+      },
+      {
+        id: "oidc",
+        name: "OpenID Connect",
+        active: !!config.oidc,
+        details: config.oidc
+          ? [
+              { label: "Name", value: config.oidc.label },
+              { label: "Aussteller", value: withoutCredentials(config.oidc.issuer) },
+            ]
+          : [],
+        variables: ["AUTH_OIDC_ID", "AUTH_OIDC_SECRET", "AUTH_OIDC_ISSUER", "AUTH_OIDC_NAME (optional)"],
+        callbackUrl: callback("oidc"),
+      },
+    ],
+    authUrl: { state: raw ? (origin ? "set" : "invalid") : "missing", origin },
+    trustHost: ["true", "1"].includes((set(env, "AUTH_TRUST_HOST") ?? "").toLowerCase()),
+    sessionHours: ssoSessionHours(env),
+  };
+}
