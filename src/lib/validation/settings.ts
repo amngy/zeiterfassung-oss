@@ -97,6 +97,13 @@ export const ssoPolicySchema = z.object({
   passwordLoginAdminOnly: z.boolean().default(false),
 });
 
+/** Reminders and the daily digest (#84). */
+export const notificationPolicySchema = z.object({
+  openEntryHours: num(1, 48).pipe(z.number().int("Bitte ganze Stunden angeben")),
+  overdueDays: num(1, 30).pipe(z.number().int("Bitte ganze Tage angeben")),
+  digestHour: num(0, 23).pipe(z.number().int("Bitte eine volle Stunde angeben")),
+});
+
 export type GeneralSettingsInput = z.infer<typeof generalSettingsSchema>;
 export type RuleProfileInput = z.infer<typeof ruleProfileSchema>;
 export type BreakPolicyInput = z.infer<typeof breakPolicySchema>;

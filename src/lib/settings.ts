@@ -100,6 +100,19 @@ export interface SsoPolicy {
   passwordLoginAdminOnly: boolean;
 }
 
+/**
+ * Reminders and the daily digest (#84). They only run when the cron endpoint
+ * is called (README › Benachrichtigungen); the thresholds are read on each run.
+ */
+export interface NotificationPolicy {
+  /** A work entry still open after this many hours (or from an earlier day) is reminded. */
+  openEntryHours: number;
+  /** A request pending for more than this many working days is reminded to admins. */
+  overdueDays: number;
+  /** Berlin hour (0 to 23) after which the digest goes out, once a day. */
+  digestHour: number;
+}
+
 export interface AppSettings {
   companyName: string;
   defaultBundesland: string; // ISO state code, e.g. "NW"
@@ -117,6 +130,7 @@ export interface AppSettings {
   overtimeLimits: OvertimeLimits; // Arbeitszeitkonto warnings (#22)
   calendarFeed: CalendarFeedPolicy;
   ssoPolicy: SsoPolicy;
+  notificationPolicy: NotificationPolicy;
 }
 
 // Sensible legal defaults. The operator can change every value in the admin UI;
@@ -165,6 +179,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   overtimeLimits: { capHours: 0, floorHours: 0 },
   calendarFeed: { teamForEmployees: false, labelVacation: false },
   ssoPolicy: { passwordLoginAdminOnly: false },
+  notificationPolicy: { openEntryHours: 10, overdueDays: 3, digestHour: 7 },
 };
 
 /** The settings that RATE recorded time; they are date-effective. */

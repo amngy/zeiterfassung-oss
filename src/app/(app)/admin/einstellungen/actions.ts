@@ -18,6 +18,7 @@ import {
   overtimeLimitsSchema,
   calendarFeedSchema,
   ssoPolicySchema,
+  notificationPolicySchema,
 } from "@/lib/validation/settings";
 
 // Every save below writes its settings AND its audit record in one
@@ -259,6 +260,28 @@ export async function saveSsoPolicyAction(
   });
   refresh();
   return { section: "ssoPolicy", ok: true, message: "Anmelde-Einstellungen gespeichert." };
+}
+
+/** Thresholds of the reminders and the hour of the daily digest (#84). */
+export async function saveNotificationPolicyAction(
+  _prev: SettingsState | undefined,
+  formData: FormData,
+): Promise<SettingsState> {
+  const admin = await requireAdmin();
+  const parsed = notificationPolicySchema.safeParse({
+    openEntryHours: formData.get("openEntryHours"),
+    overdueDays: formData.get("overdueDays"),
+    digestHour: formData.get("digestHour"),
+  });
+  if (!parsed.success) {
+    return { section: "notificationPolicy", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  }
+  await prisma.$transaction(async (tx) => {
+    await setSetting("notificationPolicy", parsed.data, tx);
+    await audit(tx, admin.id, "settings.notificationPolicy", parsed.data);
+  });
+  revalidatePath("/admin/benachrichtigungen");
+  return { section: "notificationPolicy", ok: true, message: "Einstellungen gespeichert." };
 }
 
 async function audit(
