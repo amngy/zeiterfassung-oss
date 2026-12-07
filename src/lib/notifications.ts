@@ -1,11 +1,12 @@
 import { BRAND } from "@/config/brand";
 import { prisma } from "@/lib/db";
-import { mailEnabled, mailLinkOrigin } from "@/lib/mail/config";
+import { mailEnabled, mailLinkOrigin } from "@/lib/mail/runtime";
 import { sendMail } from "@/lib/mail/send";
 import {
   absenceDecisionMail,
   correctionDecisionMail,
   leaveNoticeMail,
+  mailSettingsChangedMail,
 } from "@/lib/mail/templates";
 import { leaveNoticeLetter } from "@/lib/exports/leave-notice";
 import { ABSENCE_LABEL, isAbsenceKind } from "@/lib/time/absence-kinds";
@@ -42,7 +43,7 @@ function dayLabel(date: Date): string {
 /** The person's vacation / absence request was approved or rejected. */
 export async function notifyAbsenceDecision(absenceId: string): Promise<void> {
   try {
-    if (!mailEnabled()) return;
+    if (!(await mailEnabled())) return;
     const a = await prisma.absence.findUnique({
       where: { id: absenceId },
       include: { user: { select: RECIPIENT } },
@@ -63,7 +64,7 @@ export async function notifyAbsenceDecision(absenceId: string): Promise<void> {
       typeLabel: ABSENCE_LABEL[a.type],
       period: first === last ? first : `${first} bis ${last}`,
       days: a.hours == null ? formatDays(a.workingDaysCount) : null,
-      link: `${mailLinkOrigin()}/abwesenheit`,
+      link: `${await mailLinkOrigin()}/abwesenheit`,
     });
     await sendMail({ to: a.user.email, ...mail });
   } catch (e) {
@@ -74,7 +75,7 @@ export async function notifyAbsenceDecision(absenceId: string): Promise<void> {
 /** The person's correction request was approved or rejected (with the decision note). */
 export async function notifyCorrectionDecision(correctionId: string): Promise<void> {
   try {
-    if (!mailEnabled()) return;
+    if (!(await mailEnabled())) return;
     const c = await prisma.correctionRequest.findUnique({
       where: { id: correctionId },
       include: { user: { select: RECIPIENT } },
@@ -94,7 +95,7 @@ export async function notifyCorrectionDecision(correctionId: string): Promise<vo
       approved: c.status === "APPROVED",
       summary,
       decisionNote: c.decisionNote?.trim() || null,
-      link: `${mailLinkOrigin()}/zeiten`,
+      link: `${await mailLinkOrigin()}/zeiten`,
     });
     await sendMail({ to: c.user.email, ...mail });
   } catch (e) {
@@ -105,7 +106,7 @@ export async function notifyCorrectionDecision(correctionId: string): Promise<vo
 /** The take-your-leave notice, mailed as the same PDF letter the admin can download. */
 export async function notifyLeaveNotice(userId: string, year: number): Promise<void> {
   try {
-    if (!mailEnabled()) return;
+    if (!(await mailEnabled())) return;
     const user = await prisma.user.findUnique({ where: { id: userId }, select: RECIPIENT });
     if (!mayMail(user)) return;
     const letter = await leaveNoticeLetter(userId, year);
@@ -118,5 +119,36 @@ export async function notifyLeaveNotice(userId: string, year: number): Promise<v
     });
   } catch (e) {
     console.error("notifications: leave notice mail failed", e);
+  }
+}
+
+/**
+ * The mail settings were changed: tell the OTHER active administrators. Changing
+ * the SMTP server is the one setting that lets someone read future reset and
+ * invitation mails. Sent through the new settings; names no server or password.
+ */
+export async function notifyMailSettingsChanged(actorId: string): Promise<void> {
+  try {
+    if (!(await mailEnabled())) return;
+    const [actor, admins] = await Promise.all([
+      prisma.user.findUnique({ where: { id: actorId }, select: { name: true } }),
+      prisma.user.findMany({
+        where: { role: "ADMIN", active: true, anonymizedAt: null, id: { not: actorId } },
+        select: RECIPIENT,
+      }),
+    ]);
+    const link = `${await mailLinkOrigin()}/admin/e-mail`;
+    for (const admin of admins) {
+      if (!mayMail(admin)) continue;
+      const mail = mailSettingsChangedMail({
+        appName: BRAND.appName,
+        name: admin.name,
+        actorName: actor?.name ?? "einer Administration",
+        link,
+      });
+      await sendMail({ to: admin.email, ...mail });
+    }
+  } catch (e) {
+    console.error("notifications: mail settings notice failed", e);
   }
 }

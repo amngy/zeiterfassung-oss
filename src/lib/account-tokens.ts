@@ -14,7 +14,7 @@ import {
   passwordSetupPath,
   tokenExpiry,
 } from "@/lib/account-token-format";
-import { mailEnabled, mailLinkOrigin } from "@/lib/mail/config";
+import { mailEnabled, mailLinkOrigin } from "@/lib/mail/runtime";
 import { sendMail } from "@/lib/mail/send";
 import { inviteMail, lifetimeLabel, passwordResetMail } from "@/lib/mail/templates";
 import { hashPassword } from "@/lib/password";
@@ -86,7 +86,7 @@ async function mailLink(
   kind: AccountTokenKind,
   token: string,
 ): Promise<boolean> {
-  const link = `${mailLinkOrigin()}${passwordSetupPath(token)}`;
+  const link = `${await mailLinkOrigin()}${passwordSetupPath(token)}`;
   const mail =
     kind === "INVITE"
       ? inviteMail({
@@ -113,7 +113,7 @@ async function mailLink(
  */
 export async function requestPasswordReset(args: { email: string; ip: string }): Promise<void> {
   try {
-    if (!mailEnabled()) return;
+    if (!(await mailEnabled())) return;
     // Counted for every request, whatever the address.
     if (await sourceLimited(args.ip)) return;
 
@@ -164,7 +164,7 @@ export async function sendAccountLink(args: {
   actorId: string;
   userId: string;
 }): Promise<SentAccountLink> {
-  if (!mailEnabled()) throw new AccountTokenError("Der E-Mail-Versand ist nicht eingerichtet.");
+  if (!(await mailEnabled())) throw new AccountTokenError("Der E-Mail-Versand ist nicht eingerichtet.");
   const user = await prisma.user.findUnique({
     where: { id: args.userId },
     select: { id: true, name: true, email: true, active: true, passwordHash: true, anonymizedAt: true },

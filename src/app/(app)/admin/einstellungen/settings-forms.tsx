@@ -22,7 +22,7 @@ import {
   type SettingsState,
 } from "./actions";
 
-function Banner({ state }: { state: SettingsState }) {
+export function Banner({ state }: { state: SettingsState }) {
   if (state.ok) {
     return (
       <p className="flex items-center gap-2 rounded-lg bg-lime/15 px-3 py-2 text-sm font-medium text-lime-dark">

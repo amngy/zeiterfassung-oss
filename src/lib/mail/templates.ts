@@ -141,3 +141,37 @@ export function leaveNoticeMail(args: { appName: string; name: string; year: num
     ].join("\n"),
   };
 }
+
+export function testMail(args: { appName: string; name: string }): MailText {
+  return {
+    subject: `${args.appName}: Testmail`,
+    text: [
+      `Hallo ${args.name},`,
+      "",
+      "diese Testmail bestätigt, dass der E-Mail-Versand der Zeiterfassung funktioniert.",
+      "",
+      closing(args.appName),
+    ].join("\n"),
+  };
+}
+
+/** To the other administrators when the mail settings were changed. Never names a password or server. */
+export function mailSettingsChangedMail(args: {
+  appName: string;
+  name: string;
+  actorName: string;
+  link: string;
+}): MailText {
+  return {
+    subject: `${args.appName}: E-Mail-Einstellungen geändert`,
+    text: [
+      `Hallo ${args.name},`,
+      "",
+      `Die E-Mail-Einstellungen wurden von ${args.actorName} geändert. Alle weiteren Nachrichten (Passwort zurücksetzen, Einladungen, Benachrichtigungen) werden über die neuen Einstellungen versendet.`,
+      "",
+      `Sind Sie damit nicht einverstanden oder wissen Sie nichts davon, prüfen Sie bitte die Einstellungen und das Protokoll: ${args.link}`,
+      "",
+      closing(args.appName),
+    ].join("\n"),
+  };
+}

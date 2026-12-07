@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { simpleParser } from "mailparser";
+import { SMTPServer } from "smtp-server";
 import { expect, type Page } from "@playwright/test";
 import { totpCode, totpStep } from "../src/lib/totp";
 
@@ -85,4 +87,53 @@ export function germanDay(key: string): string {
   const [y, m, d] = key.split("-");
   const dow = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(`${key}T00:00:00Z`).getUTCDay()];
   return `${dow}, ${d}.${m}.${y}`;
+}
+
+/** Port of the SMTP sink in e2e/16 and 17; an allowed SMTP port, as the in-app form only takes those. */
+export const APP_MAIL_PORT = Number(process.env.E2E_APP_MAIL_PORT ?? 2525);
+
+/** The second app server (no SMTP_URL, mail set up in the form), see playwright.config.ts. */
+export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3126);
+
+export interface SinkMail {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/**
+ * A tiny in-process SMTP server for the specs. It accepts any login and keeps
+ * the credentials it was given, so a spec can check the stored password arrives.
+ */
+export async function startMailSink(port: number) {
+  const inbox: SinkMail[] = [];
+  const logins: { user: string; password: string }[] = [];
+  const sink = new SMTPServer({
+    authOptional: true,
+    allowInsecureAuth: true,
+    disabledCommands: ["STARTTLS"],
+    onAuth(auth, _session, done) {
+      logins.push({ user: auth.username ?? "", password: auth.password ?? "" });
+      done(null, { user: auth.username });
+    },
+    onData(stream, _session, done) {
+      simpleParser(stream).then(
+        (mail) => {
+          const to = Array.isArray(mail.to) ? mail.to[0]?.text : mail.to?.text;
+          inbox.push({ to: to ?? "", subject: mail.subject ?? "", text: mail.text ?? "" });
+          done();
+        },
+        (e: Error) => done(e),
+      );
+    },
+  });
+  await new Promise<void>((resolve, reject) => {
+    sink.once("error", reject);
+    sink.listen(port, "127.0.0.1", resolve);
+  });
+  return {
+    inbox,
+    logins,
+    close: () => new Promise<void>((resolve) => sink.close(() => resolve())),
+  };
 }
