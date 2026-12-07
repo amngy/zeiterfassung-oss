@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "@/auth.config";
 import { prisma } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
+import { hasUsablePassword } from "@/lib/account-token-format";
 import { credentialsSchema } from "@/lib/validation/auth";
 import {
   clientIp,
@@ -66,7 +67,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // (The one remaining asymmetry is a single extra UPDATE on the
         // wrong-password path; ~1 ms against a ~25 ms hash is inside the noise.)
         const ok = await verifyPassword(
-          candidate?.passwordHash ?? DECOY_PASSWORD_HASH,
+          // An invited account without a password verifies the decoy too.
+          candidate && hasUsablePassword(candidate) ? candidate.passwordHash : DECOY_PASSWORD_HASH,
           parsed.data.password,
         );
 

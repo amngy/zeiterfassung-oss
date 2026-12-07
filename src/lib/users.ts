@@ -10,6 +10,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { UNUSABLE_PASSWORD_HASH, hasUsablePassword } from "@/lib/account-token-format";
 import { autoBreakExemptToday, getAutoBreakExemptions, setAutoBreakExemption } from "@/lib/settings";
 import { recountApprovedVacations } from "@/lib/absences";
 import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";
@@ -105,6 +106,8 @@ export interface UserDetail {
   schwerbehindertTo: string;
   anonymizedAt: Date | null;
   twoFactorEnabled: boolean;
+  /** The account can sign in with a password (false while an invitation is pending). */
+  hasPassword: boolean;
   /** A terminal PIN is set (#11); when PIN punching is blocked after wrong PINs. */
   kioskPinSet: boolean;
   kioskPinBlockedUntil: Date | null;
@@ -141,6 +144,7 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
     schwerbehindertTo: utcToKey(u.schwerbehindertTo),
     anonymizedAt: u.anonymizedAt,
     twoFactorEnabled: !!u.totpEnabledAt,
+    hasPassword: hasUsablePassword(u),
     kioskPinSet: !!u.kioskPinHash,
     kioskPinBlockedUntil: u.kioskPinBlockedUntil,
     schedules: u.schedules.map((s) => {
@@ -162,7 +166,8 @@ export interface CreateUserArgs {
   actorId: string;
   name: string;
   email: string;
-  password: string;
+  /** Left out: the account has no password yet and is invited by mail. */
+  password?: string;
   role: "EMPLOYEE" | "ADMIN";
   bundesland?: string;
   birthDate?: string;
@@ -177,7 +182,7 @@ export interface CreateUserArgs {
 
 /** Create an account and its first work schedule (effective from employment start, else today). */
 export async function createUser(args: CreateUserArgs): Promise<string> {
-  const passwordHash = await hashPassword(args.password);
+  const passwordHash = args.password ? await hashPassword(args.password) : UNUSABLE_PASSWORD_HASH;
   const effectiveFromKey = args.employmentStart || berlinDayKey(new Date());
   try {
     return await prisma.$transaction(async (tx) => {
@@ -218,6 +223,7 @@ export async function createUser(args: CreateUserArgs): Promise<string> {
           name: args.name, email: args.email, role: args.role,
           bundesland: args.bundesland ?? null,
           weeklyHours: weeklyTargetHours(args.schedule),
+          ...(args.password ? {} : { withoutPassword: true }),
         },
       });
       return user.id;
@@ -447,6 +453,8 @@ export async function resetUserPassword(args: {
       // Raising sessionVersion ends every session of this account.
       data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null, sessionVersion: { increment: 1 } },
     });
+    // A pending invitation or reset link must not overwrite this password later.
+    await tx.accountToken.deleteMany({ where: { userId } });
     await writeAudit(tx, {
       actorUserId: actorId,
       action: "user.password.reset",
@@ -475,6 +483,7 @@ export async function changeOwnPassword(args: {
   await prisma.$transaction(async (tx) => {
     // Ends every session of this account, the one making the change included.
     await tx.user.update({ where: { id: userId }, data: { passwordHash, sessionVersion: { increment: 1 } } });
+    await tx.accountToken.deleteMany({ where: { userId } });
     await writeAudit(tx, {
       actorUserId: userId,
       action: "user.password.change",

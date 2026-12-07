@@ -3,6 +3,9 @@ import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { totpCode, totpStep } from "../src/lib/totp";
 
+/** Port of the in-process SMTP sink that e2e/13-mail.spec.ts starts. */
+export const SMTP_PORT = Number(process.env.E2E_SMTP_PORT ?? 3125);
+
 export const EMPLOYEE = { email: "anna@firma.de", password: "Mitarbeiter!2026", name: "Anna Becker" };
 export const ADMIN = {
   email: process.env.SEED_ADMIN_EMAIL ?? "admin@firma.de",

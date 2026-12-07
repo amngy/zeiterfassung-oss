@@ -49,6 +49,11 @@ const nextConfig = {
         source: "/api/kalender/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
+      // Same for the password link, which carries its single-use token in the path.
+      {
+        source: "/passwort-setzen/:path*",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
     ];
   },
 };

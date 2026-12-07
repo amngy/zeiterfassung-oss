@@ -66,6 +66,13 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
   Anbieter Ihres Kalenderdienstes, der ihn dort speichert. Die Adresse ist ein
   geheimer Link: Geben Sie ihn nicht weiter. Sie können ihn jederzeit unter
   „Mein Konto“ erneuern oder entfernen.
+- **E-Mail [falls E-Mail-Versand eingerichtet ist]:** An Ihre dienstliche
+  Adresse senden wir den Link zum Festlegen oder Zurücksetzen Ihres Passworts
+  (einmal verwendbar, 60 Minuten bzw. 7 Tage gültig), die Entscheidung über Ihre
+  Urlaubs- und Korrekturanträge mit Zeitraum und ggf. einer Anmerkung der
+  Verwaltung sowie das Hinweisschreiben zum Resturlaub. Krankheitsangaben
+  versenden wir nicht per E-Mail. Der Versand läuft über [SMTP-Anbieter], mit dem
+  ein Auftragsverarbeitungsvertrag besteht.
 - **Urlaubskonto je Jahr:** Ihr Anspruch, Buchungen wie Übertrag, zusätzliche
   Tage, Kürzung, Abgeltung oder Verfall (jeweils mit Begründung) und der
   Zeitpunkt, zu dem wir Sie auf Ihren Resturlaub und dessen Verfall hingewiesen

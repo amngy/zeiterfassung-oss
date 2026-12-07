@@ -10,8 +10,8 @@
 //                                 unusable value; birthDate, bundesland and the
 //                                 Schwerbehinderung flag/dates → null/false;
 //                                 second factor and terminal PIN → cleared,
-//                                 recovery codes and access tokens (calendar
-//                                 feed, API) deleted; active → false;
+//                                 recovery codes, access tokens (calendar
+//                                 feed, API) and password links deleted; active → false;
 //                                 anonymizedAt → now
 //   TimeEntry.note                → null
 //   ClockEvent.deviceLabel        → null  (channel + time stay)
@@ -243,6 +243,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
       });
       await tx.recoveryCode.deleteMany({ where: { userId } });
       await tx.accessToken.deleteMany({ where: { userId } });
+      await tx.accountToken.deleteMany({ where: { userId } });
 
       // Clear the free-text columns that may carry personal data; keep the time
       // facts. CorrectionRequest.reason is NOT NULL, so it gets the marker

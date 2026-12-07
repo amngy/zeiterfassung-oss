@@ -13,6 +13,7 @@ import {
   updateUserAction,
   setScheduleAction,
   resetPasswordAction,
+  sendAccountLinkAction,
   issueKioskPinAction,
   type FormState,
   type KioskPinState,
@@ -167,7 +168,7 @@ function StatusFlags({
   );
 }
 
-export function CreateUserForm({ defaultVacationDays }: { defaultVacationDays: number }) {
+export function CreateUserForm({ defaultVacationDays, mailOn }: { defaultVacationDays: number; mailOn: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createUserAction, {});
   return (
     <form action={action} className="space-y-4">
@@ -234,8 +235,18 @@ export function CreateUserForm({ defaultVacationDays }: { defaultVacationDays: n
         <WeekdayHoursHeading />
         <WeekdayHoursFields />
       </div>
-      <Field label="Initiales Passwort" htmlFor="c-pw" required hint="mind. 10 Zeichen, Buchstaben + Ziffern">
-        <Input id="c-pw" name="password" type="text" required autoComplete="new-password" />
+      <Field
+        label="Initiales Passwort"
+        htmlFor="c-pw"
+        required={!mailOn}
+        hint={mailOn ? "optional, mind. 10 Zeichen, Buchstaben + Ziffern" : "mind. 10 Zeichen, Buchstaben + Ziffern"}
+        info={
+          mailOn
+            ? `Leer lassen: Die Person erhält eine Einladung per E-Mail und legt ihr Passwort selbst fest. Mit einem Passwort wird keine Einladung gesendet.`
+            : undefined
+        }
+      >
+        <Input id="c-pw" name="password" type="text" required={!mailOn} autoComplete="new-password" />
       </Field>
       <Banner state={state} />
       <div className="flex justify-end">
@@ -421,6 +432,27 @@ export function ResetPasswordForm({ userId }: { userId: string }) {
           Passwort zurücksetzen
         </Button>
       </div>
+    </form>
+  );
+}
+
+/** Mail an invitation (no password yet) or a reset link; the person sets the password themselves. */
+export function SendAccountLinkForm({ userId, hasPassword }: { userId: string; hasPassword: boolean }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(sendAccountLinkAction, {});
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="userId" value={userId} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="outline" disabled={pending}>
+          Einladung / Reset-Link senden
+        </Button>
+        <InfoHint>{`Sendet der Person per E-Mail einen Link, über den sie ihr Passwort selbst festlegt. ${
+          hasPassword
+            ? "Das Konto hat ein Passwort: Es geht ein Link zum Zurücksetzen (60 Minuten gültig)."
+            : "Das Konto hat noch kein Passwort: Es geht eine Einladung (7 Tage gültig)."
+        } Jeder Link gilt einmal. Wird protokolliert.`}</InfoHint>
+      </div>
+      <Banner state={state} />
     </form>
   );
 }

@@ -29,6 +29,10 @@ export const authConfig = {
         return true;
       }
 
+      // Password reset and invitation: reached from a mail, before (or without)
+      // a session. The single-use link is the credential.
+      if (path === "/passwort-vergessen" || path.startsWith("/passwort-setzen/")) return true;
+
       if (!isLoggedIn) return false; // → Auth.js redirects to the sign-in page
 
       // Admin area is ADMIN-only; employees are bounced to their dashboard.

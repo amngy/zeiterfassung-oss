@@ -61,7 +61,8 @@ function employmentOrder(v: { employmentStart?: string; employmentEnd?: string }
 export const createUserSchema = z
   .object({
     ...profileFields,
-    password: passwordPolicy,
+    // Optional when the account is invited by mail (decided by the action).
+    password: passwordPolicy.optional().or(z.literal("").transform(() => undefined)),
     // Contractual leave at a 5-day week (scaled to the schedule by the app).
     vacationDaysPerYear: z.coerce.number().min(0).max(365).default(28),
     schedule: weekdayHoursSchema,

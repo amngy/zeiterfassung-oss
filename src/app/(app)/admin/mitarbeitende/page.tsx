@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { mailEnabled } from "@/lib/mail/config";
 import { CreateUserForm } from "./forms";
 
 export const metadata: Metadata = { title: "Mitarbeitende" };
@@ -109,7 +110,7 @@ export default async function AdminEmployeesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <CreateUserForm defaultVacationDays={settings.defaultVacationDays} />
+          <CreateUserForm defaultVacationDays={settings.defaultVacationDays} mailOn={mailEnabled()} />
         </CardContent>
       </Card>
     </div>
