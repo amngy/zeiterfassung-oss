@@ -165,6 +165,16 @@ export function validPassword(password: string): boolean {
   return password.length > 0 && password.length <= MAX_PASSWORD && !/[\r\n\0]/.test(password);
 }
 
+/**
+ * Whether an empty password field may fall back to the stored password. Only
+ * for the same server: otherwise anyone with an admin session could point the
+ * host at a server of their own and receive the stored password, which the
+ * form never shows.
+ */
+export function mayReuseStoredPassword(stored: Pick<StoredMailTransport, "host"> | null, host: string): boolean {
+  return !!stored && stored.host.trim().toLowerCase() === host.trim().toLowerCase();
+}
+
 /** A stored row from the database, or null when it does not have the expected shape. */
 export function parseStoredMailTransport(value: unknown): StoredMailTransport | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;

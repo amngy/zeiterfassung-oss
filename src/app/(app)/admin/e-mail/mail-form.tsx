@@ -117,7 +117,7 @@ export function MailForm({ initial }: { initial: MailFormInitial }) {
           htmlFor="m-password"
           hint={
             initial.password === "set"
-              ? "gespeichert, leer lassen = unverändert"
+              ? "gespeichert, leer lassen = unverändert (bei neuem Server neu eingeben)"
               : initial.password === "unreadable"
                 ? "gespeichert, aber nicht lesbar: bitte neu eingeben"
                 : undefined

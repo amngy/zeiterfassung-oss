@@ -7,6 +7,7 @@ import { BRAND } from "@/config/brand";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import {
+  mayReuseStoredPassword,
   parseMailConfig,
   validateMailTransport,
   validPassword,
@@ -38,6 +39,7 @@ export interface MailFormState {
 }
 
 const ENV_LOCKED = "Die E-Mail-Einstellungen sind durch Umgebungsvariablen festgelegt und hier nicht änderbar.";
+const PASSWORD_FOR_NEW_HOST = "Der Server wurde geändert. Bitte das Passwort erneut eingeben.";
 const PASSWORD_UNREADABLE =
   "Das gespeicherte Passwort kann mit dem aktuellen Schlüssel nicht gelesen werden. Bitte neu eingeben.";
 
@@ -92,6 +94,8 @@ export async function saveMailSettingsAction(
   const stored = await readStoredMailTransport();
   const before = stored?.passwordEnc ?? null;
   // A password belongs to a user name; without one there is nothing to log in with.
+  // The stored password only ever goes back to the server it was typed for.
+  if (d.user && typed === "" && before && !mayReuseStoredPassword(stored, d.host)) return { error: PASSWORD_FOR_NEW_HOST };
   const passwordEnc = !d.user ? null : typed !== "" ? sealMailPassword(typed) : before;
   const passwordChanged = passwordEnc !== before;
 
@@ -179,6 +183,7 @@ export async function testMailSettingsAction(
       if (!validPassword(typed)) return { error: "Das Passwort ist ungültig." };
       password = typed;
     } else if (d.user && stored?.passwordEnc) {
+      if (!mayReuseStoredPassword(stored, d.host)) return { error: PASSWORD_FOR_NEW_HOST };
       const opened = openMailPassword(stored.passwordEnc);
       if (!opened.ok) return { error: PASSWORD_UNREADABLE };
       password = opened.value;
@@ -197,7 +202,9 @@ export async function testMailSettingsAction(
   const result = await sendTestMail(config, { to: admin.email, ...mail });
 
   await audit(prisma, admin.id, "settings.mail.test", { ...detail, result });
-  if (stored) await writeStoredMailTransport({ ...stored, lastTest: { at: new Date().toISOString(), result } });
+  // Read again: a save may have happened while the test mail was on its way.
+  const current = stored ? await readStoredMailTransport() : null;
+  if (current) await writeStoredMailTransport({ ...current, lastTest: { at: new Date().toISOString(), result } });
   clearMailConfigCache();
   revalidatePath("/admin/e-mail");
 

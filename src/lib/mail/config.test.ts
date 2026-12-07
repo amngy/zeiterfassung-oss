@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deriveSecretKey, open, seal } from "@/lib/secret-box";
 import {
+  mayReuseStoredPassword,
   appTransportOptions,
   MAIL_PASSWORD_PURPOSE,
   parseStoredMailTransport,
@@ -221,5 +222,13 @@ describe("appTransportOptions", () => {
 
   it("never disables certificate checks", () => {
     expect(JSON.stringify(appTransportOptions(base, "1.2.3.4"))).not.toContain("rejectUnauthorized");
+  });
+});
+
+describe("mayReuseStoredPassword", () => {
+  it("allows the stored password only for the same server", () => {
+    expect(mayReuseStoredPassword({ host: "mail.firma.de" }, "Mail.Firma.de ")).toBe(true);
+    expect(mayReuseStoredPassword({ host: "mail.firma.de" }, "mail.example.com")).toBe(false);
+    expect(mayReuseStoredPassword(null, "mail.firma.de")).toBe(false);
   });
 });
