@@ -33,6 +33,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { PeriodTotals, TimesheetTable, ViolationList } from "../../zeiten/views";
 import { EntryEditor, type EditableEntry, type EntryHistoryItem } from "./entry-editor";
 import { MonthClosingControls } from "./month-closing";
+import { TimesFilter } from "./times-filter";
 import { getMonthClosing } from "@/lib/month-closing";
 
 export const metadata: Metadata = { title: "Alle Zeiten" };
@@ -175,38 +176,12 @@ export default async function AdminTimesheetsPage({
       {/* ── Filter ── */}
       <Card>
         <CardContent className="pt-5">
-          <form className="flex flex-wrap items-end gap-3">
-            <div className="flex flex-col gap-1.5">
-              <span className="inline-flex items-center gap-1 text-sm font-medium text-ink">
-                <label htmlFor="admin-zeiten-user">Mitarbeiter:in</label>
-              </span>
-              <select
-                id="admin-zeiten-user"
-                name="user"
-                defaultValue={selectedId}
-                className="h-10 min-w-56 rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-xs"
-              >
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                    {e.active ? "" : " (inaktiv)"}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink">Monat</span>
-              <input
-                type="month"
-                name="monat"
-                defaultValue={monthKey}
-                className="h-10 rounded-xl border border-black/10 bg-white px-3 text-sm text-ink shadow-xs"
-              />
-            </label>
-            <button className="h-10 rounded-xl bg-teal px-4 text-sm font-medium text-white hover:bg-teal-dark">
-              Anzeigen
-            </button>
-          </form>
+          <TimesFilter
+            employees={employees}
+            selectedId={selectedId}
+            monthKey={monthKey}
+            monthLabel={formatMonth(anchor)}
+          />
         </CardContent>
       </Card>
 

@@ -30,3 +30,12 @@ test("monthly, raw and GDPR exports for one person", async ({ page }) => {
   expect(gdpr.status()).toBe(200);
   expect(await gdpr.text()).toContain(EMPLOYEE.email);
 });
+
+test("the month picker opens a month without typing or a submit button", async ({ page }) => {
+  await page.goto("/admin/zeiten?monat=2026-05");
+  await page.getByRole("button", { name: "Monat: Mai 2026" }).click();
+  await page.getByRole("button", { name: "Vorjahr" }).click();
+  await page.getByRole("button", { name: "Mär", exact: true }).click();
+  await expect(page).toHaveURL(/monat=2025-03/);
+  await expect(page.getByRole("button", { name: "Monat: März 2025" })).toBeVisible();
+});
