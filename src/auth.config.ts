@@ -24,7 +24,11 @@ export const authConfig = {
 
       if (path.startsWith("/login")) {
         if (isLoggedIn) {
-          return Response.redirect(new URL("/dashboard", nextUrl));
+          // Signed in already, yet sent back here with an error: that is a
+          // failed SSO link from Mein Konto (e.g. the provider rejected the
+          // client secret). Show it there instead of silently on the dashboard.
+          const target = nextUrl.searchParams.has("error") ? "/konto?linked=0" : "/dashboard";
+          return Response.redirect(new URL(target, nextUrl));
         }
         return true;
       }

@@ -137,3 +137,14 @@ test("an administrator is never linked by e-mail", async ({ page }) => {
   await expectRefused(page);
   expect(await prisma.account.count({ where: { provider: "oidc" } })).toBe(0);
 });
+
+test("a provider error while signed in shows the failed link on Mein Konto", async ({ page }) => {
+  // A failed "Verknüpfen" (e.g. the provider rejects the client secret) comes
+  // back to /login with an error. Signed in, that must not end silently on the
+  // dashboard.
+  await startSso(page);
+  await expectSignedIn(page);
+  await page.goto("/login?error=OAuthCallbackError");
+  await expect(page).toHaveURL(/\/konto\?linked=0$/);
+  await expect(page.getByText("Die Verknüpfung war nicht möglich.")).toBeVisible();
+});
