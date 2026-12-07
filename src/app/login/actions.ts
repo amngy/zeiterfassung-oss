@@ -6,6 +6,8 @@ import { AuthError, CredentialsSignin } from "next-auth";
 import { signIn } from "@/auth";
 import { safeInternalPath } from "@/lib/safe-redirect";
 import { SESSION_ONLY_COOKIE } from "@/lib/session-cookies";
+import { isEnabledProvider } from "@/lib/sso";
+import { SSO_ERROR_URL } from "@/lib/sso-callback";
 
 export interface LoginState {
   error?: string;
@@ -64,6 +66,19 @@ export async function authenticate(
 
   // Re-validated here: the hidden field is client input.
   redirect(safeInternalPath(formData.get("next")) ?? "/dashboard");
+}
+
+/**
+ * "Mit … anmelden": hand the browser to the identity provider. The callback
+ * comes back to /api/auth/callback/<id>, where the signIn callback resolves the
+ * identity to an existing app user (@/lib/sso-callback).
+ */
+export async function startSsoSignInAction(formData: FormData): Promise<void> {
+  const provider = String(formData.get("provider") ?? "");
+  // Only providers that are configured right now; anything else is refused.
+  if (!isEnabledProvider(provider)) redirect(SSO_ERROR_URL);
+  // Re-validated here: the hidden field is client input.
+  await signIn(provider, { redirectTo: safeInternalPath(formData.get("next")) ?? "/dashboard" });
 }
 
 async function makeSessionCookieEphemeral(): Promise<void> {

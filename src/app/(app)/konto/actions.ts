@@ -1,11 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { signIn } from "@/auth";
 import { feedPath } from "@/lib/access-token-format";
 import { createFeedToken, revokeFeedToken } from "@/lib/access-tokens";
 import { requestOrigin } from "@/lib/request-context";
 import { requireActiveUser } from "@/lib/session";
+import { isEnabledProvider } from "@/lib/sso";
+import { unlinkSsoAccount } from "@/lib/sso-accounts";
+import { createLinkToken, SSO_LINK_COOKIE, SSO_LINK_TTL_SECONDS } from "@/lib/sso-link";
 import { changeOwnPassword, UserError } from "@/lib/users";
 import { changePasswordSchema } from "@/lib/validation/user";
 
@@ -70,4 +75,31 @@ export async function removeCalendarFeedAction(
   await revokeFeedToken(user.id);
   revalidatePath("/konto");
   return { ok: true, removed: true };
+}
+
+/**
+ * "Verknüpfen": remember WHO is linking (signed, 10 minutes), then send them
+ * to the provider. The signIn callback links the identity they prove there to
+ * this account, provided the session still belongs to the same person.
+ */
+export async function startSsoLinkAction(formData: FormData): Promise<void> {
+  const user = await requireActiveUser();
+  const provider = String(formData.get("provider") ?? "");
+  const secret = process.env.AUTH_SECRET;
+  if (!isEnabledProvider(provider) || !secret) redirect("/konto?linked=0");
+  (await cookies()).set(SSO_LINK_COOKIE, createLinkToken(user.id, provider, secret), {
+    httpOnly: true,
+    sameSite: "lax", // the IdP's redirect back is a top-level GET
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SSO_LINK_TTL_SECONDS,
+  });
+  await signIn(provider, { redirectTo: "/konto?linked=1" });
+}
+
+/** "Verknüpfung lösen" for the signed-in person's own account. */
+export async function unlinkOwnSsoAction(formData: FormData): Promise<void> {
+  const user = await requireActiveUser();
+  await unlinkSsoAccount({ actorId: user.id, userId: user.id, provider: String(formData.get("provider") ?? "") });
+  revalidatePath("/konto");
 }

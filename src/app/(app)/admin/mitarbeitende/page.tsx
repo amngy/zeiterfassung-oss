@@ -4,6 +4,8 @@ import { ChevronRight } from "lucide-react";
 import { requireAdmin } from "@/lib/session";
 import { listUsersWithDetails } from "@/lib/users";
 import { getAppSettings } from "@/lib/settings";
+import { usersWithSsoAccount } from "@/lib/sso-accounts";
+import { ssoEnabled } from "@/lib/sso";
 import {
   Card,
   CardContent,
@@ -21,6 +23,8 @@ export default async function AdminEmployeesPage() {
   await requireAdmin();
   const [users, settings] = await Promise.all([listUsersWithDetails(), getAppSettings()]);
   const activeCount = users.filter((u) => u.active).length;
+  // Only asked for while an identity provider is configured.
+  const linked = ssoEnabled ? await usersWithSsoAccount(users.map((u) => u.id)) : new Set<string>();
 
   return (
     <div className="space-y-6">
@@ -49,6 +53,7 @@ export default async function AdminEmployeesPage() {
                   <th className="px-5 py-2 text-right font-medium">Wochenstunden</th>
                   <th className="px-5 py-2 text-right font-medium">Urlaub</th>
                   <th className="px-5 py-2 font-medium">Status</th>
+                  {ssoEnabled && <th className="px-5 py-2 font-medium">SSO</th>}
                   <th className="px-5 py-2" />
                 </tr>
               </thead>
@@ -84,6 +89,15 @@ export default async function AdminEmployeesPage() {
                     <td className="px-5 py-2.5">
                       {u.active ? <Badge tone="lime">aktiv</Badge> : <Badge tone="danger">inaktiv</Badge>}
                     </td>
+                    {ssoEnabled && (
+                      <td className="px-5 py-2.5">
+                        {linked.has(u.id) ? (
+                          <Badge tone="lime">verknüpft</Badge>
+                        ) : (
+                          <Badge tone="neutral">nicht verknüpft</Badge>
+                        )}
+                      </td>
+                    )}
                     <td className="px-5 py-2.5 text-right">
                       <Link
                         href={`/admin/mitarbeitende/${u.id}`}

@@ -5,7 +5,7 @@ test("a wrong password is refused", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("E-Mail-Adresse").fill(EMPLOYEE.email);
   await page.locator("#password").fill("not-the-password");
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page.getByText("E-Mail-Adresse oder Passwort ist falsch.")).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 });
@@ -14,7 +14,7 @@ test("an admin needs the code from the app", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("E-Mail-Adresse").fill(ADMIN.email);
   await page.locator("#password").fill(ADMIN.password);
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
 
   const code = page.locator("#code");
   await code.fill("000000");

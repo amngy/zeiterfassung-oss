@@ -17,6 +17,7 @@ import {
   punchPolicySchema,
   overtimeLimitsSchema,
   calendarFeedSchema,
+  ssoPolicySchema,
 } from "@/lib/validation/settings";
 
 // Every save below writes its settings AND its audit record in one
@@ -242,6 +243,22 @@ export async function saveCalendarFeedAction(
   });
   refresh();
   return { section: "calendarFeed", ok: true, message: "Kalender-Einstellungen gespeichert." };
+}
+
+/** "Passwort-Login nur für Administration" (#25). */
+export async function saveSsoPolicyAction(
+  _prev: SettingsState | undefined,
+  formData: FormData,
+): Promise<SettingsState> {
+  const admin = await requireAdmin();
+  const parsed = ssoPolicySchema.safeParse({ passwordLoginAdminOnly: formData.get("passwordLoginAdminOnly") === "on" });
+  if (!parsed.success) return { section: "ssoPolicy", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  await prisma.$transaction(async (tx) => {
+    await setSetting("ssoPolicy", parsed.data, tx);
+    await audit(tx, admin.id, "settings.ssoPolicy", parsed.data);
+  });
+  refresh();
+  return { section: "ssoPolicy", ok: true, message: "Anmelde-Einstellungen gespeichert." };
 }
 
 async function audit(

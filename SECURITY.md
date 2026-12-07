@@ -26,3 +26,12 @@ regularly; migrations run automatically on deploy (`prisma migrate deploy`).
   header named in `CLIENT_IP_HEADER` (default `x-real-ip`). The login throttle
   depends on it; never expose the app port directly.
 - Back up the database (`pg_dump`) and test restores, see the README.
+- If single sign-on is enabled, require multi-factor authentication at the
+  identity provider (Entra: Conditional Access; Google: 2-Step Verification
+  enforced). The app does not ask for its own TOTP code on SSO sign-in.
+- Entra ID: use the tenant's GUID in `AUTH_MICROSOFT_ENTRA_ID_ISSUER`, never
+  `common`, and set the enterprise application to "Assignment required".
+- Keep `AUTH_SECRET` stable: it also signs the short-lived link cookie for
+  "Verknüpfen" under "Mein Konto".
+- Keep the password login for administrators as a break-glass path; see
+  "Passwort-Login nur für Administration" in the README.

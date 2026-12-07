@@ -36,7 +36,7 @@ export async function signIn(page: Page, who: { email: string; password: string 
   await page.goto("/login");
   await page.getByLabel("E-Mail-Adresse").fill(who.email);
   await page.locator("#password").fill(who.password);
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   if (code) {
     await page.locator("#code").fill(code);
     await page.getByRole("button", { name: "Code bestätigen" }).click();

@@ -5,6 +5,8 @@ declare module "next-auth" {
   interface User {
     role: Role;
     sessionVersion?: number;
+    /** Single sign-on only: epoch seconds at which the session ends (#25). */
+    ssoExp?: number;
   }
   interface Session {
     user: {
@@ -21,5 +23,6 @@ declare module "next-auth/jwt" {
     id: string;
     role: Role;
     sv?: number;
+    ssoExp?: number;
   }
 }

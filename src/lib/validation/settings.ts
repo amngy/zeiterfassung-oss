@@ -92,6 +92,11 @@ export const calendarFeedSchema = z.object({
   labelVacation: z.boolean().default(false),
 });
 
+/** Single sign-on (#25). */
+export const ssoPolicySchema = z.object({
+  passwordLoginAdminOnly: z.boolean().default(false),
+});
+
 export type GeneralSettingsInput = z.infer<typeof generalSettingsSchema>;
 export type RuleProfileInput = z.infer<typeof ruleProfileSchema>;
 export type BreakPolicyInput = z.infer<typeof breakPolicySchema>;

@@ -101,7 +101,7 @@ test.describe("password reset", () => {
     await expect(page.getByRole("link", { name: "Passwort vergessen?" })).toBeVisible();
     await page.getByLabel("E-Mail-Adresse").fill(person.email);
     await page.locator("#password").fill(FIRST);
-    await page.getByRole("button", { name: "Anmelden" }).click();
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
     await expect(page.getByText("E-Mail-Adresse oder Passwort ist falsch.")).toBeVisible();
   });
 
@@ -150,7 +150,7 @@ test.describe("password reset", () => {
     await page.goto("/login");
     await page.getByLabel("E-Mail-Adresse").fill(person.email);
     await page.locator("#password").fill(FIRST);
-    await page.getByRole("button", { name: "Anmelden" }).click();
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
     await expect(page.getByText("E-Mail-Adresse oder Passwort ist falsch.")).toBeVisible();
 
     await page.goto(resetLink);

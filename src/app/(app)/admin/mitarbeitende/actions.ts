@@ -17,6 +17,7 @@ import { AccountTokenError, sendAccountLink } from "@/lib/account-tokens";
 import { mailEnabled } from "@/lib/mail/config";
 import { notifyLeaveNotice } from "@/lib/notifications";
 import { TwoFactorError, resetTwoFactor } from "@/lib/two-factor";
+import { unlinkSsoAccount } from "@/lib/sso-accounts";
 import { issueKioskPin, KioskPinError, removeKioskPin } from "@/lib/kiosk-pin";
 import { bookOvertime, OvertimeError, reverseOvertimeBooking, startOvertimeAccount } from "@/lib/overtime";
 import {
@@ -253,6 +254,20 @@ export async function resetTwoFactorAction(formData: FormData): Promise<void> {
   }
   refresh(userId);
   redirect(`/admin/mitarbeitende/${userId}?ok=1`);
+}
+
+/**
+ * "Verknüpfung lösen" (#25). The person's next SSO sign-in is a first login
+ * again: an employee is re-linked by verified address, an administrator must
+ * link under "Mein Konto" by hand. Audited by unlinkSsoAccount.
+ */
+export async function unlinkSsoAccountAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const provider = String(formData.get("provider") ?? "");
+  if (!userId || !provider) return;
+  await unlinkSsoAccount({ actorId: admin.id, userId, provider });
+  refresh(userId);
 }
 
 export async function anonymizeUserAction(formData: FormData): Promise<void> {

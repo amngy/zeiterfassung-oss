@@ -105,7 +105,10 @@ auf Grundlage Ihrer Einwilligung.
 Sie selbst sehen **ausschließlich Ihre eigenen** Daten. Die Personalverwaltung
 (Administration) hat im erforderlichen Umfang Zugriff auf alle Daten. Eine
 Weitergabe an Dritte erfolgt nur, wenn dies gesetzlich vorgeschrieben oder zur
-Lohnabrechnung erforderlich ist. Gesundheitsbezogene Abwesenheitsarten (Krankheit,
+Lohnabrechnung erforderlich ist. Falls Ihre Organisation die Anmeldung über ein
+Firmenkonto (Single Sign-on, z. B. Microsoft oder Google) eingerichtet hat, erfährt
+dieser Anbieter nur, dass Sie sich anmelden; die Zeiterfassung erhält von ihm Kennung,
+E-Mail-Adresse und Namen. Gesundheitsbezogene Abwesenheitsarten (Krankheit,
 Mutterschutz, „Kind krank“, Pflege) sehen nur Sie selbst und die Verwaltung; im
 Kalender-Abo erscheinen sie ohne Art als „abwesend“.
 

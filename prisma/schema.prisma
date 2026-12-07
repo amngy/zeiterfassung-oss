@@ -188,6 +188,7 @@ model User {
   leaveReminders   LeaveReminder[]
   monthClosings    MonthClosing[]
   accessTokens     AccessToken[]
+  ssoAccounts      Account[]
   accountTokens    AccountToken[]
 
   @@index([active])
@@ -678,6 +679,27 @@ model AccessToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, kind])
+}
+
+// A user's link to an identity at a single sign-on provider (#25). Created by
+// an admin-made user's first SSO login or by a manual link under /konto, never
+// by a sign-up: SSO only signs in people who already exist. After linking, the
+// IdP's IMMUTABLE subject is the key; e-mail addresses get reassigned, so the
+// address is kept for display only. Not the Auth.js adapter's Account model.
+model Account {
+  id          String    @id @default(cuid())
+  userId      String
+  provider    String // "microsoft-entra-id" | "google" | "oidc"
+  subject     String // Entra: "<tid>:<oid>"; Google / OIDC: the `sub` claim
+  email       String? // the IdP's address at link time, informational only
+  linkedAt    DateTime  @default(now())
+  lastLoginAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
+  @@index([userId])
 }
 
 // What an AccountToken is for. PASSWORD_RESET: the person asked for a new

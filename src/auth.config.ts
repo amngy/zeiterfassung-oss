@@ -42,12 +42,24 @@ export const authConfig = {
 
       return true;
     },
-    jwt({ token, user }) {
+    jwt({ token, user, account }) {
       if (user) {
+        // An SSO sign-in must have been resolved to an app user by the signIn
+        // callback (it stamps `ssoExp`). If it was not, issue no session at
+        // all rather than one carrying the IdP's identity.
+        const ssoExp = (user as { ssoExp?: number }).ssoExp;
+        if (account && account.type !== "credentials" && typeof ssoExp !== "number") return null;
         token.id = user.id as string;
         token.role = (user as { role: Role }).role;
         token.sv = (user as { sessionVersion?: number }).sessionVersion ?? 0;
+        // Auth.js has one global maxAge; SSO sessions are shorter. A password
+        // sign-in starts a fresh token, so it never carries a stale expiry.
+        if (typeof ssoExp === "number") token.ssoExp = ssoExp;
+        else delete token.ssoExp;
       }
+      // Returning null makes Auth.js clear the session cookie (route handler and
+      // proxy alike), so an expired SSO session is simply signed out.
+      if (typeof token.ssoExp === "number" && token.ssoExp * 1000 <= Date.now()) return null;
       return token;
     },
     session({ session, token }) {

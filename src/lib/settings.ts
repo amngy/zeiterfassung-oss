@@ -90,6 +90,16 @@ export interface CalendarFeedPolicy {
   labelVacation: boolean;
 }
 
+/**
+ * Single sign-on (#25). Only meaningful while a provider is configured; the
+ * login code ignores it otherwise, so a leftover "on" can never lock everyone
+ * out after SSO was switched off.
+ */
+export interface SsoPolicy {
+  /** Password login stays for administrators (break-glass); everyone else uses SSO. */
+  passwordLoginAdminOnly: boolean;
+}
+
 export interface AppSettings {
   companyName: string;
   defaultBundesland: string; // ISO state code, e.g. "NW"
@@ -106,6 +116,7 @@ export interface AppSettings {
   punchPolicy: PunchPolicy;
   overtimeLimits: OvertimeLimits; // Arbeitszeitkonto warnings (#22)
   calendarFeed: CalendarFeedPolicy;
+  ssoPolicy: SsoPolicy;
 }
 
 // Sensible legal defaults. The operator can change every value in the admin UI;
@@ -153,6 +164,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   punchPolicy: { recordDeviceType: false, reviewRemoteOvertimeMinutes: 60, deviceLabelMonths: 3 },
   overtimeLimits: { capHours: 0, floorHours: 0 },
   calendarFeed: { teamForEmployees: false, labelVacation: false },
+  ssoPolicy: { passwordLoginAdminOnly: false },
 };
 
 /** The settings that RATE recorded time; they are date-effective. */
@@ -326,6 +338,15 @@ export async function setSetting<K extends SettingKey>(
     create: { key, value: value as object },
     update: { value: value as object },
   });
+}
+
+/**
+ * Just the SSO policy: one primary-key read, cheap enough for the login path
+ * (getAppSettings also loads the rating versions).
+ */
+export async function getSsoPolicy(): Promise<SsoPolicy> {
+  const row = await prisma.setting.findUnique({ where: { key: "ssoPolicy" } });
+  return shapeLike(DEFAULT_SETTINGS.ssoPolicy, row?.value);
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

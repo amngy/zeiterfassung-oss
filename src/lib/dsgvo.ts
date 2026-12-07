@@ -13,6 +13,9 @@
 //                                 recovery codes, access tokens (calendar
 //                                 feed, API) and password links deleted; active → false;
 //                                 anonymizedAt → now
+//   Account (SSO links, #25)      deleted: the IdP subject and address no
+//                                 longer resolve to anyone (the sign-in
+//                                 history stays in the audit trail)
 //   TimeEntry.note                → null
 //   ClockEvent.deviceLabel        → null  (channel + time stay)
 //   Absence.note                  → null  (sick notes are Art. 9 health data)
@@ -58,7 +61,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
   });
   if (!user) throw new UserError("Konto nicht gefunden.");
 
-  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens] = await Promise.all([
+  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens, ssoAccounts] = await Promise.all([
     prisma.timeEntry.findMany({ where: { userId }, orderBy: { start: "asc" } }),
     prisma.clockEvent.findMany({
       where: { userId },
@@ -77,6 +80,13 @@ export async function exportUserData(userId: string): Promise<unknown> {
       where: { userId },
       orderBy: { createdAt: "asc" },
       select: { kind: true, label: true, createdAt: true, lastUsedAt: true },
+    }),
+    // Linked single sign-on identities (#25): the provider's subject, the
+    // address it had at link time, and when the link was made and last used.
+    prisma.account.findMany({
+      where: { userId },
+      orderBy: { linkedAt: "asc" },
+      select: { provider: true, subject: true, email: true, linkedAt: true, lastLoginAt: true },
     }),
   ]);
 
@@ -121,6 +131,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
     leaveReminders,
     settingVersions,
     accessTokens,
+    ssoAccounts,
     auditLog,
   };
 }
@@ -243,6 +254,9 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
       });
       await tx.recoveryCode.deleteMany({ where: { userId } });
       await tx.accessToken.deleteMany({ where: { userId } });
+      // The SSO links go with the person: their IdP subject must not resolve
+      // to this (now placeholder, inactive) account any more.
+      const ssoLinks = await tx.account.deleteMany({ where: { userId } });
       await tx.accountToken.deleteMany({ where: { userId } });
 
       // Clear the free-text columns that may carry personal data; keep the time
@@ -290,6 +304,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
           clockDeviceLabelsCleared: deviceLabels.count,
           correctionTextsRedacted: correctionTexts.count,
           overtimeNotesCleared: overtimeNotes.count,
+          ssoLinksRemoved: ssoLinks.count,
         },
         reason: "DSGVO Art. 17: Anonymisierung",
       });

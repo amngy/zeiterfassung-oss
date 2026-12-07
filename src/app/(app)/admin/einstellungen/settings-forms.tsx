@@ -18,6 +18,7 @@ import {
   savePunchPolicyAction,
   saveOvertimeLimitsAction,
   saveCalendarFeedAction,
+  saveSsoPolicyAction,
   type SettingsState,
 } from "./actions";
 
@@ -401,6 +402,22 @@ export function CalendarFeedForm({ s }: { s: AppSettings }) {
         label="Urlaub im Kalender als „Urlaub“ benennen"
         defaultChecked={s.calendarFeed.labelVacation}
         info="Aus: Jeder Eintrag heißt „abwesend“. An: Urlaub heißt „Urlaub“, alles andere „abwesend“. Dann lässt sich aus „abwesend“ schließen, dass es kein Urlaub ist. Vorher mit der oder dem Datenschutzbeauftragten und dem Betriebsrat abstimmen."
+      />
+      <Banner state={state} />
+      <SaveButton pending={pending} />
+    </form>
+  );
+}
+
+export function SsoPolicyForm({ s }: { s: AppSettings }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(saveSsoPolicyAction, {});
+  return (
+    <form action={action} className="space-y-4">
+      <Check2
+        name="passwordLoginAdminOnly"
+        label="Passwort-Login nur für Administration"
+        defaultChecked={s.ssoPolicy.passwordLoginAdminOnly}
+        info="Aus: Alle können sich weiterhin mit Passwort anmelden. An: Nur Konten mit Verwaltungsrechten melden sich mit Passwort an (Notzugang), alle anderen nur über Single Sign-on. Erst einschalten, wenn die Beschäftigten ihre Konten verknüpft haben: wer noch nicht verknüpft ist, kann sich sonst nicht anmelden. Bereits angemeldete Sitzungen bleiben bestehen."
       />
       <Banner state={state} />
       <SaveButton pending={pending} />
