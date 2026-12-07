@@ -14,7 +14,7 @@ import {
 } from "@/lib/users";
 import { anonymizeUser } from "@/lib/dsgvo";
 import { AccountTokenError, sendAccountLink } from "@/lib/account-tokens";
-import { mailEnabled } from "@/lib/mail/config";
+import { mailEnabled } from "@/lib/mail/runtime";
 import { notifyLeaveNotice } from "@/lib/notifications";
 import { TwoFactorError, resetTwoFactor } from "@/lib/two-factor";
 import { unlinkSsoAccount } from "@/lib/sso-accounts";
@@ -94,7 +94,7 @@ export async function createUserAction(
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   // Without mail there is no invitation, so the password stays required.
-  const invite = !parsed.data.password && mailEnabled();
+  const invite = !parsed.data.password && (await mailEnabled());
   if (!parsed.data.password && !invite) return { error: "Bitte ein Passwort angeben." };
 
   let newId: string;
@@ -478,6 +478,6 @@ export async function recordLeaveReminderAction(_prev: FormState, formData: Form
       // The letter goes out after the response, from the notice just recorded.
       after(() => notifyLeaveNotice(userId, year));
     },
-    mailEnabled() ? "Hinweis vermerkt. Das Schreiben wird per E-Mail gesendet." : "Hinweis vermerkt.",
+    (await mailEnabled()) ? "Hinweis vermerkt. Das Schreiben wird per E-Mail gesendet." : "Hinweis vermerkt.",
   );
 }

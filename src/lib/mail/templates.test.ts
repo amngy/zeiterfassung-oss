@@ -5,7 +5,9 @@ import {
   inviteMail,
   leaveNoticeMail,
   lifetimeLabel,
+  mailSettingsChangedMail,
   passwordResetMail,
+  testMail,
 } from "./templates";
 
 const app = "Zeiterfassung";
@@ -67,10 +69,26 @@ describe("wording rules", () => {
       absenceDecisionMail({ appName: app, name: "A", approved: true, typeLabel: "Urlaub", period: "p", days: "1", link: "l" }),
       correctionDecisionMail({ appName: app, name: "A", approved: true, summary: "s", decisionNote: "n", link: "l" }),
       leaveNoticeMail({ appName: app, name: "A", year: 2026 }),
+      testMail({ appName: app, name: "A" }),
+      mailSettingsChangedMail({ appName: app, name: "A", actorName: "B", link: "l" }),
     ];
     for (const m of mails) {
       expect(all(m)).not.toContain("—");
       expect(all(m).toLowerCase()).not.toMatch(/krank|au-|attest/);
     }
+  });
+});
+
+describe("mail settings notice", () => {
+  it("names who changed it and links to the settings, without any server detail", () => {
+    const m = mailSettingsChangedMail({
+      appName: app,
+      name: "Anna",
+      actorName: "Bernd Beispiel",
+      link: "https://x.de/admin/e-mail",
+    });
+    expect(m.text).toContain("von Bernd Beispiel geändert");
+    expect(m.text).toContain("https://x.de/admin/e-mail");
+    expect(m.subject).toContain("E-Mail-Einstellungen");
   });
 });

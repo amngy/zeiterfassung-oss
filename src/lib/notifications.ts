@@ -1,6 +1,6 @@
 import { BRAND } from "@/config/brand";
 import { prisma } from "@/lib/db";
-import { mailEnabled, mailLinkOrigin } from "@/lib/mail/config";
+import { mailEnabled, mailLinkOrigin } from "@/lib/mail/runtime";
 import { sendMail } from "@/lib/mail/send";
 import {
   absenceDecisionMail,
@@ -42,7 +42,7 @@ function dayLabel(date: Date): string {
 /** The person's vacation / absence request was approved or rejected. */
 export async function notifyAbsenceDecision(absenceId: string): Promise<void> {
   try {
-    if (!mailEnabled()) return;
+    if (!(await mailEnabled())) return;
     const a = await prisma.absence.findUnique({
       where: { id: absenceId },
       include: { user: { select: RECIPIENT } },
@@ -63,7 +63,7 @@ export async function notifyAbsenceDecision(absenceId: string): Promise<void> {
       typeLabel: ABSENCE_LABEL[a.type],
       period: first === last ? first : `${first} bis ${last}`,
       days: a.hours == null ? formatDays(a.workingDaysCount) : null,
-      link: `${mailLinkOrigin()}/abwesenheit`,
+      link: `${await mailLinkOrigin()}/abwesenheit`,
     });
     await sendMail({ to: a.user.email, ...mail });
   } catch (e) {
@@ -74,7 +74,7 @@ export async function notifyAbsenceDecision(absenceId: string): Promise<void> {
 /** The person's correction request was approved or rejected (with the decision note). */
 export async function notifyCorrectionDecision(correctionId: string): Promise<void> {
   try {
-    if (!mailEnabled()) return;
+    if (!(await mailEnabled())) return;
     const c = await prisma.correctionRequest.findUnique({
       where: { id: correctionId },
       include: { user: { select: RECIPIENT } },
@@ -94,7 +94,7 @@ export async function notifyCorrectionDecision(correctionId: string): Promise<vo
       approved: c.status === "APPROVED",
       summary,
       decisionNote: c.decisionNote?.trim() || null,
-      link: `${mailLinkOrigin()}/zeiten`,
+      link: `${await mailLinkOrigin()}/zeiten`,
     });
     await sendMail({ to: c.user.email, ...mail });
   } catch (e) {
@@ -105,7 +105,7 @@ export async function notifyCorrectionDecision(correctionId: string): Promise<vo
 /** The take-your-leave notice, mailed as the same PDF letter the admin can download. */
 export async function notifyLeaveNotice(userId: string, year: number): Promise<void> {
   try {
-    if (!mailEnabled()) return;
+    if (!(await mailEnabled())) return;
     const user = await prisma.user.findUnique({ where: { id: userId }, select: RECIPIENT });
     if (!mayMail(user)) return;
     const letter = await leaveNoticeLetter(userId, year);

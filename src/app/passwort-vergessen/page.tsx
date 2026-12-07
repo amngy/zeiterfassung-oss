@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { AuthShell } from "@/components/auth-shell";
-import { mailEnabled } from "@/lib/mail/config";
+import { mailEnabled } from "@/lib/mail/runtime";
 import { ForgotPasswordForm } from "./form";
 
 export const metadata: Metadata = { title: "Passwort vergessen" };
 
 export default async function ForgotPasswordPage() {
-  // Whether mail is configured is read from the environment at request time.
+  // Whether mail is configured is read at request time (environment or settings).
   await connection();
-  if (!mailEnabled()) {
+  if (!(await mailEnabled())) {
     return (
       <AuthShell title="Passwort vergessen">
         <p className="text-sm text-muted">
