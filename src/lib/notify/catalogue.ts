@@ -28,7 +28,7 @@ export type EmailMode = "OFF" | "IMMEDIATE" | "DIGEST";
 export const EMAIL_MODES: readonly EmailMode[] = ["OFF", "IMMEDIATE", "DIGEST"];
 
 /** Where a kind is listed on the preferences page. */
-export type KindGroup = "personal" | "reminder" | AuditCategory | "punch";
+export type KindGroup = "personal" | "reminder" | "adminReminder" | AuditCategory | "punch";
 
 export interface KindDef {
   key: string;
@@ -86,7 +86,7 @@ const ADMIN_REMINDERS: KindDef[] = [
 ].map(([key, label]) => ({
   key: key!,
   audience: "admin" as const,
-  group: "reminder" as const,
+  group: "adminReminder" as const,
   label: label!,
   defaults: ON,
   mandatory: false,
@@ -172,9 +172,26 @@ export function kindsFor(role: "ADMIN" | "EMPLOYEE"): KindDef[] {
   return KINDS.filter((k) => kindAllowed(k, role));
 }
 
+/**
+ * The two parts of the preferences page: what concerns the person themselves
+ * (everyone), and what happens to others and in the company (administrators
+ * only). Each part is saved on its own.
+ */
+export type PreferenceSection = "own" | "admin";
+
+export function sectionOf(def: KindDef): PreferenceSection {
+  return def.audience === "all" ? "own" : "admin";
+}
+
+/** The kinds of one part of the page for this role; empty for the admin part of an employee. */
+export function kindsInSection(section: PreferenceSection, role: "ADMIN" | "EMPLOYEE"): KindDef[] {
+  return kindsFor(role).filter((k) => sectionOf(k) === section);
+}
+
 export const GROUP_LABEL: Record<KindGroup, string> = {
   personal: "Meine Anträge und Änderungen",
-  reminder: "Erinnerungen",
+  reminder: "Erinnerungen für mich",
+  adminReminder: "Erinnerungen für die Verwaltung",
   punch: "Stempelungen",
   ...Object.fromEntries(Object.entries(CATEGORY_META).map(([k, v]) => [k, v.label])),
 } as Record<KindGroup, string>;
@@ -183,6 +200,7 @@ export const GROUP_LABEL: Record<KindGroup, string> = {
 export const GROUP_ORDER: KindGroup[] = [
   "personal",
   "reminder",
+  "adminReminder",
   "abwesenheit",
   "korrektur",
   "zeit",

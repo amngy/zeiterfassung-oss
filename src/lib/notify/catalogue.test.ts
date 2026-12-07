@@ -7,6 +7,7 @@ import {
   kindAllowed,
   kindDef,
   kindsFor,
+  kindsInSection,
   KINDS,
   mailFor,
   mayDetail,
@@ -66,6 +67,17 @@ describe("catalogue", () => {
     expect(employee).not.toContain("reminder.request_overdue");
     expect(kindsFor("ADMIN").length).toBeGreaterThan(employee.length);
     expect(kindAllowed(kindDef("punch")!, "EMPLOYEE")).toBe(false);
+  });
+
+  it("splits the page: an employee has only their own part, every audit action is in the admin part", () => {
+    expect(kindsInSection("admin", "EMPLOYEE")).toEqual([]);
+    const own = kindsInSection("own", "ADMIN");
+    expect(own.map((k) => k.key)).toEqual(kindsFor("EMPLOYEE").map((k) => k.key));
+    expect(own.every((k) => k.group === "personal" || k.group === "reminder")).toBe(true);
+    const admin = kindsInSection("admin", "ADMIN");
+    for (const key of ACTION_KEYS) expect(admin.map((k) => k.key)).toContain(key);
+    expect(admin.some((k) => k.group === "personal" || k.group === "reminder")).toBe(false);
+    expect(kindDef("reminder.request_overdue")!.group).toBe("adminReminder");
   });
 
   it("defaults: requests, withdrawals and sick days on, everything else off", () => {

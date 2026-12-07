@@ -25,6 +25,8 @@ export interface GroupRows {
 }
 
 interface Props {
+  /** Which part of the page this form saves; the server only touches that part. */
+  section: "own" | "admin";
   groups: GroupRows[];
   /** Mail is set up on this server; without it the mail choices are hidden. */
   mailOn: boolean;
@@ -34,7 +36,7 @@ interface Props {
   bulk: boolean;
 }
 
-export function PreferencesForm({ groups, mailOn, digestOn, bulk }: Props) {
+export function PreferencesForm({ section, groups, mailOn, digestOn, bulk }: Props) {
   const [state, action, pending] = useActionState<PreferencesState, FormData>(savePreferencesAction, {});
   const [values, setValues] = React.useState(() => {
     const map: Record<string, { inApp: boolean; email: Email }> = {};
@@ -55,6 +57,7 @@ export function PreferencesForm({ groups, mailOn, digestOn, bulk }: Props) {
 
   return (
     <form action={action} className="space-y-6">
+      <input type="hidden" name="section" value={section} />
       {groups.map((g) => (
         <fieldset key={g.key} className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
