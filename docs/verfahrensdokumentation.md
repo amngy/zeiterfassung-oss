@@ -362,7 +362,12 @@ berücksichtigen.
 
 ### 6.5 E-Mail-Versand
 
-Optional, eingeschaltet durch `SMTP_URL`, `MAIL_FROM` und `AUTH_URL`. Versendet werden:
+Optional, eingeschaltet durch `SMTP_URL`, `MAIL_FROM` und `AUTH_URL` oder durch eine
+Administration unter Einstellungen → E-Mail (dann mit gültiger `AUTH_URL`; gesetzte
+Umgebungsvariablen haben Vorrang). Das SMTP-Passwort wird dabei verschlüsselt in
+der Datenbank gespeichert und nie angezeigt; Änderungen werden im Protokoll vermerkt
+(`settings.mail`, ohne Passwort; `settings.mail.test` für Testmails) und den anderen
+Administrator:innen per Mail mitgeteilt. Versendet werden:
 Einladung neuer Konten und Link zum Zurücksetzen des Passworts (einmal
 verwendbar, 7 Tage bzw. 60 Minuten gültig, nur als Hash gespeichert),
 Mitteilung über die Entscheidung zu Urlaubs- und Korrekturanträgen (mit
