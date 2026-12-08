@@ -168,6 +168,49 @@ function StatusFlags({
   );
 }
 
+const PAYROLL_HOURLY_HINT = `Die Arbeitsstunden des Monats gehen in den Lohnexport, mit der Lohnart aus den Einstellungen. Für Monatsgehälter aus lassen.`;
+const PAYROLL_EXCLUDE_HINT = `Die Person erscheint nicht im Lohnexport, auch nicht mit ihren Abwesenheiten. Für Personen, deren Lohn anderswo abgerechnet wird.`;
+
+/** Payroll export (#20): Personalnummer and the two payroll flags of a person. */
+function PayrollFields({
+  personnelNumber,
+  paidHourly,
+  excludeFromPayrollExport,
+}: {
+  personnelNumber?: string;
+  paidHourly?: boolean;
+  excludeFromPayrollExport?: boolean;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field
+        label="Personalnummer (Lohnabrechnung)"
+        htmlFor="pf-pnr"
+        hint="1 bis 20 Buchstaben oder Ziffern"
+        info={`Wird in die Lohnexport-Datei geschrieben und muss zur Nummer im Lohnprogramm passen. Jede Personalnummer gibt es nur einmal.`}
+      >
+        <Input id="pf-pnr" name="personnelNumber" maxLength={20} autoComplete="off" defaultValue={personnelNumber ?? ""} />
+      </Field>
+      <div className="flex flex-col gap-2 pt-1">
+        <div className="flex items-center gap-1.5">
+          <label className="flex items-center gap-2.5 text-sm">
+            <input type="checkbox" name="paidHourly" defaultChecked={paidHourly} className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
+            <span className="text-ink">Wird nach Stunden bezahlt (Stundenlohn)</span>
+          </label>
+          <InfoHint>{PAYROLL_HOURLY_HINT}</InfoHint>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <label className="flex items-center gap-2.5 text-sm">
+            <input type="checkbox" name="excludeFromPayrollExport" defaultChecked={excludeFromPayrollExport} className="h-4 w-4 rounded-sm border-black/20 accent-lime" />
+            <span className="text-ink">Vom Lohnexport ausnehmen</span>
+          </label>
+          <InfoHint>{PAYROLL_EXCLUDE_HINT}</InfoHint>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function CreateUserForm({ defaultVacationDays, mailOn }: { defaultVacationDays: number; mailOn: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createUserAction, {});
   return (
@@ -231,6 +274,7 @@ export function CreateUserForm({ defaultVacationDays, mailOn }: { defaultVacatio
         </Field>
       </div>
       <StatusFlags />
+      <PayrollFields />
       <div>
         <WeekdayHoursHeading />
         <WeekdayHoursFields />
@@ -270,6 +314,9 @@ export interface ProfileDefaults {
   isMinijob: boolean;
   exemptFromTimeRecording: boolean;
   exemptFromAutoBreak: boolean;
+  personnelNumber: string;
+  paidHourly: boolean;
+  excludeFromPayrollExport: boolean;
 }
 
 export function ProfileForm({
@@ -349,6 +396,11 @@ export function ProfileForm({
         exemptAutoBreak={user.exemptFromAutoBreak}
         todayKey={todayKey}
         exemptionHistory={exemptionHistory}
+      />
+      <PayrollFields
+        personnelNumber={user.personnelNumber}
+        paidHourly={user.paidHourly}
+        excludeFromPayrollExport={user.excludeFromPayrollExport}
       />
       <Banner state={state} />
       <div className="flex justify-end">

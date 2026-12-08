@@ -144,6 +144,9 @@ export default async function AdminEmployeeDetailPage({
               isMinijob: user.isMinijob,
               exemptFromTimeRecording: user.exemptFromTimeRecording,
               exemptFromAutoBreak: user.exemptFromAutoBreak,
+              personnelNumber: user.personnelNumber,
+              paidHourly: user.paidHourly,
+              excludeFromPayrollExport: user.excludeFromPayrollExport,
             }}
             todayKey={todayKey}
             exemptionHistory={user.autoBreakExemptions.map(

@@ -8,6 +8,7 @@ import {
   Settings,
   ClipboardList,
   ClipboardCheck,
+  Banknote,
   UserCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -40,6 +41,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/korrekturen", label: "Korrekturen", icon: ClipboardCheck },
   { href: "/admin/abwesenheiten", label: "Abwesenheiten", icon: CalendarCheck },
   { href: "/admin/auswertung", label: "Auswertungen", icon: FileText },
+  { href: "/admin/lohnexport", label: "Lohnexport", icon: Banknote, also: ["/admin/lohnexport/einstellungen"] },
   {
     href: "/admin/einstellungen",
     label: "Einstellungen",
