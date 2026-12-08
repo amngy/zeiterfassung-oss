@@ -13,6 +13,8 @@ import {
   formatDays,
 } from "@/lib/time";
 import { ABSENCE_LABEL, isAbsenceKind } from "@/lib/time/absence-kinds";
+import { getPayrollTarget } from "@/lib/exports/payroll/registry";
+import { isPayrollTargetId } from "@/lib/exports/payroll/settings";
 import { LEAVE_BOOKING_LABEL, type LeaveBookingKind } from "@/lib/time/leave-bookings";
 
 /** Minimal shape the view-model builder needs from an audit row. */
@@ -211,6 +213,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "settings.ssoPolicy": { label: "Einstellungen · Anmeldung", category: "einstellung" },
   "settings.calendarFeed": { label: "Einstellungen · Kalender-Abo", category: "einstellung" },
   "settings.notificationPolicy": { label: "Einstellungen · Benachrichtigungen", category: "einstellung" },
+  "settings.payrollExport": { label: "Einstellungen · Lohnexport", category: "einstellung" },
   "token.calendar.create": { label: "Kalender-Abo eingerichtet", category: "konto" },
   "token.calendar.rotate": { label: "Kalender-Abo erneuert", category: "konto" },
   "token.calendar.revoke": { label: "Kalender-Abo entfernt", category: "konto" },
@@ -222,6 +225,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "overtime.carry-forward": { label: "Saldovortrag im Arbeitszeitkonto", category: "system" },
   "month.close": { label: "Monat abgeschlossen", category: "zeit" },
   "month.reopen": { label: "Monat wieder geöffnet", category: "zeit" },
+  "payroll.export": { label: "Lohnexport erzeugt", category: "zeit" },
 
   // Terminals (QR-Code am Eingang)
   "terminal.create": { label: "Terminal angelegt", category: "einstellung" },
@@ -462,6 +466,9 @@ const USER_FIELDS: FieldSpec[] = [
   { key: "isMinijob", label: "Minijob", format: boolDe },
   { key: "exemptFromTimeRecording", label: "Von der Zeiterfassung befreit", format: boolDe },
   { key: "exemptFromAutoBreak", label: "Ohne automatischen Pausenabzug", format: boolDe },
+  { key: "personnelNumber", label: "Personalnummer", format: strOrDash },
+  { key: "paidHourly", label: "Stundenlohn", format: boolDe },
+  { key: "excludeFromPayrollExport", label: "Vom Lohnexport ausgenommen", format: boolDe },
 ];
 
 const dateOrDash = (v: unknown) => {
@@ -576,6 +583,52 @@ function settingsText(v: unknown): string | undefined {
   if (withdrawn) return `Geplante Änderung ab ${shortDate(withdrawn)} zurückgenommen`;
   const from = asStr(o.effectiveFrom);
   return from ? `Gilt ab ${shortDate(from)}` : undefined;
+}
+
+/** "DATEV LODAS" for a stored target id; "kein Export" for none, the raw value for an unknown one. */
+function payrollTargetLabel(v: unknown): string {
+  const id = asStr(v);
+  if (!id || id === "none") return "kein Export";
+  return isPayrollTargetId(id) ? (getPayrollTarget(id)?.label ?? id) : id;
+}
+
+/** What a save of the payroll export settings changed, in a line. */
+function payrollSettingsText(oldValue: unknown, newValue: unknown): string | undefined {
+  const o = asObj(oldValue);
+  const n = asObj(newValue);
+  if (!n) return undefined;
+  const parts: string[] = [];
+  const before = o ? payrollTargetLabel(o.target) : null;
+  const after = payrollTargetLabel(n.target);
+  parts.push(before !== null && before !== after ? `Ziel: ${before} → ${after}` : `Ziel: ${after}`);
+  const changed = (key: string) => JSON.stringify(o?.[key]) !== JSON.stringify(n[key]);
+  if (o) {
+    if (changed("datev")) parts.push("DATEV-Angaben geändert");
+    if (changed("csv")) parts.push("CSV-Format geändert");
+    if (changed("wageTypes")) parts.push("Lohnarten geändert");
+    if (changed("absences")) parts.push("Abwesenheitsarten geändert");
+  }
+  return parts.join(" · ");
+}
+
+/** "2026-06 · DATEV LODAS · 12 Mitarbeitende", what an export wrote. */
+function payrollExportText(v: unknown): string | undefined {
+  const o = asObj(v);
+  if (!o) return undefined;
+  const month = asStr(o.month);
+  const count = asNum(o.employees);
+  const parts = [
+    month ? formatDayKeyMonth(month) : null,
+    payrollTargetLabel(o.target),
+    count !== null ? `${count} ${count === 1 ? "Mitarbeiter:in" : "Mitarbeitende"}` : null,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
+
+/** "2026-06" → "06/2026" */
+function formatDayKeyMonth(month: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  return m ? `${m[2]}/${m[1]}` : month;
 }
 
 /** Build the change summary for one audit row. */
@@ -741,6 +794,10 @@ export function summarizeDetail(
     case "retention.purge":
       return { text: retentionText(newValue) };
 
+    case "settings.payrollExport":
+      return { text: payrollSettingsText(oldValue, newValue) };
+    case "payroll.export":
+      return { text: payrollExportText(newValue) };
     case "settings.calendarFeed": {
       const n = asObj(newValue);
       if (!n) return {};

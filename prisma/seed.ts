@@ -189,6 +189,9 @@ async function main(): Promise<void> {
     /** Carried over into the current year (booked as CARRY_OVER). */
     carryOverDays?: number;
     isMinijob?: boolean;
+    /** Payroll export (#20): the Personalnummer, and whether the person is paid by the hour. */
+    personnelNumber: string;
+    paidHourly?: boolean;
     schedule: WeekdayHours;
   }> = [
     {
@@ -198,6 +201,7 @@ async function main(): Promise<void> {
       employmentStart: "2022-03-01",
       vacationDaysPerYear: 28,
       carryOverDays: 5,
+      personnelNumber: "1001",
       schedule: { mon: 8, tue: 8, wed: 8, thu: 8, fri: 8, sat: 0, sun: 0 },
     },
     {
@@ -206,6 +210,7 @@ async function main(): Promise<void> {
       name: "Bilal Yıldız",
       employmentStart: "2021-06-15",
       vacationDaysPerYear: 28, // at a 5-day week → 22,5 days on his 4-day week
+      personnelNumber: "1002",
       schedule: { mon: 10, tue: 10, wed: 10, thu: 10, fri: 0, sat: 0, sun: 0 },
     },
     {
@@ -215,6 +220,8 @@ async function main(): Promise<void> {
       employmentStart: "2025-09-01",
       vacationDaysPerYear: 28, // at a 5-day week → 17 days on her 3-day week
       isMinijob: true,
+      personnelNumber: "1003",
+      paidHourly: true, // the one demo employee whose worked hours go to payroll
       schedule: { mon: 0, tue: 6, wed: 6, thu: 6, fri: 0, sat: 0, sun: 0 },
     },
   ];
@@ -227,6 +234,8 @@ async function main(): Promise<void> {
         name: e.name,
         vacationDaysPerYear: e.vacationDaysPerYear,
         isMinijob: e.isMinijob ?? false,
+        personnelNumber: e.personnelNumber,
+        paidHourly: e.paidHourly ?? false,
         employmentStart: new Date(e.employmentStart),
       },
       create: {
@@ -236,6 +245,8 @@ async function main(): Promise<void> {
         passwordHash: demoPassword,
         vacationDaysPerYear: e.vacationDaysPerYear,
         isMinijob: e.isMinijob ?? false,
+        personnelNumber: e.personnelNumber,
+        paidHourly: e.paidHourly ?? false,
         employmentStart: new Date(e.employmentStart),
       },
     });

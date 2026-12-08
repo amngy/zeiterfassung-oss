@@ -6,6 +6,7 @@ import { requireActiveUser } from "@/lib/session";
 import { deleteFutureRatingVersion, saveRatingVersion, setSetting, type RatingKey } from "@/lib/settings";
 import { writeAudit } from "@/lib/audit";
 import { MonthClosingError } from "@/lib/month-closing";
+import { savePayrollExportSettings } from "@/lib/exports/payroll/save";
 import { prisma } from "@/lib/db";
 import {
   generalSettingsSchema,
@@ -32,6 +33,8 @@ export interface SettingsState {
   ok?: boolean;
   message?: string;
   error?: string;
+  /** Every problem found, where a section can have several (payroll export). */
+  errors?: string[];
   section?: string;
 }
 
@@ -297,4 +300,29 @@ async function audit(
     targetType: "Setting",
     newValue: value as Prisma.InputJsonObject,
   });
+}
+
+/**
+ * Payroll export (#20). The form posts the whole settings object as JSON in the
+ * field `payload` (see PayrollExportSettings in @/lib/exports/payroll/settings).
+ * Validation is shared with the export itself, so what is saved can be exported.
+ */
+export async function savePayrollExportAction(
+  _prev: SettingsState | undefined,
+  formData: FormData,
+): Promise<SettingsState> {
+  const admin = await requireAdmin();
+  let input: unknown;
+  try {
+    input = JSON.parse(String(formData.get("payload") ?? ""));
+  } catch {
+    return { section: "payrollExport", error: "Ungültige Eingabe." };
+  }
+  const result = await savePayrollExportSettings({ actorId: admin.id, input });
+  if (!result.ok) {
+    return { section: "payrollExport", error: result.errors[0] ?? "Ungültige Eingabe.", errors: result.errors };
+  }
+  refresh();
+  revalidatePath("/admin/lohnexport");
+  return { section: "payrollExport", ok: true, message: "Einstellungen zum Lohnexport gespeichert." };
 }

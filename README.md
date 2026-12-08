@@ -19,6 +19,7 @@ sick leave, and produces payroll-ready exports. The user interface is German.
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
+- [Payroll export](#payroll-export)
 - [Deployment](#deployment)
 - [Backup and restore](#backup-and-restore)
 - [Security](#security)
@@ -308,6 +309,59 @@ logo, the © line on the login page and the two brand colours used by Tailwind
 and the PDF export. To rebrand, edit that file and put your logo in `public/`.
 The company name printed on reports is a separate setting under
 *Einstellungen*.
+
+## Payroll export
+
+The monthly payroll export lives under *Lohnexport*. The target, the wage types
+and the absence mapping are set under *Lohnexport › Einstellungen*; the export
+itself is on the first tab, one month at a time.
+
+**Contains:** per person and month, the worked hours of employees paid by the
+hour (Personalnummer and *Stundenlohn* set on the person), the overtime payout
+of the month, and the absence days or hours per kind from approved requests.
+Hours are the figures of the monthly report.
+
+**Does not contain:** surcharges (night, Sunday, holiday), cost centres, master
+data, attendance hours of salaried staff, or the switch from K to K6 after six
+weeks of sickness.
+
+**Targets:**
+
+- *DATEV LODAS*: one ASCII file per Mandant and month, sectioned.
+- *DATEV Lohn und Gehalt*: one ASCII file per Mandant and month, plus a static
+  INI layout file for the import setup.
+- *Lohnarten-CSV*: configurable columns, delimiter, header and encoding; the
+  preset *Lexware lohn+gehalt* fixes them.
+- *Monatsübersicht*: one CSV row per person for checking or manual entry. It is
+  not an import file.
+
+**Preconditions.** The preview lists every blocking problem; while one exists
+the download answers 409 and shows the same list.
+
+- The month is in the past and closed for each included person (Monatsabschluss).
+- Each included person has a Personalnummer that the target accepts. DATEV
+  without *betriebliche Personalnummer* needs digits only, no leading zero.
+- No absence request of the month is still pending, and no entry of the month
+  is open or longer than 16 hours.
+- Every wage type and absence key that occurs in the month is set. DATEV needs
+  Beraternummer and Mandantennummer.
+
+**Not verified against a real import** (see the notes shown in the settings):
+
+- The LODAS `as_kal` keys are not preset; the tax advisor supplies them.
+- The LODAS `[Entfernen]` section is assumed to cover the person's movements
+  of the month. It has never been imported.
+- The field name for the betriebliche Personalnummer in LODAS
+  (`pnr_betriebliche#psd`) is inferred from other DATEV tables.
+- The Lohn und Gehalt file is assumed to be Windows-1252; DATEV's specification
+  does not say.
+- Lexware publishes only the field list. The header line and the encoding of the
+  preset are assumptions.
+
+**Adding a target:** implement `PayrollTarget` in a new module under
+`src/lib/exports/payroll/targets/`, add tests next to it with exact expected
+output, and register it in `registry.ts` (its id also goes into
+`PAYROLL_TARGET_IDS` in `settings.ts`).
 
 ## Deployment
 

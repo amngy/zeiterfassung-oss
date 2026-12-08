@@ -6,7 +6,8 @@
 //
 // WHAT `anonymizeUser` SCRUBS, all in ONE transaction:
 //
-//   User                          name, email → placeholders; passwordHash → an
+//   User                          name, email → placeholders; personnelNumber
+//                                 (payroll export) → null; passwordHash → an
 //                                 unusable value; birthDate, bundesland and the
 //                                 Schwerbehinderung flag/dates → null/false;
 //                                 second factor and terminal PIN → cleared,
@@ -114,7 +115,8 @@ export async function exportUserData(userId: string): Promise<unknown> {
 
   // Strip the password hash, the second-factor secrets and the terminal PIN
   // (they are login credentials, not information about the person); everything
-  // else is theirs.
+  // else is theirs, the Personalnummer of the payroll export included (`profile`
+  // carries every remaining column of the User row).
   const {
     passwordHash: _passwordHash,
     totpSecret: _totpSecret,
@@ -245,6 +247,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
           passwordHash: unusableHash,
           birthDate: null,
           bundesland: null,
+          personnelNumber: null,
           isSchwerbehindert: false,
           schwerbehindertFrom: null,
           schwerbehindertTo: null,

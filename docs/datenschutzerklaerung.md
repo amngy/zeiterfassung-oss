@@ -18,7 +18,8 @@ Beschäftigten sowie der Verwaltung von **Urlaub und Abwesenheiten**. Erfasst un
 verarbeitet werden insbesondere:
 
 - Stammdaten: Name, dienstliche E-Mail-Adresse, Rolle, Eintritts-/Austrittsdatum,
-  Bundesland (für Feiertage), Beschäftigungsmerkmale (z. B. Minijob, leitende
+  Bundesland (für Feiertage), Personalnummer der Lohnabrechnung (für den Export an
+  die Lohnbuchhaltung), Beschäftigungsmerkmale (z. B. Minijob, leitende
   Funktion), ggf. Geburtsdatum (zur Anwendung des Jugendarbeitsschutzes) und
   Status der Schwerbehinderung (für den gesetzlichen Zusatzurlaub). [Nur falls
   genutzt:] eine PIN zum Stempeln am Terminal, nur als nicht umkehrbarer Hash

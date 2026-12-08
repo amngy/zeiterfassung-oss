@@ -14,6 +14,7 @@ import { UNUSABLE_PASSWORD_HASH, hasUsablePassword } from "@/lib/account-token-f
 import { autoBreakExemptToday, getAutoBreakExemptions, setAutoBreakExemption } from "@/lib/settings";
 import { recountApprovedVacations } from "@/lib/absences";
 import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";
+import { PERSONNEL_NUMBER, PERSONNEL_NUMBER_MESSAGE } from "@/lib/exports/payroll/validate";
 import { berlinDayKey, versionOn, weeklyTargetHours, type Versioned, type WeekdayHours } from "@/lib/time";
 
 /** Thrown for expected, user-facing guard violations (turned into messages). */
@@ -36,6 +37,33 @@ function scheduleToHours(s: {
   };
 }
 
+/**
+ * The Personalnummer as stored: trimmed, null when blank. Anything outside
+ * 1–20 letters/digits is refused here as well as in the form schema, because it
+ * is written into delimiter-separated payroll files (and the database has a
+ * CHECK for the same rule).
+ */
+function cleanPersonnelNumber(raw: string | undefined): string | null {
+  const value = (raw ?? "").trim();
+  if (value === "") return null;
+  if (!PERSONNEL_NUMBER.test(value)) throw new UserError(PERSONNEL_NUMBER_MESSAGE);
+  return value;
+}
+
+/** Refuse a Personalnummer another account already has. */
+async function assertPersonnelNumberFree(
+  tx: Prisma.TransactionClient,
+  personnelNumber: string | null,
+  exceptUserId?: string,
+): Promise<void> {
+  if (personnelNumber === null) return;
+  const other = await tx.user.findFirst({
+    where: { personnelNumber, ...(exceptUserId ? { id: { not: exceptUserId } } : {}) },
+    select: { id: true },
+  });
+  if (other) throw new UserError("Diese Personalnummer wird bereits verwendet.");
+}
+
 // ── Queries ──────────────────────────────────────────────────────────────────
 
 export interface UserListRow {
@@ -48,6 +76,7 @@ export interface UserListRow {
   exemptFromTimeRecording: boolean;
   exemptFromAutoBreak: boolean;
   bundesland: string | null;
+  personnelNumber: string | null;
   /** Sum of the currently-effective schedule's weekday hours. */
   weeklyHours: number;
   vacationDaysPerYear: number;
@@ -62,6 +91,7 @@ export async function listUsersWithDetails(): Promise<UserListRow[]> {
       id: true, name: true, email: true, role: true, active: true,
       isMinijob: true, exemptFromTimeRecording: true,
       bundesland: true,
+      personnelNumber: true,
       vacationDaysPerYear: true,
       schedules: { orderBy: { effectiveFrom: "asc" } },
     },
@@ -77,6 +107,7 @@ export async function listUsersWithDetails(): Promise<UserListRow[]> {
       isMinijob: u.isMinijob, exemptFromTimeRecording: u.exemptFromTimeRecording,
       exemptFromAutoBreak: exempt.has(u.id),
       bundesland: u.bundesland,
+      personnelNumber: u.personnelNumber,
       weeklyHours: effective ? weeklyTargetHours(scheduleToHours(effective)) : 0,
       vacationDaysPerYear: u.vacationDaysPerYear,
     };
@@ -95,6 +126,10 @@ export interface UserDetail {
   employmentEnd: string;
   isMinijob: boolean;
   exemptFromTimeRecording: boolean;
+  /** Payroll export (#20): "" when none is set. */
+  personnelNumber: string;
+  paidHourly: boolean;
+  excludeFromPayrollExport: boolean;
   /** Exempt from the automatic break today. */
   exemptFromAutoBreak: boolean;
   /** Every change of the exemption, oldest first. */
@@ -136,6 +171,9 @@ export async function getUserDetail(userId: string): Promise<UserDetail | null> 
     employmentEnd: utcToKey(u.employmentEnd),
     isMinijob: u.isMinijob,
     exemptFromTimeRecording: u.exemptFromTimeRecording,
+    personnelNumber: u.personnelNumber ?? "",
+    paidHourly: u.paidHourly,
+    excludeFromPayrollExport: u.excludeFromPayrollExport,
     exemptFromAutoBreak: versionOn(exemptions, berlinDayKey(new Date())) ?? false,
     autoBreakExemptions: exemptions,
     vacationDaysPerYear: u.vacationDaysPerYear,
@@ -176,6 +214,10 @@ export interface CreateUserArgs {
   isMinijob: boolean;
   exemptFromTimeRecording: boolean;
   exemptFromAutoBreak: boolean;
+  /** Payroll export (#20); blank or left out = none. Checked against 1–20 letters/digits. */
+  personnelNumber?: string;
+  paidHourly: boolean;
+  excludeFromPayrollExport: boolean;
   vacationDaysPerYear: number;
   schedule: WeekdayHours;
 }
@@ -184,8 +226,10 @@ export interface CreateUserArgs {
 export async function createUser(args: CreateUserArgs): Promise<string> {
   const passwordHash = args.password ? await hashPassword(args.password) : UNUSABLE_PASSWORD_HASH;
   const effectiveFromKey = args.employmentStart || berlinDayKey(new Date());
+  const personnelNumber = cleanPersonnelNumber(args.personnelNumber);
   try {
     return await prisma.$transaction(async (tx) => {
+      await assertPersonnelNumberFree(tx, personnelNumber);
       const user = await tx.user.create({
         data: {
           name: args.name,
@@ -198,6 +242,9 @@ export async function createUser(args: CreateUserArgs): Promise<string> {
           employmentEnd: args.employmentEnd ? dateKeyToUtc(args.employmentEnd) : null,
           isMinijob: args.isMinijob,
           exemptFromTimeRecording: args.exemptFromTimeRecording,
+          personnelNumber,
+          paidHourly: args.paidHourly,
+          excludeFromPayrollExport: args.excludeFromPayrollExport,
           vacationDaysPerYear: args.vacationDaysPerYear,
         },
       });
@@ -222,6 +269,9 @@ export async function createUser(args: CreateUserArgs): Promise<string> {
         newValue: {
           name: args.name, email: args.email, role: args.role,
           bundesland: args.bundesland ?? null,
+          personnelNumber,
+          paidHourly: args.paidHourly,
+          excludeFromPayrollExport: args.excludeFromPayrollExport,
           weeklyHours: weeklyTargetHours(args.schedule),
           ...(args.password ? {} : { withoutPassword: true }),
         },
@@ -229,7 +279,7 @@ export async function createUser(args: CreateUserArgs): Promise<string> {
       return user.id;
     });
   } catch (e) {
-    if (isUniqueViolation(e)) throw new UserError("Diese E-Mail-Adresse wird bereits verwendet.");
+    if (isUniqueViolation(e)) throw new UserError(uniqueViolationMessage(e));
     if (e instanceof MonthClosingError) throw new UserError(e.message);
     throw e;
   }
@@ -248,12 +298,17 @@ export interface UpdateUserArgs {
   isMinijob: boolean;
   exemptFromTimeRecording: boolean;
   exemptFromAutoBreak: boolean;
+  /** Payroll export (#20); blank or left out = none. Checked against 1–20 letters/digits. */
+  personnelNumber?: string;
+  paidHourly: boolean;
+  excludeFromPayrollExport: boolean;
   /** Day a CHANGED exemption takes effect (date-effective, default today). */
   exemptFromAutoBreakFrom?: string;
 }
 
 /** Update an account's identity / region / status flags (not its schedule or entitlement). */
 export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
+  const personnelNumber = cleanPersonnelNumber(args.personnelNumber);
   try {
     await prisma.$transaction(async (tx) => {
       // Taken unconditionally, before anything is read: whether this edit
@@ -269,9 +324,11 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
           name: true, email: true, role: true, active: true, bundesland: true,
           birthDate: true, employmentStart: true, employmentEnd: true,
           isMinijob: true, exemptFromTimeRecording: true,
+          personnelNumber: true, paidHourly: true, excludeFromPayrollExport: true,
         },
       });
       if (!before) throw new UserError("Konto nicht gefunden.");
+      await assertPersonnelNumberFree(tx, personnelNumber, args.userId);
       const exemptions = await getAutoBreakExemptions(args.userId, tx);
       const today = berlinDayKey(new Date());
       const exemptBefore = versionOn(exemptions, today) ?? false;
@@ -293,6 +350,9 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
           employmentEnd: args.employmentEnd ? dateKeyToUtc(args.employmentEnd) : null,
           isMinijob: args.isMinijob,
           exemptFromTimeRecording: args.exemptFromTimeRecording,
+          personnelNumber,
+          paidHourly: args.paidHourly,
+          excludeFromPayrollExport: args.excludeFromPayrollExport,
         },
       });
       // The exemption changes how hours are rated, so it is date-effective:
@@ -311,6 +371,9 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
           bundesland: before.bundesland,
           isMinijob: before.isMinijob,
           exemptFromTimeRecording: before.exemptFromTimeRecording,
+          personnelNumber: before.personnelNumber,
+          paidHourly: before.paidHourly,
+          excludeFromPayrollExport: before.excludeFromPayrollExport,
           exemptFromAutoBreak: exemptBefore,
         },
         newValue: {
@@ -318,13 +381,16 @@ export async function updateUserProfile(args: UpdateUserArgs): Promise<void> {
           bundesland: args.bundesland ?? null,
           isMinijob: args.isMinijob,
           exemptFromTimeRecording: args.exemptFromTimeRecording,
+          personnelNumber,
+          paidHourly: args.paidHourly,
+          excludeFromPayrollExport: args.excludeFromPayrollExport,
           exemptFromAutoBreak: args.exemptFromAutoBreak,
           ...(args.exemptFromAutoBreak !== exemptBefore ? { exemptFromAutoBreakFrom: exemptFrom } : {}),
         },
       });
     });
   } catch (e) {
-    if (isUniqueViolation(e)) throw new UserError("Diese E-Mail-Adresse wird bereits verwendet.");
+    if (isUniqueViolation(e)) throw new UserError(uniqueViolationMessage(e));
     if (e instanceof MonthClosingError) throw new UserError(e.message);
     throw e;
   }
@@ -541,6 +607,14 @@ export async function assertNotLastAdmin(
   if (others === 0) {
     throw new UserError("Das letzte aktive Administrationskonto kann nicht entfernt werden.");
   }
+}
+
+/** Which unique field was hit: the Personalnummer (race past the check above) or the e-mail. */
+function uniqueViolationMessage(e: unknown): string {
+  const detail = e instanceof Error ? `${e.message} ${JSON.stringify((e as { meta?: unknown }).meta ?? {})}` : "";
+  return /personnelNumber/i.test(detail)
+    ? "Diese Personalnummer wird bereits verwendet."
+    : "Diese E-Mail-Adresse wird bereits verwendet.";
 }
 
 function isUniqueViolation(e: unknown): boolean {

@@ -40,6 +40,12 @@ export const SETTINGS_TABS: SectionTab[] = [
   { href: "/admin/aufbewahrung", label: "Aufbewahrung" },
 ];
 
+/** Lohnexport: the monthly export and its settings. */
+export const LOHNEXPORT_TABS: SectionTab[] = [
+  { href: "/admin/lohnexport", label: "Export" },
+  { href: "/admin/lohnexport/einstellungen", label: "Einstellungen" },
+];
+
 /** Alle Zeiten and the backfill folded under it. */
 export const TIMES_TABS: SectionTab[] = [
   { href: "/admin/zeiten", label: "Monatsnachweise" },

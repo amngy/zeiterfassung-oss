@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { passwordPolicy } from "./auth";
+import { PERSONNEL_NUMBER, PERSONNEL_NUMBER_MESSAGE } from "@/lib/exports/payroll/validate";
 
 // Calendar day "YYYY-MM-DD" (same convention as the absence validation), with a
 // real-date check. Empty string → undefined (an optional date left blank).
@@ -20,6 +21,16 @@ const bundesland = z
   .string()
   .trim()
   .regex(/^[A-Z]{2}$/, "Bundesland-Kürzel, z. B. NW")
+  .optional()
+  .or(z.literal("").transform(() => undefined));
+
+// Personalnummer of the payroll program: trimmed, 1 to 20 letters or digits and
+// nothing else (it is written into delimiter-separated payroll files). Blank →
+// none. The form is not "cleaned": anything else is refused.
+const personnelNumber = z
+  .string()
+  .trim()
+  .regex(PERSONNEL_NUMBER, PERSONNEL_NUMBER_MESSAGE)
   .optional()
   .or(z.literal("").transform(() => undefined));
 
@@ -51,6 +62,10 @@ const profileFields = {
   isMinijob: z.boolean().default(false),
   exemptFromTimeRecording: z.boolean().default(false),
   exemptFromAutoBreak: z.boolean().default(false),
+  // Payroll export (#20)
+  personnelNumber,
+  paidHourly: z.boolean().default(false),
+  excludeFromPayrollExport: z.boolean().default(false),
 };
 
 function employmentOrder(v: { employmentStart?: string; employmentEnd?: string }): boolean {
