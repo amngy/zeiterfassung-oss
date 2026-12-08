@@ -254,3 +254,45 @@ describe("toAuditRowView", () => {
     expect(vm.actorName).toBe("System");
   });
 });
+
+describe("payroll export (#20)", () => {
+  it("labels the export and its settings", () => {
+    expect(describeAction("payroll.export")).toEqual({ label: "Lohnexport erzeugt", category: "zeit" });
+    expect(describeAction("settings.payrollExport")).toEqual({
+      label: "Einstellungen · Lohnexport",
+      category: "einstellung",
+    });
+  });
+
+  it("summarises an export with month, program and head count, never the file", () => {
+    expect(
+      summarizeDetail("payroll.export", null, { month: "2026-06", target: "datev-lodas", employees: 12, sha256: "ab" }).text,
+    ).toBe("06/2026 · DATEV LODAS · 12 Mitarbeitende");
+    expect(summarizeDetail("payroll.export", null, { month: "2026-06", target: "csv", employees: 1 }).text).toBe(
+      "06/2026 · Lohnarten-CSV (konfigurierbar) · 1 Mitarbeiter:in",
+    );
+  });
+
+  it("says what a save of the settings changed", () => {
+    const before = { target: "none", datev: { beraterNr: "" }, csv: {}, wageTypes: {}, absences: {} };
+    expect(
+      summarizeDetail("settings.payrollExport", before, {
+        ...before,
+        target: "datev-lug",
+        datev: { beraterNr: "123456" },
+        wageTypes: { worked: "440" },
+      }).text,
+    ).toBe("Ziel: kein Export → DATEV Lohn und Gehalt · DATEV-Angaben geändert · Lohnarten geändert");
+    expect(summarizeDetail("settings.payrollExport", null, { target: "overview" }).text).toBe("Ziel: Monatsübersicht");
+  });
+
+  it("shows the new employee fields in a user update", () => {
+    expect(
+      summarizeDetail(
+        "user.update",
+        { name: "A", personnelNumber: null, paidHourly: false, excludeFromPayrollExport: false },
+        { name: "A", personnelNumber: "1001", paidHourly: true, excludeFromPayrollExport: false },
+      ).text,
+    ).toBe("Personalnummer: — → 1001 · Stundenlohn: Nein → Ja");
+  });
+});

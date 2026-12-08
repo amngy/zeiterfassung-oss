@@ -14,25 +14,10 @@ import {
   type MonthlyReport,
 } from "./report";
 import { ABSENCE_LABEL } from "@/lib/time/absence-kinds";
-
-/**
- * Escape one field for semicolon-delimited CSV.
- *
- * Also neutralises spreadsheet formula injection. Excel and LibreOffice evaluate
- * a leading `=`, `+`, `-` or `@` on import, even inside quotes, so a free-text
- * note or an employee name is an injection vector into the payroll file that an
- * admin opens. Prefixing a single quote makes the cell inert and is the standard
- * OWASP mitigation; the visible text is unchanged in the spreadsheet.
- */
-function field(value: string | number): string {
-  let s = String(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  if (/[";\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
+import { field } from "./csv-field";
 
 function row(cells: (string | number)[]): string {
-  return cells.map(field).join(";");
+  return cells.map((c) => field(c)).join(";");
 }
 
 /** Decimal hours with a German decimal comma, e.g. 8.5 → "8,50". */

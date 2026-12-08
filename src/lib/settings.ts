@@ -4,6 +4,11 @@ import { prisma } from "@/lib/db";
 import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";
 import { berlinDayKey, versionOn, type Versioned } from "@/lib/time";
 import type { OvertimeLimits } from "@/lib/time/overtime";
+import {
+  defaultPayrollExport,
+  normalizePayrollExport,
+  type PayrollExportSettings,
+} from "@/lib/exports/payroll/settings";
 
 // Accept either the root client or a transaction client, so a group of settings
 // and the audit row that records them can be written in ONE transaction.
@@ -131,6 +136,8 @@ export interface AppSettings {
   calendarFeed: CalendarFeedPolicy;
   ssoPolicy: SsoPolicy;
   notificationPolicy: NotificationPolicy;
+  /** Payroll export (#20); nested, so it is read with normalizePayrollExport. */
+  payrollExport: PayrollExportSettings;
 }
 
 // Sensible legal defaults. The operator can change every value in the admin UI;
@@ -180,6 +187,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   calendarFeed: { teamForEmployees: false, labelVacation: false },
   ssoPolicy: { passwordLoginAdminOnly: false },
   notificationPolicy: { openEntryHours: 10, overdueDays: 3, digestHour: 7 },
+  payrollExport: defaultPayrollExport(),
 };
 
 /** The settings that RATE recorded time; they are date-effective. */
@@ -252,6 +260,11 @@ export async function getAppSettings(): Promise<AppSettings> {
     // Rows for keys no longer in AppSettings (e.g. the removed "rounding") and
     // for the versioned rating keys are ignored.
     if (!(row.key in result) || (RATING_KEYS as readonly string[]).includes(row.key)) continue;
+    // Nested settings (a map per absence kind): shapeLike only goes one level deep.
+    if (row.key === "payrollExport") {
+      result.payrollExport = normalizePayrollExport(row.value);
+      continue;
+    }
     const fallback = mutable[row.key];
     mutable[row.key] = isPlainObject(fallback) ? shapeLike(fallback, row.value) : row.value;
   }

@@ -88,6 +88,9 @@ export async function createUserAction(
     isMinijob: formData.get("isMinijob") === "on",
     exemptFromTimeRecording: formData.get("exemptFromTimeRecording") === "on",
     exemptFromAutoBreak: formData.get("exemptFromAutoBreak") === "on",
+    personnelNumber: formData.get("personnelNumber") || "",
+    paidHourly: formData.get("paidHourly") === "on",
+    excludeFromPayrollExport: formData.get("excludeFromPayrollExport") === "on",
     password: formData.get("password"),
     vacationDaysPerYear: formData.get("vacationDaysPerYear"),
     schedule: sched.data,
@@ -141,6 +144,9 @@ export async function updateUserAction(
     isMinijob: formData.get("isMinijob") === "on",
     exemptFromTimeRecording: formData.get("exemptFromTimeRecording") === "on",
     exemptFromAutoBreak: formData.get("exemptFromAutoBreak") === "on",
+    personnelNumber: formData.get("personnelNumber") || "",
+    paidHourly: formData.get("paidHourly") === "on",
+    excludeFromPayrollExport: formData.get("excludeFromPayrollExport") === "on",
     exemptFromAutoBreakFrom: formData.get("exemptFromAutoBreakFrom") || "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };

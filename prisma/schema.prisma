@@ -140,6 +140,15 @@ model User {
   employmentStart DateTime? @db.Date // Wartezeit & Zwölftelung
   employmentEnd   DateTime? @db.Date
 
+  // Payroll export (#20). The Personalnummer of the payroll program: 1 to 20
+  // letters or digits, nothing else (it is written into delimiter-separated
+  // files, see the CHECK in the migration). Unique; several NULLs are fine.
+  // Personal data: part of the DSGVO export, cleared on anonymisation.
+  personnelNumber          String?  @unique
+  // Stundenlohn: worked hours are exported only for these employees.
+  paidHourly               Boolean @default(false)
+  excludeFromPayrollExport Boolean @default(false)
+
   // Arbeitszeitkonto (#22): the first day (always the 1st of a month) from
   // which the daily balance is summed up. Null → no account is kept.
   overtimeAccountFrom DateTime? @db.Date

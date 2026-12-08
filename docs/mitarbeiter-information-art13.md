@@ -18,7 +18,8 @@ Daten wir warum verarbeiten und welche Rechte Sie haben.
 ## Welche Daten werden verarbeitet?
 
 - **Stammdaten:** Name, dienstliche E-Mail, Rolle, Eintritts-/Austrittsdatum,
-  Arbeitszeitmodell (Wochentage und Stunden), Bundesland (für Feiertage).
+  Arbeitszeitmodell (Wochentage und Stunden), Bundesland (für Feiertage),
+  Personalnummer der Lohnabrechnung (für den Export an die Lohnbuchhaltung).
 - **Sondermerkmale**, soweit für gesetzliche Ansprüche erforderlich: Geburtsdatum
   (Jugendarbeitsschutz), Schwerbehinderung (Zusatzurlaub), Minijobstatus.
 - **Arbeitszeiten:** Beginn, Ende, Pausen, Korrekturen samt Begründung und Ihrer

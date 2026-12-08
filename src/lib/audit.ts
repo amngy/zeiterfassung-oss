@@ -60,7 +60,8 @@ export const REDACTED = "[anonymisiert]";
  * `targetType` is "User", a `name` inside a Holiday payload is a public
  * calendar fact, not personal data, and must survive.
  */
-const IDENTITY_KEYS = new Set(["name", "email"]);
+// `personnelNumber` is the Personalnummer of the payroll export (#20).
+const IDENTITY_KEYS = new Set(["name", "email", "personnelNumber"]);
 
 /** Payload keys that carry free text somebody typed (can contain anything). */
 const FREE_TEXT_KEYS = new Set(["note", "reason", "decisionNote", "comment"]);
