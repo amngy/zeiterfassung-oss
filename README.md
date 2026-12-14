@@ -41,6 +41,13 @@ sick leave, and produces payroll-ready exports. The user interface is German.
   hints; recording is never blocked.
 - **Automatic break deduction** (Pausenautomatik) when a required break was not
   recorded, derived at calculation time without rewriting the punches.
+  **Pausen bestätigen** (admin, under Alle Zeiten) is for periods where the
+  deduction is wrong because no break was taken, for example a backfill that
+  never recorded one: pick one person and a past range, review every shift the
+  deduction hit, and confirm "keine Pause" for the ticked ones in one audited
+  step. Each shift gets the same per-entry flag the single editor sets, closed
+  months are skipped, and the whole run can be undone. The §4 ArbZG hint stays:
+  a confirmed shift over 6 h is still reported, as the employer owes the break.
 - **Overtime account** (Arbeitszeitkonto) per person with audited bookings.
 - **Absences**: vacation, sick leave and eleven further kinds, with approval
   and personal and team calendars.

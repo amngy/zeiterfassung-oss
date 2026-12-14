@@ -51,7 +51,7 @@ function eighteenthBirthdayKey(birthDate: Date): string {
   )}`;
 }
 
-interface RuleContext {
+export interface RuleContext {
   /**
    * The rules in force on a day. Two things decide it per DAY: the rule profile
    * is date-effective (a change applies from its date, the past keeps its
@@ -84,7 +84,7 @@ function perDay<T>(fn: (dayKey: string) => T): (dayKey: string) => T {
  * the automatic break (also date-effective), holidays of their region and their
  * approved absences.
  */
-async function loadRuleContext(userId: string, fromKey: string, toKey: string): Promise<RuleContext> {
+export async function loadRuleContext(userId: string, fromKey: string, toKey: string): Promise<RuleContext> {
   const [settings, versions, exemptions, user, absences] = await Promise.all([
     getAppSettings(),
     getRatingVersions(),

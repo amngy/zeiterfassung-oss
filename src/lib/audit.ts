@@ -30,8 +30,8 @@ export interface AuditInput {
   reason?: string | null;
 }
 
-/** Write one append-only audit record. */
-export async function writeAudit(db: Db, input: AuditInput): Promise<void> {
+/** Write one append-only audit record; returns its id. */
+export async function writeAudit(db: Db, input: AuditInput): Promise<string> {
   const row = await db.auditLog.create({
     data: {
       actorUserId: input.actorUserId,
@@ -48,6 +48,7 @@ export async function writeAudit(db: Db, input: AuditInput): Promise<void> {
   // after the response, by which time the surrounding transaction has either
   // committed or rolled back (then the row is not found and nothing goes out).
   afterResponse(async () => (await import("@/lib/notify/emit")).notifyActivity(row.id));
+  return row.id;
 }
 
 // ── DSGVO Art. 17 redaction ──────────────────────────────────────────────────
