@@ -31,6 +31,7 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
 export const SETTINGS_TABS: SectionTab[] = [
   { href: "/admin/einstellungen", label: "Allgemein" },
   { href: "/admin/e-mail", label: "E-Mail" },
+  { href: "/admin/abwesenheitsnotiz", label: "Abwesenheitsnotiz" },
   { href: "/admin/anmeldung", label: "Anmeldung" },
   { href: "/admin/feiertage", label: "Feiertage" },
   { href: "/admin/terminals", label: "Terminals" },

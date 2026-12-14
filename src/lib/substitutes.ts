@@ -12,6 +12,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { AbsenceError } from "@/lib/absence-error";
 import { writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { syncAutoReplyLater } from "@/lib/autoreply/trigger";
 import { afterResponse } from "@/lib/notify/after";
 import { substituteNotice } from "@/lib/notify/events";
 import { getAppSettings } from "@/lib/settings";
@@ -268,7 +269,8 @@ export async function releaseSubstitute(
   });
   const released: ReleasedSubstitution[] = [];
   for (const r of rows) {
-    await tx.absence.update({ where: { id: r.id }, data: { substituteUserId: null } });
+    // No substitute, so nothing to forward to either.
+    await tx.absence.update({ where: { id: r.id }, data: { substituteUserId: null, forwardMail: false } });
     await writeAudit(tx, {
       actorUserId: args.actorId,
       action: "absence.substitute.change",
@@ -299,6 +301,8 @@ export async function releaseSubstitute(
 export function notifySubstituteUnavailable(released: ReleasedSubstitution[], actorId: string): void {
   for (const r of released) {
     if (!r.ongoing) continue;
+    // The reply loses the name, and the forwarding rule goes.
+    syncAutoReplyLater(r.absentUserId);
     afterResponse(() =>
       substituteNotice({
         event: "unavailable",

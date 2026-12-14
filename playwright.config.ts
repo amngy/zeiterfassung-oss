@@ -55,6 +55,11 @@ export default defineConfig({
         SMTP_URL: `smtp://127.0.0.1:${SMTP_PORT}`,
         CRON_SECRET,
         MAIL_FROM: "Zeiterfassung <no-reply@zeiterfassung.test>",
+        // Out-of-office reply and forwarding (#93) on the in-memory fake provider: the
+        // forms and Mein Konto show them, and no real mailbox is touched. Without these
+        // variables the provider stays off, so the other specs do not change.
+        AUTOREPLY_PROVIDER: "fake",
+        AUTOREPLY_FAKE: "1",
         AUTH_OIDC_ID: "e2e-client",
         AUTH_OIDC_SECRET: "e2e-secret",
         AUTH_OIDC_ISSUER: `http://127.0.0.1:${SSO_MOCK_PORT}`,

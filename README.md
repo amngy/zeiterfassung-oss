@@ -141,6 +141,10 @@ All configuration is read from environment variables.
 | `APP_TIMEZONE` | no | Timezone for day boundaries. Default `Europe/Berlin`. |
 | `SMTP_URL`, `MAIL_FROM` | no | Switch e-mail on (both needed, plus `AUTH_URL`, which every link in a mail uses). `SMTP_URL` is e.g. `smtp://user:pass@mail.example.com:587`, `MAIL_FROM` the sender, e.g. `Zeiterfassung <no-reply@firma.de>`. Without them there is no reset link, no invitation and no notification mail. |
 | `MAIL_GRAPH_TENANT_ID`, `MAIL_GRAPH_CLIENT_ID`, `MAIL_GRAPH_CLIENT_SECRET` or `MAIL_GRAPH_CERTIFICATE` | no | Send e-mail through Microsoft Graph instead of SMTP (with `MAIL_FROM` and `AUTH_URL`): tenant (GUID or domain), application (client) ID, and exactly one of a client secret or a certificate (PEM with the private key and the certificate, real newlines or `\n`). `SMTP_URL` and `MAIL_GRAPH_*` exclude each other; see [Microsoft 365 (Graph)](#microsoft-365-graph). |
+| `AUTOREPLY_PROVIDER` | no | `graph` (Microsoft 365) or `google` (Google Workspace) switches the out-of-office reply on from the environment; `off` or unset leaves it to the app settings. Setting any `AUTOREPLY_*` variable hands the whole block to the environment. See [Out-of-office reply and forwarding](#out-of-office-reply-and-forwarding-optional). |
+| `AUTOREPLY_GRAPH_TENANT_ID`, `AUTOREPLY_GRAPH_CLIENT_ID`, `AUTOREPLY_GRAPH_CLIENT_SECRET` or `AUTOREPLY_GRAPH_CERTIFICATE` | no | Microsoft 365 for the out-of-office reply, same format as `MAIL_GRAPH_*`. When none of them is set, the `MAIL_GRAPH_*` values are used (one app registration). |
+| `AUTOREPLY_GOOGLE_SERVICE_ACCOUNT` | no | The JSON key of a service account with domain-wide delegation for `https://www.googleapis.com/auth/gmail.settings.basic`. |
+| `AUTOREPLY_FAKE` | no | `1` with `AUTOREPLY_PROVIDER=fake` only for the end-to-end tests. It writes to memory and reaches no mailbox. **Never in production.** |
 | `CRON_SECRET` | no | At least 32 characters. Switches on the scheduled job (reminders, daily digest) at `POST /api/cron/notifications`; see [Notifications](#notifications-schedule-optional). Without it the endpoint answers 404 and only the in-app inbox and immediate mails work. |
 | `SETTINGS_ENCRYPTION_KEY` | no | Key for the SMTP password or Graph secret saved in the admin area: base64, at least 32 bytes (`openssl rand -base64 32`). Without it the key is derived from `AUTH_SECRET`, so changing `AUTH_SECRET` means entering the SMTP password or Graph secret again. A malformed value stops the server at start-up. |
 | `SMTP_ALLOW_LOCAL` | no | `true` lets the admin form use a mail server on the same machine (loopback). Off by default; set by the e2e run. Link-local and cloud metadata addresses are never allowed. |
@@ -222,6 +226,94 @@ about every 10 minutes. On Railway, add a second service with the cron schedule
 are deduplicated per day and the digest goes out once a day. *Einstellungen,
 Benachrichtigungen* shows when the job last ran, so a missing scheduler is
 visible.
+
+### Out-of-office reply and forwarding (optional)
+
+When an absence is approved, the app writes an **out-of-office reply** into the
+employee's mailbox and, if the employee chose it, **forwards new mail** to the
+substitute while the absence runs. The app switches both on and off by itself,
+so nobody has to remember. It needs the scheduled job of
+[Notifications](#notifications-schedule-optional) to remove forwarding rules on
+time, so set that up first.
+
+- **Per person:** each employee switches the reply on under *Mein Konto*. The
+  administrator can make it the default for everybody instead (it stays
+  switchable). Language, the widest group outside the company, and a short
+  note line are chosen there too.
+- **Which absences:** all kinds the administrator enables, apart from hour-based
+  entries. Sick leave and other sensitive kinds (sick child, maternity
+  protection, parental leave, care) **always** get a neutral text that does not
+  name the kind of absence. Vacation may be named as vacation.
+- **Never overwritten:** a reply that someone set by hand in the mailbox is left
+  alone. The app shows the state *manuell* and does nothing more.
+- **Forwarding:** on the leave or sick-day form a box *forward mail to the
+  substitute* is ticked by default; the employee or an administrator can switch
+  it off per absence. It goes only to an address in an allowed domain (default:
+  the domain of the sender address, `MAIL_FROM`). The original mail stays in the
+  inbox. The rule is created when the absence starts and deleted when it ends or
+  is cancelled, by the scheduled job, at most about ten minutes late. If the job
+  stops, the status page of the administrator warns after an hour.
+- **Status:** *Einstellungen → Abwesenheitsnotiz* shows the connection, the rules
+  and texts with a live preview, and one line per employee with the next block,
+  the state, the forwarding target and a button to synchronise now.
+
+#### Microsoft 365 (Graph)
+
+The app uses the Graph calls `mailboxSettings` (automatic replies, scheduled)
+and `mailFolders/inbox/messageRules` (the forwarding rule). Both need the
+application permission **MailboxSettings.ReadWrite**, which is the same for
+every mailbox in the tenant unless it is restricted. Restrict it with *RBAC for
+Applications* in Exchange Online, to the staff who use the app. Do not grant
+it tenant-wide in Entra: an Entra grant adds to the RBAC scope and is not
+limited by it.
+
+1. Use the app registration of the mail section above (or set
+   `AUTOREPLY_GRAPH_*`). Its certificate or secret is reused.
+2. In Exchange Online PowerShell, register the service principal and assign the
+   role, limited to the staff. Use an administrative unit that contains exactly
+   the employees, or a management scope:
+
+   ```powershell
+   New-ServicePrincipal -AppId <client-id> -ObjectId <enterprise-app-object-id> -DisplayName "Zeiterfassung"
+   New-ManagementRoleAssignment -App <client-id> -Role "Application MailboxSettings.ReadWrite" -RecipientAdministrativeUnitScope <admin-unit-id>
+   # or, instead of the administrative unit:
+   New-ManagementRoleAssignment -App <client-id> -Role "Application MailboxSettings.ReadWrite" -CustomResourceScope <management-scope>
+   ```
+
+3. Changes can take 30 minutes to 2 hours to apply. Use *Verbindung testen* on
+   the settings page: it reads the administrator's own mailbox and changes
+   nothing.
+4. Forwarding to addresses outside the company may be blocked by the outbound
+   spam policy of Defender for Office 365, whatever the app does. Forwarding
+   inside the tenant is not affected.
+
+#### Google Workspace
+
+Google Workspace gets the automatic reply only (the Gmail vacation setting),
+through a service account with domain-wide delegation for
+`https://www.googleapis.com/auth/gmail.settings.basic`, set in the Google Admin
+console. Put the JSON key into `AUTOREPLY_GOOGLE_SERVICE_ACCOUNT` or the settings
+form. Forwarding is not supported for Google yet.
+
+#### Environment wins as a whole
+
+If any `AUTOREPLY_*` variable is set, the connection comes only from the
+environment and the settings page shows it read-only, with the names of the
+variables that are set. Values saved in the app are then not used. Nothing is
+mixed.
+
+#### Privacy
+
+The mail provider receives the dates, the day of return, the name of the
+employee, the name and address of the substitute and the text of the reply. It
+never receives the kind of absence, a note, or whether a sick note exists.
+Forwarding passes every new mail of the absence to the substitute, including
+private mail if private use is allowed, so forwarding is chosen per absence and
+the employee is told what it means. Mention both in the notice under Article 13
+GDPR, and inform the works council before forwarding is switched on.
+
+This feature has not been tested against a real Microsoft 365 or Google
+Workspace tenant yet; the end-to-end tests use an in-memory provider.
 
 ### Single sign-on (optional)
 

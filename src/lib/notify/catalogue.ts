@@ -73,6 +73,10 @@ const PERSONAL: KindDef[] = [
   // Dates and the absent person's name only, never the absence type: the
   // substitute may be covering sick leave.
   personal("absence.substitute", "Als Vertretung eingetragen oder ausgetragen", ON),
+  // Dates only, never the absence type or a message text (#93).
+  personal("autoreply.failed", "Abwesenheitsnotiz konnte nicht gesetzt werden", ON),
+  personal("autoreply.forward_blocked", "Weiterleitung an die Vertretung nicht möglich", ON),
+  personal("autoreply.reminder", "Erinnerung: Abwesenheitsnotiz setzen", ON, { group: "reminder" }),
   personal("correction.decided", "Korrekturantrag entschieden", ON),
   personal("entry.changed_by_admin", "Zeiten von der Verwaltung geändert oder nachgetragen", ON),
   personal("leave.booked", "Urlaubskonto von der Verwaltung gebucht", { inApp: true, email: "OFF" }),
@@ -86,6 +90,7 @@ const ADMIN_REMINDERS: KindDef[] = [
   ["reminder.request_overdue", "Erinnerung: Anträge warten auf Entscheidung"],
   ["reminder.remote_punch_review", "Erinnerung: Stempelungen von unterwegs prüfen"],
   ["reminder.minijob.admin", "Erinnerung: Aufzeichnungsfrist (Minijob) bei Mitarbeitenden"],
+  ["autoreply.admin", "Abwesenheitsnotiz: Störungen bei Mitarbeitenden"],
 ].map(([key, label]) => ({
   key: key!,
   audience: "admin" as const,
@@ -327,6 +332,74 @@ function substituteText(p: Record<string, unknown>, personName: string | null | 
   }
 }
 
+/** "vom 22.12.2026 bis 02.01.2027" / "am 22.12.2026" from the `from`/`to` params, or null. */
+function paramsPeriod(p: Record<string, unknown>): string | null {
+  return substitutePeriod(p);
+}
+
+/**
+ * The personal out-of-office items (#93). Dates only: never the absence type,
+ * the reply text or a mailbox name.
+ */
+function autoReplyText(kind: string, p: Record<string, unknown>): Rendered {
+  const when = paramsPeriod(p);
+  switch (kind) {
+    case "autoreply.failed":
+      return {
+        title: "Abwesenheitsnotiz konnte nicht gesetzt werden",
+        body: `${when ? `Für Ihre Abwesenheit ${when} ` : "Für Ihre Abwesenheit "}konnte die automatische Antwort nicht eingerichtet werden. Bitte stellen Sie sie in Ihrem E-Mail-Programm selbst ein.`,
+        href: "/konto#abwesenheitsnotiz",
+      };
+    case "autoreply.forward_blocked":
+      return {
+        title: "Weiterleitung nicht möglich",
+        body: `${when ? `Für Ihre Abwesenheit ${when} ` : "Für Ihre Abwesenheit "}werden E-Mails nicht an Ihre Vertretung weitergeleitet, weil deren Adresse nicht für Weiterleitungen freigegeben ist.`,
+        href: "/abwesenheit",
+      };
+    default: {
+      const back = plainDay(str(p.back));
+      return {
+        title: "Abwesenheitsnotiz setzen",
+        body: `${when ? `Ihre Abwesenheit ${when} beginnt bald. ` : "Ihre Abwesenheit beginnt bald. "}Bitte richten Sie Ihre automatische Antwort ein${back ? ` (zurück am ${back})` : ""}. Einen Textvorschlag finden Sie unter Mein Konto.`,
+        href: "/konto#abwesenheitsnotiz",
+      };
+    }
+  }
+}
+
+/** The out-of-office items for administrators. The person is named by id in params and looked up when shown. */
+function autoReplyAdminText(p: Record<string, unknown>, personName: string | null | undefined): Rendered {
+  const who = personName?.trim() || "einer Person";
+  const when = paramsPeriod(p);
+  const span = when ? ` (${when})` : "";
+  switch (p.event) {
+    case "forward_blocked":
+      return {
+        title: "Weiterleitung nicht freigegeben",
+        body: `Die Adresse der Vertretung von ${who} liegt nicht in einer erlaubten Domain${span}. Es wurde keine Weiterleitung eingerichtet.`,
+        href: "/admin/abwesenheitsnotiz",
+      };
+    case "forward_delete_failed":
+      return {
+        title: "Weiterleitung konnte nicht entfernt werden",
+        body: `Die Weiterleitung im Postfach von ${who} besteht noch${span}. Bitte prüfen und ggf. von Hand löschen.`,
+        href: "/admin/abwesenheitsnotiz",
+      };
+    case "release_failed":
+      return {
+        title: "Postfach konnte nicht bereinigt werden",
+        body: `Bei ${who} konnten Abwesenheitsnotiz oder Weiterleitung nicht entfernt werden. Bitte im Postfach prüfen.`,
+        href: "/admin/abwesenheitsnotiz",
+      };
+    default:
+      return {
+        title: "Abwesenheitsnotiz fehlgeschlagen",
+        body: `Die automatische Antwort von ${who} konnte mehrfach nicht gesetzt werden${span}.`,
+        href: "/admin/abwesenheitsnotiz",
+      };
+  }
+}
+
 function absenceLabel(type: string): string {
   return isAbsenceKind(type) ? ABSENCE_LABEL[type] : "Abwesenheit";
 }
@@ -385,6 +458,12 @@ export function render(n: NotificationLike, t: RenderTarget): Rendered {
     }
     case "absence.substitute":
       return { ...substituteText(p, t.personName), href: "/abwesenheit" };
+    case "autoreply.failed":
+    case "autoreply.forward_blocked":
+    case "autoreply.reminder":
+      return autoReplyText(n.kind, p);
+    case "autoreply.admin":
+      return autoReplyAdminText(p, t.personName);
     case "correction.decided": {
       const href = "/zeiten";
       const c = t.correction;

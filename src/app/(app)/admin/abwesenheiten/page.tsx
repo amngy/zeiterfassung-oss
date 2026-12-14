@@ -38,9 +38,12 @@ import {
 } from "@/components/calendar/month-calendar";
 import { AdminRecordForm, ApproveRequestForm } from "./admin-forms";
 import { SubstituteChangeForm } from "@/components/substitute-change-form";
+import { ForwardingToggleForm } from "@/components/forwarding-toggle-form";
+import { forwardingOffered } from "@/lib/autoreply/queries";
 import { substituteChangeable, substituteMode } from "@/lib/substitute-rules";
 import { AbsenceCorrectionPanel, type CorrectableAbsence } from "./correction-forms";
 import {
+  changeAbsenceForwardingAction,
   changeAbsenceSubstituteAction,
   closeYearAction,
   confirmSickNoteAction,
@@ -72,7 +75,7 @@ export default async function AdminAbsencesPage({
   // December: preview this year's closing; January–March: close last year.
   const yearEndYear = month === 12 ? year : month <= 3 ? year - 1 : null;
 
-  const [pending, overview, candidates, settings, teamAbsences, employeeRows, othersCanDecide, yearEnd] =
+  const [pending, overview, candidates, settings, teamAbsences, employeeRows, othersCanDecide, yearEnd, offered] =
     await Promise.all([
       getPendingAbsenceRequests(),
       getStaffVacationOverview(year),
@@ -86,6 +89,7 @@ export default async function AdminAbsencesPage({
       }),
       otherActingAdmins(admin.id),
       yearEndYear ? previewYearEnd(yearEndYear) : Promise.resolve([]),
+      forwardingOffered(),
     ]);
   const region = resolveRegion(null, settings); // company default for the team view
   // The substitute feature: off hides every substitute field on this page.
@@ -271,6 +275,8 @@ export default async function AdminAbsencesPage({
                           currentId={r.substituteUserId}
                           required={requiredFor(r.userId, r.type)}
                           substitutes={substitutesOn ? substitutesFor(r.userId) : null}
+                          forwardingOffered={offered}
+                          forwardMail={r.forwardMail}
                         />
                         <form action={decideAbsenceAction}>
                           <input type="hidden" name="absenceId" value={r.id} />
@@ -509,7 +515,7 @@ export default async function AdminAbsencesPage({
             <CardDescription>Wird sofort verbucht, auch Sonderurlaub, Arzttermin (stundenweise), Bildungsurlaub.</CardDescription>
           </CardHeader>
           <CardContent>
-            <AdminRecordForm employees={employeeRows} todayKey={todayKey} substitutesOn={substitutesOn} />
+            <AdminRecordForm employees={employeeRows} todayKey={todayKey} substitutesOn={substitutesOn} forwardingOffered={offered} />
           </CardContent>
         </Card>
 
@@ -553,6 +559,7 @@ export default async function AdminAbsencesPage({
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                         <span>{a.substitute ? `Vertretung: ${a.substitute.name}` : "Keine Vertretung"}</span>
                         {a.substituteAway && <Badge tone="warning">Vertretung ist selbst abwesend</Badge>}
+                        {a.forwardMail && a.substitute && <span>· Weiterleitung an {a.substitute.name}</span>}
                       </div>
                       <div className="mt-2">
                         <SubstituteChangeForm
@@ -565,6 +572,17 @@ export default async function AdminAbsencesPage({
                           action={changeAbsenceSubstituteAction}
                         />
                       </div>
+                      {offered && a.substituteUserId && (
+                        <div className="mt-2">
+                          <ForwardingToggleForm
+                            key={`${a.id}:${a.forwardMail}`}
+                            idPrefix="admin"
+                            absenceId={a.id}
+                            forwarded={a.forwardMail}
+                            action={changeAbsenceForwardingAction}
+                          />
+                        </div>
+                      )}
                     </li>
                   ))}
               </ul>

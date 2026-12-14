@@ -10,6 +10,11 @@ import {
   type PayrollExportSettings,
 } from "@/lib/exports/payroll/settings";
 import {
+  DEFAULT_AUTOREPLY_POLICY,
+  normalizeAutoReplyPolicy,
+  type AutoReplyPolicy,
+} from "@/lib/autoreply/policy";
+import {
   DEFAULT_SUBSTITUTE_POLICY,
   normalizeSubstitutePolicy,
   type SubstitutePolicy,
@@ -145,6 +150,8 @@ export interface AppSettings {
   payrollExport: PayrollExportSettings;
   /** Substitute (Vertretung) on absences; see @/lib/substitute-rules. */
   substitutePolicy: SubstitutePolicy;
+  /** Automatic out-of-office reply and forwarding (#93); see @/lib/autoreply/policy. */
+  autoReplyPolicy: AutoReplyPolicy;
 }
 
 // Sensible legal defaults. The operator can change every value in the admin UI;
@@ -196,6 +203,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notificationPolicy: { openEntryHours: 10, overdueDays: 3, digestHour: 7 },
   payrollExport: defaultPayrollExport(),
   substitutePolicy: { ...DEFAULT_SUBSTITUTE_POLICY },
+  autoReplyPolicy: structuredClone(DEFAULT_AUTOREPLY_POLICY),
 };
 
 /** The settings that RATE recorded time; they are date-effective. */
@@ -256,10 +264,11 @@ export function ratingOn(versions: RatingVersions, dayKey: string): RatingSettin
  * onto the defaults. The rating settings are the versions in force TODAY.
  */
 export async function getAppSettings(): Promise<AppSettings> {
-  // The "mailTransport" row holds the sealed SMTP password. It is not read here at
-  // all, so it can never reach a page or a client component through the settings.
+  // The "mailTransport" and "autoReplyTransport" rows hold sealed secrets. They are
+  // not read here at all, so they can never reach a page or a client component
+  // through the settings.
   const [rows, versions] = await Promise.all([
-    prisma.setting.findMany({ where: { key: { not: "mailTransport" } } }),
+    prisma.setting.findMany({ where: { key: { notIn: ["mailTransport", "autoReplyTransport"] } } }),
     getRatingVersions(),
   ]);
   const result: AppSettings = structuredClone(DEFAULT_SETTINGS);
@@ -275,6 +284,10 @@ export async function getAppSettings(): Promise<AppSettings> {
     }
     if (row.key === "substitutePolicy") {
       result.substitutePolicy = normalizeSubstitutePolicy(row.value);
+      continue;
+    }
+    if (row.key === "autoReplyPolicy") {
+      result.autoReplyPolicy = normalizeAutoReplyPolicy(row.value);
       continue;
     }
     const fallback = mutable[row.key];

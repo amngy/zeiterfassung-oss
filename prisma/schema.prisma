@@ -190,6 +190,10 @@ model User {
   // Absences of colleagues this person covers.
   coveredAbsences      Absence[] @relation("AbsenceSubstitute")
 
+  // Automatic out-of-office reply and mail forwarding (#93).
+  autoReplyProfile AutoReplyProfile?
+  autoReplyState   AutoReplyState?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -422,6 +426,9 @@ model Absence {
   // Who covers for the absent person (Vertretung). Optional; cleared when the
   // substitute is deactivated or anonymised. Never shown with the absence type.
   substituteUserId String?
+  // Forward new mail to the substitute while this absence runs (#93). Only
+  // meaningful with a substitute; stored false without one.
+  forwardMail      Boolean @default(false)
 
   user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   substitute User? @relation("AbsenceSubstitute", fields: [substituteUserId], references: [id], onDelete: SetNull)
@@ -816,4 +823,57 @@ model NotificationPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, kind])
+}
+
+// The employee's choices for the automatic out-of-office reply (#93). No row
+// means "follow the policy mode". The default substitute lives on
+// User.defaultSubstituteId.
+model AutoReplyProfile {
+  userId           String   @id
+  // null = follow the policy mode (opt-in: off, opt-out: on).
+  enabled          Boolean?
+  language         String? // "de" | "en" | "both"; null = policy default
+  substituteNote   String? // one extra line, e.g. a team mailbox
+  externalAudience String? // "none" | "contactsOnly" | "all"; null = policy maximum
+  mailboxOverride  String? // set by an admin when the login address is not the mailbox
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum AutoReplyStateKind {
+  SCHEDULED
+  ACTIVE
+  MANUAL
+  CLEARED
+  ERROR
+}
+
+// What the app last wrote into the mailbox of one employee (#93), so the next
+// reconcile writes only the difference and never overwrites a reply that was
+// set by hand. Holds no message text, only a fingerprint.
+model AutoReplyState {
+  userId      String             @id
+  provider    String // "graph" | "google" | "fake"
+  mailbox     String
+  startUtc    DateTime?
+  endUtc      DateTime?
+  // sha256 of what the app wrote; null when nothing of ours is in the mailbox.
+  fingerprint String?
+  state       AutoReplyStateKind @default(CLEARED)
+
+  // The inbox rule that forwards mail to the substitute, while one exists.
+  forwardRuleId    String?
+  forwardTo        String?
+  forwardCreatedAt DateTime?
+
+  // Error code only, never a provider message.
+  lastErrorCode String?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([state])
 }

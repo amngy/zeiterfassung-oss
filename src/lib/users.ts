@@ -14,6 +14,7 @@ import { UNUSABLE_PASSWORD_HASH, hasUsablePassword } from "@/lib/account-token-f
 import { autoBreakExemptToday, getAutoBreakExemptions, setAutoBreakExemption } from "@/lib/settings";
 import { recountApprovedVacations } from "@/lib/absences";
 import { notifySubstituteUnavailable, releaseSubstitute, type ReleasedSubstitution } from "@/lib/substitutes";
+import { releaseAutoReply, syncAutoReplyLater } from "@/lib/autoreply/trigger";
 import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";
 import { PERSONNEL_NUMBER, PERSONNEL_NUMBER_MESSAGE } from "@/lib/exports/payroll/validate";
 import { berlinDayKey, versionOn, weeklyTargetHours, type Versioned, type WeekdayHours } from "@/lib/time";
@@ -479,6 +480,11 @@ export async function setUserActive(args: {
   const { actorId, userId, active } = args;
   let released: ReleasedSubstitution[] = [];
 
+  // The mailbox is cleaned BEFORE the account changes (#93): switch the
+  // out-of-office reply off and delete the forwarding rule. A failing mail
+  // system never holds up the deactivation (the admins are told instead).
+  if (!active) await releaseAutoReply(userId, actorId, false);
+
   await prisma.$transaction(async (tx) => {
     // Read, guard and write all inside one serialised transaction, see
     // lockAdminGuard for why the guard is worthless outside it.
@@ -509,6 +515,8 @@ export async function setUserActive(args: {
 
   // After the commit: the people they covered for are asked to choose anew.
   notifySubstituteUnavailable(released, actorId);
+  // A reactivated person gets their reply back when one is due.
+  if (active) syncAutoReplyLater(userId, "reactivate");
 }
 
 /** Admin resets an employee's password. The value itself is never audited. */

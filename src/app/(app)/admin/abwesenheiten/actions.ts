@@ -14,6 +14,7 @@ import {
   confirmSickNote,
   creditBackSick,
   decideAbsence,
+  setAbsenceForwarding,
   setAbsenceSubstitute,
 } from "@/lib/absences";
 import {
@@ -48,6 +49,17 @@ async function requireAdmin() {
   return admin;
 }
 
+/**
+ * The forwarding checkbox of a form: "on" = yes. A form that offers the box on
+ * an existing absence also posts a hidden `forwardMailSent` field, so an
+ * unticked box (which posts nothing) reads as "no" and a form without the box
+ * reads as "keep" (undefined).
+ */
+function forwardMailField(formData: FormData): boolean | undefined {
+  if (formData.get("forwardMail") === "on") return true;
+  return formData.has("forwardMailSent") ? false : undefined;
+}
+
 /** Run a one-click admin action; a refusal is shown on the page, never swallowed. */
 async function oneClick(run: () => Promise<unknown>, done?: string): Promise<void> {
   let error: string | null = null;
@@ -73,7 +85,13 @@ export async function decideAbsenceAction(formData: FormData): Promise<void> {
   const substituteField = formData.get("substituteUserId");
   const substituteUserId = typeof substituteField === "string" ? substituteField.trim() || null : undefined;
   await oneClick(async () => {
-    await decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve", substituteUserId });
+    await decideAbsence({
+      absenceId,
+      decidedById: admin.id,
+      approve: decision === "approve",
+      substituteUserId,
+      forwardMail: forwardMailField(formData),
+    });
     // After the response, and only once the decision is committed.
     afterResponse(() => absenceDecided(absenceId, admin.id));
   });
@@ -157,6 +175,7 @@ export async function adminRecordAbsenceAction(
       // A form without the field uses the employee's standard substitute; an
       // empty choice means nobody.
       substituteUserId: formData.has("substituteUserId") ? parsed.data.substituteUserId : undefined,
+      forwardMail: formData.get("forwardMail") === "on",
     });
   } catch (e) {
     if (e instanceof AbsenceError) return { error: e.message };
@@ -255,12 +274,36 @@ export async function changeAbsenceSubstituteAction(
       absenceId: parsed.data.absenceId,
       actorId: admin.id,
       substituteUserId: parsed.data.substituteUserId,
+      forwardMail: forwardMailField(formData),
     });
     refresh();
     return {
       ok: true,
       message: `${parsed.data.substituteUserId ? "Vertretung gespeichert." : "Vertretung entfernt."}${substituteAway ? " Hinweis: Die Vertretung ist in diesem Zeitraum selbst abwesend." : ""}`,
     };
+  } catch (e) {
+    if (e instanceof AbsenceError) return { error: e.message };
+    throw e;
+  }
+}
+
+/**
+ * Admin switches the forwarding of new mail to the substitute on or off for an
+ * open or approved absence that has not ended. Form fields: `absenceId`,
+ * `forwardMail` ("on" = forward).
+ */
+export async function changeAbsenceForwardingAction(
+  _prev: AdminAbsenceState | undefined,
+  formData: FormData,
+): Promise<AdminAbsenceState> {
+  const admin = await requireAdmin();
+  const absenceId = String(formData.get("absenceId") ?? "");
+  if (!absenceId) return { error: "Abwesenheit nicht gefunden." };
+  const forwardMail = formData.get("forwardMail") === "on";
+  try {
+    await setAbsenceForwarding({ absenceId, actorId: admin.id, forwardMail });
+    refresh();
+    return { ok: true, message: forwardMail ? "Weiterleitung eingeschaltet." : "Weiterleitung ausgeschaltet." };
   } catch (e) {
     if (e instanceof AbsenceError) return { error: e.message };
     throw e;
