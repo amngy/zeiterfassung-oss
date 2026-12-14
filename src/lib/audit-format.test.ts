@@ -56,6 +56,24 @@ describe("summarizeDetail", () => {
     });
   });
 
+  it("summarizes the bulk no-break confirmation and its undo", () => {
+    expect(describeAction("timeentry.bulk_no_break")).toEqual({
+      label: "Keine Pause bestätigt (Sammelaktion)",
+      category: "zeit",
+    });
+    expect(
+      summarizeDetail("timeentry.bulk_no_break", null, {
+        fromKey: "2026-11-02",
+        toKey: "2026-11-27",
+        shifts: 3,
+        minutes: 90,
+      }),
+    ).toEqual({ text: "02.11.2026–27.11.2026 · 3 Schichten · 90 Min. Pausenabzug entfallen" });
+    expect(
+      summarizeDetail("timeentry.bulk_no_break_revert", null, { reverted: 4, skipped: 2 }),
+    ).toEqual({ text: "4 Einträge zurückgenommen · 2 bereits geändert, übersprungen" });
+  });
+
   it("summarizes absences with range, days and note status", () => {
     expect(
       summarizeDetail("absence.vacation.request", null, {

@@ -51,4 +51,5 @@ export const LOHNEXPORT_TABS: SectionTab[] = [
 export const TIMES_TABS: SectionTab[] = [
   { href: "/admin/zeiten", label: "Monatsnachweise" },
   { href: "/admin/nachtragen", label: "Zeiten nachtragen" },
+  { href: "/admin/pausen", label: "Pausen bestätigen" },
 ];

@@ -110,6 +110,7 @@ const DESTRUCTIVE = new Set<string>([
   "absence.admin.cancel",
   "leave.reverse",
   "timeentry.batch-revert",
+  "timeentry.bulk_no_break_revert",
   "user.deactivate",
   "user.anonymize",
   "user.2fa.disable",
@@ -140,6 +141,8 @@ const ACTIONS: Record<string, ActionMeta> = {
   "timeentry.batch-apply": { label: "Zeiten nachgetragen", category: "zeit" },
   "timeentry.batch-create": { label: "Eintrag nachgetragen", category: "zeit" },
   "timeentry.batch-revert": { label: "Nachtrag zurückgenommen", category: "zeit" },
+  "timeentry.bulk_no_break": { label: "Keine Pause bestätigt (Sammelaktion)", category: "zeit" },
+  "timeentry.bulk_no_break_revert": { label: "Keine Pause bestätigt, zurückgenommen (Sammelaktion)", category: "zeit" },
   "punch.review": { label: "Stempelung von unterwegs geprüft", category: "zeit" },
 
   // Korrekturen
@@ -674,6 +677,28 @@ export function summarizeDetail(
       const n = asObj(newValue);
       const count = n ? asNum(n.reverted) : null;
       return { text: count !== null ? `${count} ${count === 1 ? "Eintrag" : "Einträge"} zurückgenommen` : undefined };
+    }
+    case "timeentry.bulk_no_break": {
+      const o = asObj(newValue);
+      const range = o ? dateRange(asStr(o.fromKey), asStr(o.toKey)) : null;
+      const shifts = o ? asNum(o.shifts) : null;
+      const minutes = o ? asNum(o.minutes) : null;
+      const parts = [
+        range,
+        shifts !== null ? `${shifts} ${shifts === 1 ? "Schicht" : "Schichten"}` : null,
+        minutes !== null ? `${numDe(minutes)} Min. Pausenabzug entfallen` : null,
+      ].filter(Boolean);
+      return { text: parts.length ? parts.join(" · ") : undefined };
+    }
+    case "timeentry.bulk_no_break_revert": {
+      const o = asObj(newValue);
+      const reverted = o ? asNum(o.reverted) : null;
+      const skipped = o ? asNum(o.skipped) : null;
+      const parts = [
+        reverted !== null ? `${reverted} ${reverted === 1 ? "Eintrag" : "Einträge"} zurückgenommen` : null,
+        skipped ? `${skipped} bereits geändert, übersprungen` : null,
+      ].filter(Boolean);
+      return { text: parts.length ? parts.join(" · ") : undefined };
     }
     case "correction.approve":
     case "correction.reject":

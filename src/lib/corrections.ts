@@ -330,7 +330,7 @@ async function applyBreakDeclaration(
  * Apply a proposed change inside a transaction: supersede the original (if any)
  * with a new MANUAL version and write the audit record. Returns the new entry id.
  */
-async function applyEntryChange(
+export async function applyEntryChange(
   tx: Prisma.TransactionClient,
   args: { subjectUserId: string; proposed: ProposedEntry; actorId: string; reason: string },
 ): Promise<string> {
