@@ -19,6 +19,9 @@
 //                                 history stays in the audit trail)
 //   TimeEntry.note                → null
 //   ClockEvent.deviceLabel        → null  (channel + time stay)
+//   AutoReplyProfile, AutoReplyState  deleted (#93); before that the out-of-office
+//                                 reply is switched off and the forwarding rule
+//                                 deleted in the mailbox
 //   Absence.note                  → null  (sick notes are Art. 9 health data)
 //   Absence.substituteUserId      → null where they are the substitute (all
 //                                 of them, also past ones); their own
@@ -57,6 +60,7 @@ import { hashPassword } from "@/lib/password";
 import { lockClock } from "@/lib/clock";
 import { UserError, assertNotLastAdmin, lockAdminGuard } from "@/lib/users";
 import { notifySubstituteUnavailable, releaseSubstitute, type ReleasedSubstitution } from "@/lib/substitutes";
+import { releaseAutoReply } from "@/lib/autoreply/trigger";
 
 /** Full personal-data export for one subject (Art. 15). JSON-serializable. */
 export async function exportUserData(userId: string): Promise<unknown> {
@@ -66,7 +70,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
   });
   if (!user) throw new UserError("Konto nicht gefunden.");
 
-  const [timeEntries, clockEvents, corrections, absences, coveredAbsences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens, ssoAccounts, notifications, notificationPreferences] = await Promise.all([
+  const [timeEntries, clockEvents, corrections, absences, coveredAbsences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens, ssoAccounts, notifications, notificationPreferences, autoReplyProfile] = await Promise.all([
     prisma.timeEntry.findMany({ where: { userId }, orderBy: { start: "asc" } }),
     prisma.clockEvent.findMany({
       where: { userId },
@@ -111,6 +115,8 @@ export async function exportUserData(userId: string): Promise<unknown> {
       select: { kind: true, targetType: true, params: true, createdAt: true, readAt: true, resolvedAt: true, email: true, emailedAt: true },
     }),
     prisma.notificationPreference.findMany({ where: { userId }, orderBy: { kind: "asc" }, select: { kind: true, inApp: true, email: true } }),
+    // Out-of-office choices (#93): the profile, not the state (that is technical bookkeeping).
+    prisma.autoReplyProfile.findUnique({ where: { userId }, select: { enabled: true, language: true, substituteNote: true, externalAudience: true, mailboxOverride: true, updatedAt: true } }),
   ]);
 
   // Audit entries about this person: actions they performed OR records that are
@@ -161,6 +167,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
     ssoAccounts,
     notifications,
     notificationPreferences,
+    autoReplyProfile,
     auditLog,
   };
 }
@@ -203,6 +210,11 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
       throw new UserError("Das letzte aktive Administrationskonto kann nicht anonymisiert werden.");
     }
   }
+
+  // Clear the mailbox BEFORE the rows go (#93): switch the out-of-office reply
+  // off and delete the forwarding rule. The state and the profile are dropped
+  // here too. A failing mail system never holds up the anonymisation.
+  await releaseAutoReply(userId, actorId, true);
 
   const shortId = userId.slice(-6);
   const placeholder = `Anonymisiert ${shortId}`;
@@ -289,6 +301,9 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
       released = await releaseSubstitute(tx, { userId, actorId, includeEnded: true });
       await tx.recoveryCode.deleteMany({ where: { userId } });
       await tx.accessToken.deleteMany({ where: { userId } });
+      // The out-of-office profile (a note, a mailbox) and its state go with the person.
+      await tx.autoReplyProfile.deleteMany({ where: { userId } });
+      await tx.autoReplyState.deleteMany({ where: { userId } });
       // The SSO links go with the person: their IdP subject must not resolve
       // to this (now placeholder, inactive) account any more.
       const ssoLinks = await tx.account.deleteMany({ where: { userId } });

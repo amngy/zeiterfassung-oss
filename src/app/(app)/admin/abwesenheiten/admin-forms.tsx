@@ -34,11 +34,17 @@ export function ApproveRequestForm({
   currentId,
   required,
   substitutes,
+  forwardingOffered,
+  forwardMail,
 }: {
   absenceId: string;
   currentId: string | null;
   required: boolean;
   substitutes: EmployeeOption[] | null;
+  /** A mail provider can forward and the policy allows it (#93). */
+  forwardingOffered: boolean;
+  /** What the employee chose on the request. */
+  forwardMail: boolean;
 }) {
   const [value, setValue] = React.useState(currentId ?? "");
   return (
@@ -60,6 +66,20 @@ export function ApproveRequestForm({
           >
             <SubstituteOptions required={required} substitutes={substitutes} />
           </Select>
+          {forwardingOffered && value !== "" && (
+            <label htmlFor={`approve-forward-${absenceId}`} className="flex items-center gap-1.5 text-xs text-ink">
+              {/* Posted with the box or not at all: the server then keeps or clears it. */}
+              <input type="hidden" name="forwardMailSent" value="1" />
+              <input
+                id={`approve-forward-${absenceId}`}
+                type="checkbox"
+                name="forwardMail"
+                defaultChecked={forwardMail}
+                className="h-3.5 w-3.5 rounded-sm border-black/20 accent-lime"
+              />
+              Weiterleiten
+            </label>
+          )}
         </>
       )}
       <button className="inline-flex items-center gap-1 rounded-lg bg-lime px-3 py-1.5 text-xs font-semibold text-white hover:bg-lime-dark">
@@ -93,11 +113,14 @@ export function AdminRecordForm({
   employees,
   todayKey,
   substitutesOn,
+  forwardingOffered,
 }: {
   employees: EmployeeOption[];
   todayKey: string;
   /** False when the substitute feature is switched off: the field is hidden. */
   substitutesOn: boolean;
+  /** A mail provider can forward and the policy allows it (#93). */
+  forwardingOffered: boolean;
 }) {
   const [state, action, pending] = useActionState<AdminAbsenceState, FormData>(
     adminRecordAbsenceAction,
@@ -189,6 +212,21 @@ export function AdminRecordForm({
               </option>
             ))}
           </Select>
+          {forwardingOffered && substitute !== "" && (
+            <label className="mt-2 flex items-center gap-2.5 text-sm">
+              <input
+                id="r-forward"
+                type="checkbox"
+                name="forwardMail"
+                defaultChecked
+                className="h-4 w-4 rounded-sm border-black/20 accent-lime"
+              />
+              <span className="text-ink">
+                E-Mails während der Abwesenheit an die Vertretung weiterleiten
+                <span className="block text-xs text-muted">Die Vertretung sieht dann alle neuen E-Mails.</span>
+              </span>
+            </label>
+          )}
         </Field>
       )}
 

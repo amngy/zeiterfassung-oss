@@ -12,13 +12,13 @@ export interface TargetRow {
   targetId: string | null;
   auditLogId: string | null;
   actorId: string | null;
-  /** Read for `absence.substitute`, which names the absent person by id. */
+  /** Read for `absence.substitute` and `autoreply.admin`, which name a person by id. */
   params?: unknown;
 }
 
-/** The absent person an `absence.substitute` item names, if any. */
+/** The person an `absence.substitute` or `autoreply.admin` item names, if any. */
 function personOf(r: TargetRow): string | null {
-  if (r.kind !== "absence.substitute") return null;
+  if (r.kind !== "absence.substitute" && r.kind !== "autoreply.admin") return null;
   const p = r.params;
   const id = p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>).person : null;
   return typeof id === "string" ? id : null;

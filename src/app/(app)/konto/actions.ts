@@ -7,6 +7,9 @@ import { signIn } from "@/auth";
 import { feedPath } from "@/lib/access-token-format";
 import { createFeedToken, revokeFeedToken } from "@/lib/access-tokens";
 import { AbsenceError } from "@/lib/absence-error";
+import { AutoReplyProfileError, profileFormSchema, saveOwnProfile } from "@/lib/autoreply/profile";
+import { syncAutoReplyLater } from "@/lib/autoreply/trigger";
+import { getAppSettings } from "@/lib/settings";
 import { setDefaultSubstitute } from "@/lib/substitutes";
 import { substituteField } from "@/lib/validation/absence";
 import { requestOrigin } from "@/lib/request-context";
@@ -71,6 +74,40 @@ export async function saveDefaultSubstituteAction(
   revalidatePath("/konto");
   revalidatePath("/abwesenheit");
   return { ok: true, message: parsed.data ? "Standardvertretung gespeichert." : "Standardvertretung entfernt." };
+}
+
+/**
+ * Save the employee's out-of-office choices (Mein Konto › Abwesenheitsnotiz).
+ * Form fields: `enabled` ("on"), `language` ("" = default, de, en, both),
+ * `externalAudience` ("" = widest allowed, none, contactsOnly, all),
+ * `substituteNote` (one line). The mailbox is reconciled after the response.
+ */
+export async function saveAutoReplyProfileAction(
+  _prev: AccountState | undefined,
+  formData: FormData,
+): Promise<AccountState> {
+  const user = await requireActiveUser();
+  const parsed = profileFormSchema.safeParse({
+    enabled: formData.get("enabled") === "on",
+    language: String(formData.get("language") ?? ""),
+    externalAudience: String(formData.get("externalAudience") ?? ""),
+    substituteNote: String(formData.get("substituteNote") ?? ""),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  try {
+    await saveOwnProfile({
+      userId: user.id,
+      actorId: user.id,
+      policy: (await getAppSettings()).autoReplyPolicy,
+      input: parsed.data,
+    });
+  } catch (e) {
+    if (e instanceof AutoReplyProfileError) return { error: e.message };
+    throw e;
+  }
+  syncAutoReplyLater(user.id, "profile");
+  revalidatePath("/konto");
+  return { ok: true, message: "Abwesenheitsnotiz gespeichert." };
 }
 
 export interface CalendarFeedState {

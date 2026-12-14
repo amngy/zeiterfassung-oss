@@ -30,7 +30,9 @@ import {
   type CalendarMark,
 } from "@/components/calendar/month-calendar";
 import { SickRecordForm, VacationRequestForm } from "./request-forms";
-import { changeSubstituteAction, withdrawRequestAction } from "./actions";
+import { changeForwardingAction, changeSubstituteAction, withdrawRequestAction } from "./actions";
+import { ForwardingToggleForm } from "@/components/forwarding-toggle-form";
+import { forwardingOffered } from "@/lib/autoreply/queries";
 import { ABSENCE_LABEL, isSicknessKind } from "@/lib/time/absence-kinds";
 import {
   defaultSubstituteOf,
@@ -66,7 +68,7 @@ export default async function AbsencePage({
   const monthAnchor = /^\d{4}-\d{2}$/.test(monat ?? "") ? `${monat}-01` : `${todayKey.slice(0, 7)}-01`;
   const { from, to } = monthRangeOf(monthAnchor);
 
-  const [account, nextYearAccount, settings, dbUser, absences, substitutes, defaultSubstituteId, vacationMode, otherMode, covered] =
+  const [account, nextYearAccount, settings, dbUser, absences, substitutes, defaultSubstituteId, vacationMode, otherMode, covered, offered] =
     await Promise.all([
       getVacationAccountWithProjection(user.id, year),
       year === currentYear ? getVacationAccount(user.id, currentYear + 1) : Promise.resolve(null),
@@ -78,6 +80,7 @@ export default async function AbsencePage({
       substituteModeFor(user.id, "VACATION"),
       substituteModeFor(user.id, "SICK"),
       getCoveredAbsences(user.id),
+      forwardingOffered(),
     ]);
   const substitutesOn = vacationMode !== "off";
   const substituteModes = { vacation: vacationMode, other: otherMode };
@@ -163,12 +166,14 @@ export default async function AbsencePage({
           substitutes={substitutes}
           defaultSubstituteId={defaultSubstituteId}
           modes={substituteModes}
+          forwardingOffered={offered}
         />
         <SickRecordForm
           todayKey={todayKey}
           substitutes={substitutes}
           defaultSubstituteId={defaultSubstituteId}
           substituteMode={otherMode}
+          forwardingOffered={offered}
         />
       </div>
 
@@ -196,6 +201,7 @@ export default async function AbsencePage({
           todayKey={todayKey}
           substitutes={substitutes}
           substituteModes={substitutesOn ? substituteModes : null}
+          forwardingOffered={offered}
         />
 
         <Card>
@@ -341,12 +347,15 @@ function AbsenceList({
   todayKey,
   substitutes,
   substituteModes,
+  forwardingOffered: offered,
 }: {
   absences: Awaited<ReturnType<typeof getUserAbsences>>;
   todayKey: string;
   substitutes: { id: string; name: string }[];
   /** null when the substitute feature is switched off. */
   substituteModes: { vacation: SubstituteMode; other: SubstituteMode } | null;
+  /** A mail provider can forward and the policy allows it (#93). */
+  forwardingOffered: boolean;
 }) {
   return (
     <Card>
@@ -406,6 +415,7 @@ function AbsenceList({
                       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
                         {a.substitute ? `Vertretung: ${a.substitute.name}` : "Keine Vertretung"}
                         {a.substituteAway && <Badge tone="warning">Vertretung ist selbst abwesend</Badge>}
+                        {a.forwardMail && a.substitute && <span>· Weiterleitung an {a.substitute.name}</span>}
                       </p>
                       {substituteChangeable({
                         status: a.status,
@@ -420,6 +430,19 @@ function AbsenceList({
                           substitutes={substitutes}
                           required={a.type === "VACATION" && substituteModes.vacation === "required"}
                           action={changeSubstituteAction}
+                        />
+                      )}
+                      {offered && a.substituteUserId && substituteChangeable({
+                        status: a.status,
+                        toKey: berlinDayKey(a.endDate, "UTC"),
+                        todayKey,
+                      }) && (
+                        <ForwardingToggleForm
+                          key={`${a.id}:${a.forwardMail}`}
+                          idPrefix="own"
+                          absenceId={a.id}
+                          forwarded={a.forwardMail}
+                          action={changeForwardingAction}
                         />
                       )}
                     </div>

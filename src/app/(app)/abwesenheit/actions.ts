@@ -8,6 +8,7 @@ import {
   absenceLabel,
   createAbsenceRequest,
   recordSick,
+  setAbsenceForwarding,
   setAbsenceSubstitute,
   withdrawAbsence,
 } from "@/lib/absences";
@@ -20,6 +21,17 @@ export interface AbsenceFormState {
   ok?: boolean;
   message?: string;
   error?: string;
+}
+
+/**
+ * The forwarding checkbox of a form: "on" = yes. A form that offers the box on
+ * an existing absence also posts a hidden `forwardMailSent` field, so an
+ * unticked box (which posts nothing) reads as "no" and a form without the box
+ * reads as "keep" (undefined).
+ */
+function forwardMailField(formData: FormData): boolean | undefined {
+  if (formData.get("forwardMail") === "on") return true;
+  return formData.has("forwardMailSent") ? false : undefined;
 }
 
 function refresh(): void {
@@ -64,6 +76,8 @@ export async function submitVacationRequest(
       halfDayEnd,
       note,
       substituteUserId,
+      // Forward new mail to the substitute while away (checkbox, "on").
+      forwardMail: formData.get("forwardMail") === "on",
     });
   } catch (e) {
     if (e instanceof AbsenceError) return { error: e.message };
@@ -113,6 +127,7 @@ export async function recordSickDay(
       // A form without the field uses the standard substitute; an empty
       // choice means nobody.
       substituteUserId: formData.has("substituteUserId") ? substituteUserId : undefined,
+      forwardMail: formData.get("forwardMail") === "on",
     }));
   } catch (e) {
     if (e instanceof AbsenceError) return { error: e.message };
@@ -161,12 +176,38 @@ export async function changeSubstituteAction(
       absenceId: parsed.data.absenceId,
       actorId: user.id,
       substituteUserId: parsed.data.substituteUserId,
+      forwardMail: forwardMailField(formData),
     });
     refresh();
     return {
       ok: true,
       message: `${parsed.data.substituteUserId ? "Vertretung gespeichert." : "Vertretung entfernt."}${substituteAway ? SUBSTITUTE_AWAY_HINT : ""}`,
     };
+  } catch (e) {
+    if (e instanceof AbsenceError) return { error: e.message };
+    throw e;
+  }
+}
+
+/**
+ * The employee switches the forwarding of new mail to the substitute on or off
+ * for one of their own absences that is open or approved and has not ended.
+ * Form fields: `absenceId`, `forwardMail` ("on" = forward).
+ */
+export async function changeForwardingAction(
+  _prev: AbsenceFormState | undefined,
+  formData: FormData,
+): Promise<AbsenceFormState> {
+  const user = await requireActiveUser();
+  const absenceId = String(formData.get("absenceId") ?? "");
+  if (!absenceId) return { error: "Abwesenheit nicht gefunden." };
+  const forwardMail = formData.get("forwardMail") === "on";
+  try {
+    const own = await prisma.absence.findFirst({ where: { id: absenceId, userId: user.id }, select: { id: true } });
+    if (!own) return { error: "Abwesenheit nicht gefunden." };
+    await setAbsenceForwarding({ absenceId, actorId: user.id, forwardMail });
+    refresh();
+    return { ok: true, message: forwardMail ? "E-Mails werden während der Abwesenheit an die Vertretung weitergeleitet." : "Die Weiterleitung ist ausgeschaltet." };
   } catch (e) {
     if (e instanceof AbsenceError) return { error: e.message };
     throw e;

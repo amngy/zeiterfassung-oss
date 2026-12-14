@@ -18,6 +18,7 @@ import { assertNotOwnDecision } from "@/lib/four-eyes";
 import { closedMonthMessage } from "@/lib/month-closing";
 import { AbsenceError } from "@/lib/absence-error";
 import { afterResponse } from "@/lib/notify/after";
+import { syncAutoReplyLater } from "@/lib/autoreply/trigger";
 import { substituteNotice } from "@/lib/notify/events";
 import {
   SUBSTITUTE_OFF_MESSAGE,
@@ -85,7 +86,7 @@ function mapSchedules(
   }));
 }
 
-async function loadSchedules(userId: string): Promise<ScheduleInput[]> {
+export async function loadSchedules(userId: string): Promise<ScheduleInput[]> {
   const rows = await prisma.workSchedule.findMany({
     where: { userId },
     orderBy: { effectiveFrom: "asc" },
@@ -508,6 +509,11 @@ export async function setAbsenceSubstitute(args: {
   absenceId: string;
   actorId: string;
   substituteUserId: string | null;
+  /**
+   * Forward new mail to the substitute while the absence runs. Not given:
+   * keeps the choice on the absence. Stored false without a substitute.
+   */
+  forwardMail?: boolean;
 }): Promise<{ substituteAway: boolean }> {
   const { absenceId, actorId } = args;
   const substituteUserId = args.substituteUserId || null;
@@ -532,7 +538,8 @@ export async function setAbsenceSubstitute(args: {
   await assertSubstitute({ mode, absentUserId: absence.userId, substituteUserId });
 
   const previous = absence.substituteUserId;
-  if (previous === substituteUserId) {
+  const forwardMail = substituteUserId ? (args.forwardMail ?? absence.forwardMail) : false;
+  if (previous === substituteUserId && forwardMail === absence.forwardMail) {
     return { substituteAway: await substituteAway(substituteUserId, fromKey, toKey, absenceId) };
   }
 
@@ -540,21 +547,25 @@ export async function setAbsenceSubstitute(args: {
     // Guarded on the value that was read, so two people changing it at once
     // cannot both believe they replaced the same substitute.
     const claimed = await tx.absence.updateMany({
-      where: { id: absenceId, status: absence.status, substituteUserId: previous },
-      data: { substituteUserId },
+      where: { id: absenceId, status: absence.status, substituteUserId: previous, forwardMail: absence.forwardMail },
+      data: { substituteUserId, forwardMail },
     });
     if (claimed.count === 0) {
       throw new AbsenceError("Die Abwesenheit wurde zwischenzeitlich geändert. Bitte die Seite neu laden.");
     }
     await writeAudit(tx, {
       actorUserId: actorId,
-      action: "absence.substitute.change",
+      action: previous === substituteUserId ? "absence.forwarding.change" : "absence.substitute.change",
       targetType: "Absence",
       targetId: absenceId,
-      oldValue: { substituteUserId: previous },
-      newValue: { substituteUserId },
+      oldValue: { substituteUserId: previous, forwardMail: absence.forwardMail },
+      newValue: { substituteUserId, forwardMail },
     });
   });
+  syncAutoReplyLater(absence.userId);
+  if (previous === substituteUserId) {
+    return { substituteAway: await substituteAway(substituteUserId, fromKey, toKey, absenceId) };
+  }
 
   if (absence.status === "APPROVED") {
     const who = { absentUserId: absence.userId, fromKey, toKey, actorId };
@@ -562,6 +573,56 @@ export async function setAbsenceSubstitute(args: {
     tellSubstitute("assigned", { ...who, substituteUserId });
   }
   return { substituteAway: await substituteAway(substituteUserId, fromKey, toKey, absenceId) };
+}
+
+/**
+ * The absent employee or an admin switches the forwarding of new mail to the
+ * substitute on or off, for an absence that is PENDING or APPROVED and has not
+ * ended yet. Needs a substitute to switch it on. The rule itself is created
+ * and deleted by the out-of-office sync (@/lib/autoreply/sync): on while the
+ * absence runs, off when it ends or is cancelled.
+ */
+export async function setAbsenceForwarding(args: {
+  absenceId: string;
+  actorId: string;
+  forwardMail: boolean;
+}): Promise<void> {
+  const { absenceId, actorId, forwardMail } = args;
+  const [absence, actor] = await Promise.all([
+    prisma.absence.findUnique({ where: { id: absenceId } }),
+    prisma.user.findUnique({ where: { id: actorId }, select: { role: true, active: true } }),
+  ]);
+  if (!absence) throw new AbsenceError("Abwesenheit nicht gefunden.");
+  if (!actor?.active || (absence.userId !== actorId && actor.role !== "ADMIN")) {
+    throw new AbsenceError("Diese Weiterleitung kann nicht geändert werden.");
+  }
+  const toKey = utcToDateKey(absence.endDate);
+  if (!substituteChangeable({ status: absence.status, toKey, todayKey: berlinDayKey(new Date()) })) {
+    throw new AbsenceError("Die Weiterleitung kann nur für offene oder genehmigte Abwesenheiten geändert werden, die noch nicht zu Ende sind.");
+  }
+  if (forwardMail && !absence.substituteUserId) {
+    throw new AbsenceError("Für die Weiterleitung muss eine Vertretung gewählt sein.");
+  }
+  if (absence.forwardMail === forwardMail) return;
+
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.absence.updateMany({
+      where: { id: absenceId, status: absence.status, forwardMail: absence.forwardMail },
+      data: { forwardMail },
+    });
+    if (claimed.count === 0) {
+      throw new AbsenceError("Die Abwesenheit wurde zwischenzeitlich geändert. Bitte die Seite neu laden.");
+    }
+    await writeAudit(tx, {
+      actorUserId: actorId,
+      action: "absence.forwarding.change",
+      targetType: "Absence",
+      targetId: absenceId,
+      oldValue: { forwardMail: absence.forwardMail },
+      newValue: { forwardMail },
+    });
+  });
+  syncAutoReplyLater(absence.userId);
 }
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
@@ -617,6 +678,11 @@ export async function createAbsenceRequest(args: {
    * feature is off. Null or empty = nobody.
    */
   substituteUserId?: string | null;
+  /**
+   * Forward new mail to the substitute while the absence runs (#93). Not given:
+   * no. Stored false without a substitute.
+   */
+  forwardMail?: boolean;
 }): Promise<{
   days: number;
   available: number | null;
@@ -632,6 +698,7 @@ export async function createAbsenceRequest(args: {
 
   const substituteMode = await substituteModeFor(userId, type);
   const substituteUserId = substituteMode === "off" ? null : args.substituteUserId || null;
+  const forwardMail = !!args.forwardMail && !!substituteUserId;
   if (substituteMode !== "off") {
     await assertSubstitute({ mode: substituteMode, absentUserId: userId, substituteUserId });
   }
@@ -670,6 +737,7 @@ export async function createAbsenceRequest(args: {
         note: note ?? null,
         createdById: requestedById,
         substituteUserId,
+        forwardMail,
       },
     });
     await writeAudit(tx, {
@@ -680,6 +748,7 @@ export async function createAbsenceRequest(args: {
       newValue: {
         type, from: fromKey, to: toKey, days, hours, halfDayStart, halfDayEnd,
         ...(substituteUserId ? { substituteUserId } : {}),
+        ...(forwardMail ? { forwardMail } : {}),
       },
       reason: note ?? null,
     });
@@ -714,6 +783,8 @@ export async function recordSick(args: {
    * still eligible. Null or empty: nobody. Optional, never required.
    */
   substituteUserId?: string | null;
+  /** Forward new mail to the substitute (#93). Not given: no. Stored false without a substitute. */
+  forwardMail?: boolean;
 }): Promise<{ overlapsVacation: boolean; substituteAway: boolean }> {
   const { userId, recordedById, fromKey, toKey, sickNoteOnFile, note } = args;
   assertSaneRange(fromKey, toKey);
@@ -723,6 +794,7 @@ export async function recordSick(args: {
     type: "SICK",
     explicit: args.substituteUserId === "" ? null : args.substituteUserId,
   });
+  const forwardMail = !!args.forwardMail && !!substituteUserId;
 
   if (await findOverlap(userId, "SICK", fromKey, toKey)) {
     throw new AbsenceError(overlapMessage("SICK"));
@@ -757,6 +829,7 @@ export async function recordSick(args: {
         decidedById: recordedById,
         decidedAt: new Date(),
         substituteUserId,
+        forwardMail,
       },
     });
     await writeAudit(tx, {
@@ -767,12 +840,14 @@ export async function recordSick(args: {
       newValue: {
         from: fromKey, to: toKey, days, sickNoteOnFile, overlapsApprovedVacation: !!overlappingVacation,
         ...(substituteUserId ? { substituteUserId } : {}),
+        ...(forwardMail ? { forwardMail } : {}),
       },
       reason: note ?? null,
     });
   });
 
   tellSubstitute("assigned", { substituteUserId, absentUserId: userId, fromKey, toKey, actorId: recordedById });
+  syncAutoReplyLater(userId);
   return { overlapsVacation: !!overlappingVacation, substituteAway: await substituteAway(substituteUserId, fromKey, toKey) };
 }
 
@@ -788,6 +863,11 @@ export async function decideAbsence(args: {
    * eligible).
    */
   substituteUserId?: string | null;
+  /**
+   * Forward new mail to the substitute (#93), set while approving: undefined
+   * keeps the choice on the request. Stored false without a substitute.
+   */
+  forwardMail?: boolean;
 }): Promise<void> {
   const { absenceId, decidedById, approve } = args;
 
@@ -809,6 +889,8 @@ export async function decideAbsence(args: {
     }
   }
   const substituteChanged = approve && substituteUserId !== absence.substituteUserId;
+  const forwardMail = approve && substituteUserId ? (args.forwardMail ?? absence.forwardMail) : false;
+  const forwardChanged = approve && forwardMail !== absence.forwardMail;
 
   // Recompute the consumed days at decision time so a schedule/holiday change
   // since the request is reflected in the approved figure.
@@ -832,6 +914,7 @@ export async function decideAbsence(args: {
         decidedById,
         decidedAt: new Date(),
         ...(substituteChanged ? { substituteUserId } : {}),
+        ...(forwardChanged ? { forwardMail } : {}),
       },
     });
     if (claimed.count === 0) throw new AbsenceError("Antrag wurde bereits entschieden.");
@@ -844,11 +927,13 @@ export async function decideAbsence(args: {
         status: absence.status,
         days: absence.workingDaysCount,
         ...(substituteChanged ? { substituteUserId: absence.substituteUserId } : {}),
+        ...(forwardChanged ? { forwardMail: absence.forwardMail } : {}),
       },
       newValue: {
         status: approve ? "APPROVED" : "REJECTED",
         days,
         ...(substituteChanged ? { substituteUserId } : {}),
+        ...(forwardChanged ? { forwardMail } : {}),
         ...(selfDecided ? { selfDecided } : {}),
       },
     });
@@ -856,6 +941,7 @@ export async function decideAbsence(args: {
 
   // Only an approved absence tells its substitute; a pending request never does.
   if (approve) {
+    syncAutoReplyLater(absence.userId);
     tellSubstitute("assigned", {
       substituteUserId,
       absentUserId: absence.userId,
@@ -974,6 +1060,8 @@ export async function creditBackSick(args: {
       });
     }
   });
+  // The credited days are leave days no more: the reply may change.
+  syncAutoReplyLater(sick.userId);
 }
 
 /**
@@ -998,6 +1086,8 @@ export async function adminCreateAbsence(args: {
    * still eligible. Null or empty: nobody. Always optional for admin entries.
    */
   substituteUserId?: string | null;
+  /** Forward new mail to the substitute (#93). Not given: no. Stored false without a substitute. */
+  forwardMail?: boolean;
 }): Promise<string> {
   const { userId, actorId, type, fromKey, toKey } = args;
   assertSaneRange(fromKey, toKey);
@@ -1009,6 +1099,7 @@ export async function adminCreateAbsence(args: {
     type,
     explicit: args.substituteUserId === "" ? null : args.substituteUserId,
   });
+  const forwardMail = !!args.forwardMail && !!substituteUserId;
   if (await findOverlap(userId, type, fromKey, toKey)) {
     throw new AbsenceError(overlapMessage(type));
   }
@@ -1039,6 +1130,7 @@ export async function adminCreateAbsence(args: {
         decidedById: actorId,
         decidedAt: new Date(),
         substituteUserId,
+        forwardMail,
       },
     });
     await writeAudit(tx, {
@@ -1054,6 +1146,7 @@ export async function adminCreateAbsence(args: {
       newValue: {
         for: userId, type, from: fromKey, to: toKey, days, hours,
         ...(substituteUserId ? { substituteUserId } : {}),
+        ...(forwardMail ? { forwardMail } : {}),
         ...(selfDecided ? { selfDecided } : {}),
       },
       reason: args.note ?? null,
@@ -1062,6 +1155,7 @@ export async function adminCreateAbsence(args: {
   });
 
   tellSubstitute("assigned", { substituteUserId, absentUserId: userId, fromKey, toKey, actorId });
+  syncAutoReplyLater(userId);
   if (sickNoteOnFile) await creditSickIfOverlapping(created.id, actorId);
   return created.id;
 }
@@ -1766,6 +1860,9 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
     });
   });
 
+  // The reply and the forwarding rule follow the new type and dates.
+  syncAutoReplyLater(before.userId);
+
   // The substitute stays as it is; only an approved absence whose dates moved
   // tells them the new dates.
   if (before.status === "APPROVED" && (fromKey !== oldFromKey || toKey !== oldToKey)) {
@@ -1851,6 +1948,9 @@ export async function adminCancelAbsence(args: {
       reason,
     });
   });
+
+  // The reply and the forwarding rule are taken down.
+  syncAutoReplyLater(before.userId);
 
   // An approved absence that has not ended: the substitute no longer has to cover.
   if (before.status === "APPROVED" && utcToDateKey(before.endDate) >= berlinDayKey(new Date())) {

@@ -20,6 +20,9 @@ import { ChangePasswordForm } from "./account-form";
 import { startSsoLinkAction, unlinkOwnSsoAction } from "./actions";
 import { CalendarFeedForm } from "./calendar-feed-form";
 import { DefaultSubstituteForm } from "./default-substitute-form";
+import { AutoReplyCard } from "./autoreply-card";
+import { autoReplyCardProps } from "./autoreply-view";
+import { autoReplyPreview } from "@/lib/autoreply/queries";
 import { defaultSubstituteOf, eligibleSubstitutes, substituteModeFor } from "@/lib/substitutes";
 
 export const metadata: Metadata = { title: "Mein Konto" };
@@ -27,7 +30,7 @@ export const metadata: Metadata = { title: "Mein Konto" };
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ linked?: string }> }) {
   const { linked } = await searchParams;
   const user = await requireUser();
-  const [twoFactor, hasFeed, settings, ssoAccounts, substituteMode, substitutes, defaultSubstituteId] = await Promise.all([
+  const [twoFactor, hasFeed, settings, ssoAccounts, substituteMode, substitutes, defaultSubstituteId, autoReply] = await Promise.all([
     getTwoFactorStatus(user.id),
     hasFeedToken(user.id),
     getAppSettings(),
@@ -35,6 +38,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     substituteModeFor(user.id, "VACATION"),
     eligibleSubstitutes(user.id),
     defaultSubstituteOf(user.id),
+    autoReplyPreview(user.id),
   ]);
   const showSso = enabledProviders.length > 0 || ssoAccounts.length > 0;
   // Same rule as the feed itself: admins and, if switched on, employees get the team.
@@ -69,6 +73,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </CardContent>
         </Card>
       )}
+
+      {autoReply.provider.configured && <AutoReplyCard {...autoReplyCardProps(autoReply)} />}
 
       <Card>
         <CardHeader>

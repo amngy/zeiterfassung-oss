@@ -73,12 +73,37 @@ function Banner({ state }: { state: AbsenceFormState }) {
   return null;
 }
 
+/**
+ * "E-Mails während der Abwesenheit an die Vertretung weiterleiten" (#93). Shown
+ * only with a substitute and a mail provider that can forward. On by default.
+ */
+function ForwardCheckbox({ id }: { id: string }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm">
+      <label htmlFor={id} className="flex flex-1 items-start gap-2.5">
+        <input
+          id={id}
+          type="checkbox"
+          name="forwardMail"
+          defaultChecked
+          className="mt-0.5 h-4 w-4 rounded-sm border-black/20 accent-lime"
+        />
+        <span>
+          <span className="font-medium text-ink">E-Mails während der Abwesenheit an die Vertretung weiterleiten</span>
+          <span className="block text-xs text-muted">Die Vertretung sieht dann alle neuen E-Mails.</span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
 export function VacationRequestForm({
   todayKey,
   maxKey,
   substitutes,
   defaultSubstituteId,
   modes,
+  forwardingOffered,
 }: {
   todayKey: string;
   maxKey: string;
@@ -86,6 +111,8 @@ export function VacationRequestForm({
   defaultSubstituteId: string | null;
   /** The substitute mode for VACATION and for every other kind. */
   modes: { vacation: SubstituteMode; other: SubstituteMode };
+  /** A mail provider can forward and the policy allows it (#93). */
+  forwardingOffered: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [type, setType] = React.useState<AbsenceKind>("VACATION");
@@ -161,6 +188,7 @@ export function VacationRequestForm({
                 </Select>
               </Field>
             )}
+            {forwardingOffered && substitute !== "" && <ForwardCheckbox id="v-forward" />}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Von" htmlFor="v-start" required hint="Wochenenden und Feiertage zählen nicht">
                 <Input
@@ -231,11 +259,14 @@ export function SickRecordForm({
   substitutes,
   defaultSubstituteId,
   substituteMode,
+  forwardingOffered,
 }: {
   todayKey: string;
   substitutes: SubstituteOptionView[];
   defaultSubstituteId: string | null;
   substituteMode: SubstituteMode;
+  /** A mail provider can forward and the policy allows it (#93). */
+  forwardingOffered: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [substitute, setSubstitute] = React.useState(defaultSubstituteId ?? "");
@@ -294,6 +325,7 @@ export function SickRecordForm({
                 </Select>
               </Field>
             )}
+            {forwardingOffered && substitute !== "" && <ForwardCheckbox id="s-forward" />}
             <Field label="Anmerkung" htmlFor="s-note" hint="optional">
               <Textarea id="s-note" name="note" />
             </Field>
