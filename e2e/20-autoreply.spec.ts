@@ -56,7 +56,7 @@ test("employee opts in, a sick day and approved leave are planned, the preview n
   // Mein Konto: the next block (the sick day) is planned, and its preview names
   // the substitute but neither the kind of absence nor the word for leave.
   await expect(async () => {
-    await employee.reload();
+    await employee.goto("/konto");
     await expect(employee.getByText(/Die Notiz ist geplant ab/)).toBeVisible();
   }).toPass({ timeout: 30_000 });
   const preview = employee.locator("pre").first();
