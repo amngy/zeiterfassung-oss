@@ -122,7 +122,7 @@ model User {
   // (BUrlG §3: 20 days at 5 days) is derived; the rest is contractual.
   // Carry-over and one-off days are per-year LeaveBookings; the "take your
   // leave" notice is kept per year in LeaveReminder.
-  vacationDaysPerYear     Float     @default(28)
+  vacationDaysPerYear Float @default(28)
 
   // Public-holiday region; null → company default (Setting "defaultBundesland").
   bundesland String?
@@ -144,7 +144,7 @@ model User {
   // letters or digits, nothing else (it is written into delimiter-separated
   // files, see the CHECK in the migration). Unique; several NULLs are fine.
   // Personal data: part of the DSGVO export, cleared on anonymisation.
-  personnelNumber          String?  @unique
+  personnelNumber          String? @unique
   // Stundenlohn: worked hours are exported only for these employees.
   paidHourly               Boolean @default(false)
   excludeFromPayrollExport Boolean @default(false)
@@ -180,26 +180,36 @@ model User {
   // Anonymisation marker (DSGVO Art. 17 after retention period).
   anonymizedAt DateTime?
 
+  // The employee's standard substitute (Vertretung): pre-fills leave requests
+  // and is used for sick leave. Cleared when that person is deactivated or
+  // anonymised.
+  defaultSubstituteId  String?
+  defaultSubstitute    User?     @relation("DefaultSubstitute", fields: [defaultSubstituteId], references: [id], onDelete: SetNull)
+  // The colleagues who named this person as their standard substitute.
+  defaultSubstituteFor User[]    @relation("DefaultSubstitute")
+  // Absences of colleagues this person covers.
+  coveredAbsences      Absence[] @relation("AbsenceSubstitute")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  schedules        WorkSchedule[]
-  timeEntries      TimeEntry[]
-  clockEvents      ClockEvent[]
-  punchReviews     PunchReview[]       @relation("PunchReviewer")
-  absences         Absence[]
-  corrections      CorrectionRequest[]
-  vacationYears    VacationYear[]
-  leaveBookings    LeaveBooking[]
-  recoveryCodes    RecoveryCode[]
-  overtimeBookings OvertimeBooking[]
-  settingVersions  UserSettingVersion[]
-  leaveReminders   LeaveReminder[]
-  monthClosings    MonthClosing[]
-  accessTokens     AccessToken[]
-  ssoAccounts      Account[]
-  accountTokens    AccountToken[]
-  notifications    Notification[]
+  schedules               WorkSchedule[]
+  timeEntries             TimeEntry[]
+  clockEvents             ClockEvent[]
+  punchReviews            PunchReview[]            @relation("PunchReviewer")
+  absences                Absence[]
+  corrections             CorrectionRequest[]
+  vacationYears           VacationYear[]
+  leaveBookings           LeaveBooking[]
+  recoveryCodes           RecoveryCode[]
+  overtimeBookings        OvertimeBooking[]
+  settingVersions         UserSettingVersion[]
+  leaveReminders          LeaveReminder[]
+  monthClosings           MonthClosing[]
+  accessTokens            AccessToken[]
+  ssoAccounts             Account[]
+  accountTokens           AccountToken[]
+  notifications           Notification[]
   notificationPreferences NotificationPreference[]
 
   @@index([active])
@@ -409,10 +419,16 @@ model Absence {
   correctedAt      DateTime?
   correctionReason String?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Who covers for the absent person (Vertretung). Optional; cleared when the
+  // substitute is deactivated or anonymised. Never shown with the absence type.
+  substituteUserId String?
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  substitute User? @relation("AbsenceSubstitute", fields: [substituteUserId], references: [id], onDelete: SetNull)
 
   @@index([userId, startDate])
   @@index([type, status])
+  @@index([substituteUserId, startDate])
 }
 
 // Public and gifted holidays. Public holidays are SEEDED per year (movable

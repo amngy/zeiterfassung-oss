@@ -104,11 +104,18 @@ async function seedDemoAbsences(
   const anna = byEmail.get("anna@firma.de");
   const carla = byEmail.get("carla@firma.de");
 
+  // Substitutes (Vertretung) are required for leave requests by default.
+  if (anna && carla) {
+    await prisma.user.update({ where: { id: anna }, data: { defaultSubstituteId: carla } });
+    await prisma.user.update({ where: { id: carla }, data: { defaultSubstituteId: anna } });
+  }
+
   if (anna) {
     // An approved week of holiday and a still-pending request.
     await adminCreateAbsence({
       userId: anna,
       actorId: adminId,
+      substituteUserId: carla ?? null,
       type: "VACATION",
       fromKey: `${year}-07-06`,
       toKey: `${year}-07-10`,
@@ -118,6 +125,7 @@ async function seedDemoAbsences(
       type: "VACATION",
       userId: anna,
       requestedById: anna,
+      substituteUserId: carla ?? null,
       fromKey: `${year}-08-17`,
       toKey: `${year}-08-21`,
       halfDayStart: false,

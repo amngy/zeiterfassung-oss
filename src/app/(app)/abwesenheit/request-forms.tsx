@@ -17,6 +17,8 @@ import {
   REQUESTABLE_KINDS,
 } from "@/lib/time/absence-kinds";
 import type { AbsenceKind } from "@/lib/time/types";
+import type { SubstituteMode } from "@/lib/substitute-rules";
+import { SubstituteOptions, type SubstituteOptionView } from "@/components/substitute-change-form";
 import {
   recordSickDay,
   submitVacationRequest,
@@ -71,15 +73,32 @@ function Banner({ state }: { state: AbsenceFormState }) {
   return null;
 }
 
-export function VacationRequestForm({ todayKey, maxKey }: { todayKey: string; maxKey: string }) {
+export function VacationRequestForm({
+  todayKey,
+  maxKey,
+  substitutes,
+  defaultSubstituteId,
+  modes,
+}: {
+  todayKey: string;
+  maxKey: string;
+  substitutes: SubstituteOptionView[];
+  defaultSubstituteId: string | null;
+  /** The substitute mode for VACATION and for every other kind. */
+  modes: { vacation: SubstituteMode; other: SubstituteMode };
+}) {
   const [open, setOpen] = React.useState(false);
   const [type, setType] = React.useState<AbsenceKind>("VACATION");
   const [startDate, setStartDate] = React.useState(todayKey);
   const [endDate, setEndDate] = React.useState(todayKey);
+  const [substitute, setSubstitute] = React.useState(defaultSubstituteId ?? "");
   const retro = startDate < todayKey;
   // Only leave is limited in advance (until the end of next year).
   const max = type === "VACATION" ? maxKey : undefined;
   const hourly = HOURLY_KINDS.includes(type) && startDate === endDate;
+  // The requirement follows the selected kind: only VACATION can be required.
+  const substituteMode = type === "VACATION" ? modes.vacation : modes.other;
+  const substituteRequired = substituteMode === "required";
   const [state, action, pending] = useActionState<AbsenceFormState, FormData>(
     submitVacationRequest,
     {},
@@ -123,6 +142,25 @@ export function VacationRequestForm({ todayKey, maxKey }: { todayKey: string; ma
                 ))}
               </Select>
             </Field>
+            {substituteMode !== "off" && (
+              <Field
+                label="Vertretung"
+                htmlFor="v-substitute"
+                required={substituteRequired}
+                hint={substituteRequired ? "Pflichtfeld" : "optional"}
+                info="Die Vertretung wird nur mit den Daten des Zeitraums benachrichtigt, nie mit der Art der Abwesenheit."
+              >
+                <Select
+                  id="v-substitute"
+                  name="substituteUserId"
+                  value={substitute}
+                  onChange={(e) => setSubstitute(e.target.value)}
+                  required={substituteRequired}
+                >
+                  <SubstituteOptions required={substituteRequired} substitutes={substitutes} />
+                </Select>
+              </Field>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Von" htmlFor="v-start" required hint="Wochenenden und Feiertage zählen nicht">
                 <Input
@@ -188,8 +226,19 @@ export function VacationRequestForm({ todayKey, maxKey }: { todayKey: string; ma
   );
 }
 
-export function SickRecordForm({ todayKey }: { todayKey: string }) {
+export function SickRecordForm({
+  todayKey,
+  substitutes,
+  defaultSubstituteId,
+  substituteMode,
+}: {
+  todayKey: string;
+  substitutes: SubstituteOptionView[];
+  defaultSubstituteId: string | null;
+  substituteMode: SubstituteMode;
+}) {
   const [open, setOpen] = React.useState(false);
+  const [substitute, setSubstitute] = React.useState(defaultSubstituteId ?? "");
   const [state, action, pending] = useActionState<AbsenceFormState, FormData>(
     recordSickDay,
     {},
@@ -232,6 +281,19 @@ export function SickRecordForm({ todayKey }: { todayKey: string }) {
               Versicherten ruft die Verwaltung die eAU ab. Krankheitstage im genehmigten Urlaub
               werden dann gutgeschrieben.
             </p>
+            {substituteMode !== "off" && (
+              <Field label="Vertretung" htmlFor="s-substitute" hint="optional">
+                {/* Always posted: an empty choice means nobody. */}
+                <Select
+                  id="s-substitute"
+                  name="substituteUserId"
+                  value={substitute}
+                  onChange={(e) => setSubstitute(e.target.value)}
+                >
+                  <SubstituteOptions required={false} substitutes={substitutes} />
+                </Select>
+              </Field>
+            )}
             <Field label="Anmerkung" htmlFor="s-note" hint="optional">
               <Textarea id="s-note" name="note" />
             </Field>

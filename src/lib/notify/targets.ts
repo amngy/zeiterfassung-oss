@@ -12,6 +12,16 @@ export interface TargetRow {
   targetId: string | null;
   auditLogId: string | null;
   actorId: string | null;
+  /** Read for `absence.substitute`, which names the absent person by id. */
+  params?: unknown;
+}
+
+/** The absent person an `absence.substitute` item names, if any. */
+function personOf(r: TargetRow): string | null {
+  if (r.kind !== "absence.substitute") return null;
+  const p = r.params;
+  const id = p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>).person : null;
+  return typeof id === "string" ? id : null;
 }
 
 /** The render input of each notification, by notification id. */
@@ -25,6 +35,8 @@ export async function loadTargets(rows: TargetRow[]): Promise<Map<string, Render
     if (r.targetType === "CorrectionRequest" && r.targetId) correctionIds.add(r.targetId);
     if (r.auditLogId) auditIds.add(r.auditLogId);
     if (r.actorId) actorIds.add(r.actorId);
+    const person = personOf(r);
+    if (person) actorIds.add(person);
   }
 
   const [absences, corrections, auditRows, actors] = await Promise.all([
@@ -72,6 +84,7 @@ export async function loadTargets(rows: TargetRow[]): Promise<Map<string, Render
           : null
         : undefined,
       // An audit row names its actor itself; a deleted user shows no name.
+      personName: personOf(r) ? (nameById.get(personOf(r)!) ?? null) : undefined,
       actorName: audit?.actorName ?? (r.actorId ? (nameById.get(r.actorId) ?? null) : null),
     });
   }

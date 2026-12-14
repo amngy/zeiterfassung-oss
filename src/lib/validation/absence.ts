@@ -17,6 +17,24 @@ const dayKey = z
 
 const note = z.string().trim().max(500, "Höchstens 500 Zeichen").optional();
 
+/**
+ * The substitute (Vertretung) picked in a form: an id, or empty for nobody.
+ * Whether it is required, and whether the person may cover, is checked by the
+ * data layer (@/lib/substitutes), which knows the policy.
+ */
+export const substituteField = z
+  .string()
+  .trim()
+  .max(64, "Ungültige Vertretung")
+  .optional()
+  .transform((v) => (v ? v : null));
+
+/** Change (or clear) the substitute of an absence already on file. */
+export const substituteChangeSchema = z.object({
+  absenceId: z.string().min(1),
+  substituteUserId: substituteField,
+});
+
 const absenceKind = z.enum(ABSENCE_KINDS, { message: "Bitte eine Art wählen" });
 const requestableKind = absenceKind.refine((k: AbsenceKind) => REQUESTABLE_KINDS.includes(k), {
   message: "Diese Abwesenheit wird nicht beantragt",
@@ -34,6 +52,7 @@ export const vacationRequestSchema = z
     halfDayStart: z.boolean().default(false),
     halfDayEnd: z.boolean().default(false),
     note,
+    substituteUserId: substituteField,
   })
   .refine((v) => v.startDate <= v.endDate, {
     message: "Das Ende darf nicht vor dem Beginn liegen",
@@ -54,6 +73,7 @@ export const sickRecordSchema = z
     endDate: dayKey,
     sickNoteOnFile: z.boolean().default(false),
     note,
+    substituteUserId: substituteField,
   })
   .refine((v) => v.startDate <= v.endDate, {
     message: "Das Ende darf nicht vor dem Beginn liegen",

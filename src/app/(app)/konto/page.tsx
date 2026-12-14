@@ -19,17 +19,22 @@ import {
 import { ChangePasswordForm } from "./account-form";
 import { startSsoLinkAction, unlinkOwnSsoAction } from "./actions";
 import { CalendarFeedForm } from "./calendar-feed-form";
+import { DefaultSubstituteForm } from "./default-substitute-form";
+import { defaultSubstituteOf, eligibleSubstitutes, substituteModeFor } from "@/lib/substitutes";
 
 export const metadata: Metadata = { title: "Mein Konto" };
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ linked?: string }> }) {
   const { linked } = await searchParams;
   const user = await requireUser();
-  const [twoFactor, hasFeed, settings, ssoAccounts] = await Promise.all([
+  const [twoFactor, hasFeed, settings, ssoAccounts, substituteMode, substitutes, defaultSubstituteId] = await Promise.all([
     getTwoFactorStatus(user.id),
     hasFeedToken(user.id),
     getAppSettings(),
     listSsoAccounts(user.id),
+    substituteModeFor(user.id, "VACATION"),
+    eligibleSubstitutes(user.id),
+    defaultSubstituteOf(user.id),
   ]);
   const showSso = enabledProviders.length > 0 || ssoAccounts.length > 0;
   // Same rule as the feed itself: admins and, if switched on, employees get the team.
@@ -53,6 +58,17 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <ChangePasswordForm />
         </CardContent>
       </Card>
+
+      {substituteMode !== "off" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Standard-Vertretung</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DefaultSubstituteForm substitutes={substitutes} defaultSubstituteId={defaultSubstituteId} />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

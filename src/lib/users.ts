@@ -13,6 +13,7 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { UNUSABLE_PASSWORD_HASH, hasUsablePassword } from "@/lib/account-token-format";
 import { autoBreakExemptToday, getAutoBreakExemptions, setAutoBreakExemption } from "@/lib/settings";
 import { recountApprovedVacations } from "@/lib/absences";
+import { notifySubstituteUnavailable, releaseSubstitute, type ReleasedSubstitution } from "@/lib/substitutes";
 import { closedMonthSinceMessage, MonthClosingError } from "@/lib/month-closing";
 import { PERSONNEL_NUMBER, PERSONNEL_NUMBER_MESSAGE } from "@/lib/exports/payroll/validate";
 import { berlinDayKey, versionOn, weeklyTargetHours, type Versioned, type WeekdayHours } from "@/lib/time";
@@ -476,6 +477,7 @@ export async function setUserActive(args: {
   active: boolean;
 }): Promise<void> {
   const { actorId, userId, active } = args;
+  let released: ReleasedSubstitution[] = [];
 
   await prisma.$transaction(async (tx) => {
     // Read, guard and write all inside one serialised transaction, see
@@ -500,7 +502,13 @@ export async function setUserActive(args: {
       oldValue: { active: user.active },
       newValue: { active },
     });
+    // A deactivated person can no longer cover: take them out of substitutions
+    // that have not ended and out of standard substitutes.
+    if (!active) released = await releaseSubstitute(tx, { userId, actorId, includeEnded: false });
   });
+
+  // After the commit: the people they covered for are asked to choose anew.
+  notifySubstituteUnavailable(released, actorId);
 }
 
 /** Admin resets an employee's password. The value itself is never audited. */

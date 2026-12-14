@@ -36,15 +36,19 @@ import {
   formatMonth,
   type CalendarMark,
 } from "@/components/calendar/month-calendar";
-import { AdminRecordForm } from "./admin-forms";
+import { AdminRecordForm, ApproveRequestForm } from "./admin-forms";
+import { SubstituteChangeForm } from "@/components/substitute-change-form";
+import { substituteChangeable, substituteMode } from "@/lib/substitute-rules";
 import { AbsenceCorrectionPanel, type CorrectableAbsence } from "./correction-forms";
 import {
+  changeAbsenceSubstituteAction,
   closeYearAction,
   confirmSickNoteAction,
   creditBackSickAction,
   decideAbsenceAction,
 } from "./actions";
 import { ABSENCE_LABEL, isSicknessKind } from "@/lib/time/absence-kinds";
+import type { AbsenceKind } from "@/lib/time/types";
 
 export const metadata: Metadata = { title: "Abwesenheiten" };
 
@@ -84,6 +88,12 @@ export default async function AdminAbsencesPage({
       yearEndYear ? previewYearEnd(yearEndYear) : Promise.resolve([]),
     ]);
   const region = resolveRegion(null, settings); // company default for the team view
+  // The substitute feature: off hides every substitute field on this page.
+  const substitutesOn = settings.substitutePolicy.vacation !== "off";
+  // Everybody except the requester can cover, so the requester is left out.
+  const substitutesFor = (userId: string) => employeeRows.filter((e) => e.id !== userId);
+  const requiredFor = (userId: string, type: AbsenceKind) =>
+    substituteMode(settings.substitutePolicy, type, substitutesFor(userId).length) === "required";
   const holidays = await getHolidaysInRange(region, from, to);
 
   // The leave balance each pending holiday would leave, per person and year.
@@ -158,6 +168,10 @@ export default async function AdminAbsencesPage({
     }
   }
 
+  // Open or approved absences that have not ended: their substitute can still change.
+  const openSubstitutions = correctableRows.filter((a) =>
+    substituteChangeable({ status: a.status, toKey: fmtKey(a.endDate), todayKey }),
+  );
   const prevMonth = addDaysToKey(from, -1).slice(0, 7);
   const nextMonth = addDaysToKey(to, 1).slice(0, 7);
   const yearEndOpen = yearEnd.some((r) => !r.closed);
@@ -241,18 +255,23 @@ export default async function AdminAbsencesPage({
                         )}
                       </p>
                       {r.note && <p className="text-xs text-muted">{r.note}</p>}
+                      {substitutesOn && (
+                        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+                          {r.substitute ? `Vertretung: ${r.substitute.name}` : "Keine Vertretung"}
+                          {r.substituteAway && <Badge tone="warning">Vertretung ist selbst abwesend</Badge>}
+                        </p>
+                      )}
                     </div>
                     {own ? (
                       <p className="max-w-xs text-xs text-muted">{OWN_DECISION_MESSAGE}</p>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <form action={decideAbsenceAction}>
-                          <input type="hidden" name="absenceId" value={r.id} />
-                          <input type="hidden" name="decision" value="approve" />
-                          <button className="inline-flex items-center gap-1 rounded-lg bg-lime px-3 py-1.5 text-xs font-semibold text-white hover:bg-lime-dark">
-                            <Check className="h-3.5 w-3.5" /> Genehmigen
-                          </button>
-                        </form>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ApproveRequestForm
+                          absenceId={r.id}
+                          currentId={r.substituteUserId}
+                          required={requiredFor(r.userId, r.type)}
+                          substitutes={substitutesOn ? substitutesFor(r.userId) : null}
+                        />
                         <form action={decideAbsenceAction}>
                           <input type="hidden" name="absenceId" value={r.id} />
                           <input type="hidden" name="decision" value="reject" />
@@ -490,7 +509,7 @@ export default async function AdminAbsencesPage({
             <CardDescription>Wird sofort verbucht, auch Sonderurlaub, Arzttermin (stundenweise), Bildungsurlaub.</CardDescription>
           </CardHeader>
           <CardContent>
-            <AdminRecordForm employees={employeeRows} todayKey={todayKey} />
+            <AdminRecordForm employees={employeeRows} todayKey={todayKey} substitutesOn={substitutesOn} />
           </CardContent>
         </Card>
 
@@ -507,6 +526,52 @@ export default async function AdminAbsencesPage({
           </CardContent>
         </Card>
       </div>
+
+      {/* ── Substitutes of open and running absences ── */}
+      {substitutesOn && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Vertretungen</CardTitle>
+            <CardDescription>
+              Vertretung offener und laufender Abwesenheiten ändern. Ist sie selbst abwesend, wird gewarnt.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {openSubstitutions.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted">Keine offenen oder laufenden Abwesenheiten.</p>
+            ) : (
+              <ul className="space-y-2">
+                {openSubstitutions.map((a) => (
+                    <li key={a.id} className="rounded-lg bg-white px-3 py-2.5 text-sm shadow-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-ink">{nameOf.get(a.userId) ?? "—"}</span>
+                        <span className="text-muted">
+                          · {ABSENCE_LABEL[a.type]} · {formatDayKey(fmtKey(a.startDate))} – {formatDayKey(fmtKey(a.endDate))}
+                        </span>
+                        {a.status === "PENDING" && <Badge tone="warning">ausstehend</Badge>}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                        <span>{a.substitute ? `Vertretung: ${a.substitute.name}` : "Keine Vertretung"}</span>
+                        {a.substituteAway && <Badge tone="warning">Vertretung ist selbst abwesend</Badge>}
+                      </div>
+                      <div className="mt-2">
+                        <SubstituteChangeForm
+                          key={`${a.id}:${a.substituteUserId ?? ""}`}
+                          idPrefix="admin"
+                          absenceId={a.id}
+                          currentId={a.substituteUserId}
+                          substitutes={substitutesFor(a.userId)}
+                          required={requiredFor(a.userId, a.type)}
+                          action={changeAbsenceSubstituteAction}
+                        />
+                      </div>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* ── Team calendar ── */}
       <Card>

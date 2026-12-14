@@ -68,6 +68,22 @@ sick leave, and produces payroll-ready exports. The user interface is German.
 
 [docs/features.md](docs/features.md) describes how each of these behaves.
 
+### Substitutes (Vertretung)
+
+A leave request or sick-leave entry can name a substitute, a colleague who
+covers for the absent person. Under *Einstellungen › Vertretung bei Abwesenheit*
+the administration chooses one of three policies for vacation:
+
+- `required` (*Pflicht bei Urlaub*): a vacation request needs a substitute.
+- `optional`: the substitute may stay empty.
+- `off`: the field is hidden and no substitute is stored.
+
+Each employee can set a standard substitute under *Mein Konto*; it is
+pre-selected on leave requests and entered on sick leave. The substitute is
+notified with the dates only, never with the kind of absence or a sick note.
+When a person is deactivated, they are removed from every substitution that
+has not ended, and the absent person is asked to choose a new one.
+
 ## Quick start
 
 You need Node.js 20.9 or newer (22 is what CI uses, see [`.nvmrc`](.nvmrc)) and

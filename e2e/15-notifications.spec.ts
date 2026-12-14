@@ -54,6 +54,7 @@ async function request(page: Page, from: string, to: string, note: string): Prom
   await page.goto("/abwesenheit");
   await page.getByRole("button", { name: "Urlaub & Abwesenheit beantragen öffnen" }).click();
   await page.locator("#v-type").selectOption({ label: "Urlaub" });
+  await page.locator("#v-substitute").selectOption({ label: "Carla Meyer" });
   await page.locator("#v-start").fill(from);
   await page.locator("#v-end").fill(to);
   await page.locator("#v-note").fill(note);

@@ -20,6 +20,7 @@ import {
   calendarFeedSchema,
   ssoPolicySchema,
   notificationPolicySchema,
+  substitutePolicySchema,
 } from "@/lib/validation/settings";
 
 // Every save below writes its settings AND its audit record in one
@@ -286,6 +287,26 @@ export async function saveNotificationPolicyAction(
   });
   revalidatePath("/admin/benachrichtigungen");
   return { section: "notificationPolicy", ok: true, message: "Einstellungen gespeichert." };
+}
+
+/** Whether a leave request must, may or may not name a substitute (Vertretung). */
+export async function saveSubstitutePolicyAction(
+  _prev: SettingsState | undefined,
+  formData: FormData,
+): Promise<SettingsState> {
+  const admin = await requireAdmin();
+  const parsed = substitutePolicySchema.safeParse({ vacation: formData.get("vacation") });
+  if (!parsed.success) {
+    return { section: "substitutePolicy", error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  }
+  await prisma.$transaction(async (tx) => {
+    await setSetting("substitutePolicy", parsed.data, tx);
+    await audit(tx, admin.id, "settings.substitutePolicy", parsed.data);
+  });
+  refresh();
+  revalidatePath("/abwesenheit");
+  revalidatePath("/admin/abwesenheiten");
+  return { section: "substitutePolicy", ok: true, message: "Einstellungen zur Vertretung gespeichert." };
 }
 
 async function audit(

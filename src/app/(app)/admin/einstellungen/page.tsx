@@ -19,6 +19,7 @@ import {
   PunchPolicyForm,
   OvertimeLimitsForm,
   CalendarFeedForm,
+  SubstitutePolicyForm,
   type VersionRow,
 } from "./settings-forms";
 
@@ -148,6 +149,19 @@ export default async function AdminSettingsPage() {
         </CardHeader>
         <CardContent>
           <CalendarFeedForm s={s} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Vertretung bei Abwesenheit</CardTitle>
+          <CardDescription>
+            Wer Mitarbeitende bei Urlaub und Krankheit vertritt. Die Vertretung erfährt nur Name und Zeitraum, nie die
+            Art der Abwesenheit.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SubstitutePolicyForm s={s} />
         </CardContent>
       </Card>
 

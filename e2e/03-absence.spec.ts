@@ -9,6 +9,7 @@ test("employee requests leave, admin approves it", async ({ browser }) => {
   await employee.goto("/abwesenheit");
   await employee.getByRole("button", { name: "Urlaub & Abwesenheit beantragen öffnen" }).click();
   await employee.locator("#v-type").selectOption({ label: "Urlaub" });
+  await employee.locator("#v-substitute").selectOption({ label: "Carla Meyer" });
   await employee.locator("#v-start").fill(from);
   await employee.locator("#v-end").fill(to);
   await employee.locator("#v-note").fill(note);
@@ -42,6 +43,7 @@ test("employee plans leave in next year, but not beyond its end", async ({ brows
   await employee.goto("/abwesenheit");
   await employee.getByRole("button", { name: "Urlaub & Abwesenheit beantragen öffnen" }).click();
   await employee.locator("#v-type").selectOption({ label: "Urlaub" });
+  await employee.locator("#v-substitute").selectOption({ label: "Carla Meyer" });
   await employee.locator("#v-start").fill(from);
   await employee.locator("#v-end").fill(to);
   await employee.locator("#v-note").fill(note);

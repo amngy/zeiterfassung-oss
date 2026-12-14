@@ -128,3 +128,37 @@ export function leaveNotice(userId: string, year: number, actorId: string): Prom
     });
   });
 }
+
+/** What happened to a substitution (see `absence.substitute` in the catalogue). */
+export type SubstituteEvent = "assigned" | "changed" | "removed" | "cancelled" | "unavailable";
+
+/**
+ * A substitution (Vertretung) changed. `recipientId` is the substitute for
+ * assigned, changed, removed and cancelled (`absentUserId` is the absent
+ * person, whose name is looked up when the text is rendered) and the absent
+ * person for unavailable. Only the event, the dates and that id travel as
+ * params: never the absence type, note or sick-note flag (the substitute may be
+ * covering sick leave), and the notification does not point at the absence row.
+ */
+export function substituteNotice(args: {
+  event: SubstituteEvent;
+  recipientId: string;
+  absentUserId?: string;
+  fromKey: string;
+  toKey: string;
+  actorId?: string | null;
+}): Promise<void> {
+  return guarded(async () => {
+    await notify({
+      kind: "absence.substitute",
+      userId: args.recipientId,
+      actorId: args.actorId ?? null,
+      params: {
+        event: args.event,
+        from: args.fromKey,
+        to: args.toKey,
+        ...(args.absentUserId && args.event !== "unavailable" ? { person: args.absentUserId } : {}),
+      },
+    });
+  });
+}
