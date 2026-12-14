@@ -20,6 +20,9 @@
 //   TimeEntry.note                → null
 //   ClockEvent.deviceLabel        → null  (channel + time stay)
 //   Absence.note                  → null  (sick notes are Art. 9 health data)
+//   Absence.substituteUserId      → null where they are the substitute (all
+//                                 of them, also past ones); their own
+//                                 defaultSubstituteId → null
 //   CorrectionRequest.reason      → "[anonymisiert]"  (column is NOT NULL)
 //   CorrectionRequest.decisionNote→ null
 //   WorkSchedule.note             → null
@@ -53,6 +56,7 @@ import { REDACTED, redactAuditForSubject, writeAudit } from "@/lib/audit";
 import { hashPassword } from "@/lib/password";
 import { lockClock } from "@/lib/clock";
 import { UserError, assertNotLastAdmin, lockAdminGuard } from "@/lib/users";
+import { notifySubstituteUnavailable, releaseSubstitute, type ReleasedSubstitution } from "@/lib/substitutes";
 
 /** Full personal-data export for one subject (Art. 15). JSON-serializable. */
 export async function exportUserData(userId: string): Promise<unknown> {
@@ -62,7 +66,7 @@ export async function exportUserData(userId: string): Promise<unknown> {
   });
   if (!user) throw new UserError("Konto nicht gefunden.");
 
-  const [timeEntries, clockEvents, corrections, absences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens, ssoAccounts, notifications, notificationPreferences] = await Promise.all([
+  const [timeEntries, clockEvents, corrections, absences, coveredAbsences, overtimeBookings, leaveBookings, leaveReminders, settingVersions, accessTokens, ssoAccounts, notifications, notificationPreferences] = await Promise.all([
     prisma.timeEntry.findMany({ where: { userId }, orderBy: { start: "asc" } }),
     prisma.clockEvent.findMany({
       where: { userId },
@@ -70,7 +74,18 @@ export async function exportUserData(userId: string): Promise<unknown> {
       include: { terminal: { select: { label: true } } },
     }),
     prisma.correctionRequest.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
-    prisma.absence.findMany({ where: { userId }, orderBy: { startDate: "asc" } }),
+    prisma.absence.findMany({
+      where: { userId },
+      orderBy: { startDate: "asc" },
+      include: { substitute: { select: { name: true } } },
+    }),
+    // Absences of colleagues this person covers: dates only, no type, no note
+    // (the absent person's sick leave is their health data, not this person's).
+    prisma.absence.findMany({
+      where: { substituteUserId: userId },
+      orderBy: { startDate: "asc" },
+      select: { startDate: true, endDate: true, status: true },
+    }),
     prisma.overtimeBooking.findMany({ where: { userId }, orderBy: [{ day: "asc" }, { createdAt: "asc" }] }),
     prisma.leaveBooking.findMany({ where: { userId }, orderBy: [{ year: "asc" }, { createdAt: "asc" }] }),
     prisma.leaveReminder.findMany({ where: { userId }, orderBy: { year: "asc" } }),
@@ -134,7 +149,10 @@ export async function exportUserData(userId: string): Promise<unknown> {
     timeEntries,
     clockEvents,
     correctionRequests: corrections,
+    // Each absence carries the substitute's name, `substitute: { name }`.
     absences,
+    // Where this person is the substitute: dates and status of the absence only.
+    substitutionsForColleagues: coveredAbsences,
     overtimeBookings,
     leaveBookings,
     leaveReminders,
@@ -189,6 +207,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
   const shortId = userId.slice(-6);
   const placeholder = `Anonymisiert ${shortId}`;
   const unusableHash = await hashPassword(`disabled-${userId}-${shortId}`);
+  let released: ReleasedSubstitution[] = [];
 
   await prisma.$transaction(
     async (tx: Prisma.TransactionClient) => {
@@ -262,8 +281,12 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
           kioskPinBlockedUntil: null,
           active: false,
           anonymizedAt: new Date(),
+          defaultSubstituteId: null,
         },
       });
+      // Nobody keeps this person as their substitute (also past absences, so
+      // no link to the placeholder remains), and nobody's standard substitute.
+      released = await releaseSubstitute(tx, { userId, actorId, includeEnded: true });
       await tx.recoveryCode.deleteMany({ where: { userId } });
       await tx.accessToken.deleteMany({ where: { userId } });
       // The SSO links go with the person: their IdP subject must not resolve
@@ -331,4 +354,7 @@ export async function anonymizeUser(args: { actorId: string; userId: string }): 
     // can outlast Prisma's 5 s interactive-transaction default on a long history.
     { timeout: 120_000 },
   );
+
+  // After the commit: the colleagues they covered for choose a new substitute.
+  notifySubstituteUnavailable(released, actorId);
 }

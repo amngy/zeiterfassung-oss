@@ -104,6 +104,11 @@ export const notificationPolicySchema = z.object({
   digestHour: num(0, 23).pipe(z.number().int("Bitte eine volle Stunde angeben")),
 });
 
+/** Substitute (Vertretung) on leave requests: required, optional or off. */
+export const substitutePolicySchema = z.object({
+  vacation: z.enum(["required", "optional", "off"], { message: "Bitte eine Möglichkeit wählen" }),
+});
+
 export type GeneralSettingsInput = z.infer<typeof generalSettingsSchema>;
 export type RuleProfileInput = z.infer<typeof ruleProfileSchema>;
 export type BreakPolicyInput = z.infer<typeof breakPolicySchema>;

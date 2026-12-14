@@ -6,6 +6,9 @@ import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
 import { feedPath } from "@/lib/access-token-format";
 import { createFeedToken, revokeFeedToken } from "@/lib/access-tokens";
+import { AbsenceError } from "@/lib/absence-error";
+import { setDefaultSubstitute } from "@/lib/substitutes";
+import { substituteField } from "@/lib/validation/absence";
 import { requestOrigin } from "@/lib/request-context";
 import { requireActiveUser } from "@/lib/session";
 import { isEnabledProvider } from "@/lib/sso";
@@ -46,6 +49,28 @@ export async function changePasswordAction(
   // Every session of the account has just ended, this one included: sign out
   // cleanly and ask for the new password.
   redirect("/sitzung-beendet");
+}
+
+/**
+ * Save the person's standard substitute (Vertretung): it pre-fills leave
+ * requests and is used for sick leave. An empty choice clears it.
+ */
+export async function saveDefaultSubstituteAction(
+  _prev: AccountState | undefined,
+  formData: FormData,
+): Promise<AccountState> {
+  const user = await requireActiveUser();
+  const parsed = substituteField.safeParse(formData.get("substituteUserId") ?? undefined);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  try {
+    await setDefaultSubstitute({ userId: user.id, substituteUserId: parsed.data });
+  } catch (e) {
+    if (e instanceof AbsenceError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/konto");
+  revalidatePath("/abwesenheit");
+  return { ok: true, message: parsed.data ? "Standardvertretung gespeichert." : "Standardvertretung entfernt." };
 }
 
 export interface CalendarFeedState {

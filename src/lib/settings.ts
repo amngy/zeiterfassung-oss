@@ -9,6 +9,11 @@ import {
   normalizePayrollExport,
   type PayrollExportSettings,
 } from "@/lib/exports/payroll/settings";
+import {
+  DEFAULT_SUBSTITUTE_POLICY,
+  normalizeSubstitutePolicy,
+  type SubstitutePolicy,
+} from "@/lib/substitute-rules";
 
 // Accept either the root client or a transaction client, so a group of settings
 // and the audit row that records them can be written in ONE transaction.
@@ -138,6 +143,8 @@ export interface AppSettings {
   notificationPolicy: NotificationPolicy;
   /** Payroll export (#20); nested, so it is read with normalizePayrollExport. */
   payrollExport: PayrollExportSettings;
+  /** Substitute (Vertretung) on absences; see @/lib/substitute-rules. */
+  substitutePolicy: SubstitutePolicy;
 }
 
 // Sensible legal defaults. The operator can change every value in the admin UI;
@@ -188,6 +195,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ssoPolicy: { passwordLoginAdminOnly: false },
   notificationPolicy: { openEntryHours: 10, overdueDays: 3, digestHour: 7 },
   payrollExport: defaultPayrollExport(),
+  substitutePolicy: { ...DEFAULT_SUBSTITUTE_POLICY },
 };
 
 /** The settings that RATE recorded time; they are date-effective. */
@@ -263,6 +271,10 @@ export async function getAppSettings(): Promise<AppSettings> {
     // Nested settings (a map per absence kind): shapeLike only goes one level deep.
     if (row.key === "payrollExport") {
       result.payrollExport = normalizePayrollExport(row.value);
+      continue;
+    }
+    if (row.key === "substitutePolicy") {
+      result.substitutePolicy = normalizeSubstitutePolicy(row.value);
       continue;
     }
     const fallback = mutable[row.key];

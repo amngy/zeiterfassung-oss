@@ -14,11 +14,13 @@ import {
   confirmSickNote,
   creditBackSick,
   decideAbsence,
+  setAbsenceSubstitute,
 } from "@/lib/absences";
 import {
   absenceCancelSchema,
   absenceCorrectionSchema,
   sickRecordSchema,
+  substituteChangeSchema,
   vacationRequestSchema,
 } from "@/lib/validation/absence";
 import { ABSENCE_LABEL, isAbsenceKind } from "@/lib/time/absence-kinds";
@@ -66,8 +68,12 @@ export async function decideAbsenceAction(formData: FormData): Promise<void> {
   const absenceId = String(formData.get("absenceId") ?? "");
   const decision = String(formData.get("decision") ?? "");
   if (!absenceId || (decision !== "approve" && decision !== "reject")) return;
+  // The approver may name or change the substitute while approving: a form
+  // without the field keeps the one on the request, an empty choice clears it.
+  const substituteField = formData.get("substituteUserId");
+  const substituteUserId = typeof substituteField === "string" ? substituteField.trim() || null : undefined;
   await oneClick(async () => {
-    await decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve" });
+    await decideAbsence({ absenceId, decidedById: admin.id, approve: decision === "approve", substituteUserId });
     // After the response, and only once the decision is committed.
     afterResponse(() => absenceDecided(absenceId, admin.id));
   });
@@ -128,6 +134,7 @@ export async function adminRecordAbsenceAction(
     halfDayEnd: formData.get("halfDayEnd") === "on",
     sickNoteOnFile: formData.get("sickNoteOnFile") === "on",
     note: formData.get("note") || undefined,
+    substituteUserId: formData.get("substituteUserId") ?? undefined,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   const hoursRaw = String(formData.get("hours") ?? "").trim().replace(",", ".");
@@ -147,6 +154,9 @@ export async function adminRecordAbsenceAction(
       halfDayEnd: "halfDayEnd" in parsed.data ? parsed.data.halfDayEnd : false,
       sickNoteOnFile: "sickNoteOnFile" in parsed.data ? parsed.data.sickNoteOnFile : false,
       note: parsed.data.note,
+      // A form without the field uses the employee's standard substitute; an
+      // empty choice means nobody.
+      substituteUserId: formData.has("substituteUserId") ? parsed.data.substituteUserId : undefined,
     });
   } catch (e) {
     if (e instanceof AbsenceError) return { error: e.message };
@@ -227,4 +237,32 @@ export async function cancelAbsenceAction(
   afterResponse(() => absenceChangedByAdmin("absence.cancelled", parsed.data.absenceId, admin.id));
   refresh();
   return { ok: true, message: "Abwesenheit storniert." };
+}
+
+/** Admin sets, changes or clears the substitute of an open or approved absence that has not ended. */
+export async function changeAbsenceSubstituteAction(
+  _prev: AdminAbsenceState | undefined,
+  formData: FormData,
+): Promise<AdminAbsenceState> {
+  const admin = await requireAdmin();
+  const parsed = substituteChangeSchema.safeParse({
+    absenceId: formData.get("absenceId"),
+    substituteUserId: formData.get("substituteUserId") ?? undefined,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  try {
+    const { substituteAway } = await setAbsenceSubstitute({
+      absenceId: parsed.data.absenceId,
+      actorId: admin.id,
+      substituteUserId: parsed.data.substituteUserId,
+    });
+    refresh();
+    return {
+      ok: true,
+      message: `${parsed.data.substituteUserId ? "Vertretung gespeichert." : "Vertretung entfernt."}${substituteAway ? " Hinweis: Die Vertretung ist in diesem Zeitraum selbst abwesend." : ""}`,
+    };
+  } catch (e) {
+    if (e instanceof AbsenceError) return { error: e.message };
+    throw e;
+  }
 }

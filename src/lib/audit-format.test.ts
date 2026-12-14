@@ -296,3 +296,15 @@ describe("payroll export (#20)", () => {
     ).toBe("Personalnummer: — → 1001 · Stundenlohn: Nein → Ja");
   });
 });
+
+describe("substitute actions", () => {
+  it("labels them and shows whether somebody was named, never who", () => {
+    expect(describeAction("absence.substitute.change")).toEqual({ label: "Vertretung geändert", category: "abwesenheit" });
+    expect(describeAction("user.substitute.default").label).toBe("Standardvertretung geändert");
+    expect(describeAction("settings.substitutePolicy").category).toBe("einstellung");
+    expect(
+      summarizeDetail("absence.substitute.change", { substituteUserId: null }, { substituteUserId: "u2" }),
+    ).toEqual({ from: "keine Vertretung", to: "Vertretung eingetragen" });
+    expect(summarizeDetail("settings.substitutePolicy", null, { vacation: "required" }).text).toBe("Vertretung bei Urlaub: Pflicht");
+  });
+});

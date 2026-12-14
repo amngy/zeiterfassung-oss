@@ -235,3 +235,66 @@ describe("mail", () => {
     expect(mailFor({ kind: "leave.notice", params: { year: 2026 } }, {}, ctx).subject).toContain("Resturlaub 2026");
   });
 });
+
+describe("absence.substitute", () => {
+  const assigned = { kind: "absence.substitute", params: { event: "assigned", from: "2026-12-22", to: "2027-01-02", person: "u1" } };
+  const target: RenderTarget = { personName: "Max Muster" };
+
+  it("is a personal kind, on by default, with mail detail", () => {
+    const def = kindDef("absence.substitute")!;
+    expect(def.label).toBe("Als Vertretung eingetragen oder ausgetragen");
+    expect(def.audience).toBe("all");
+    expect(def.group).toBe("personal");
+    expect(def.defaults).toEqual({ inApp: true, email: "IMMEDIATE" });
+    expect(def.mailDetail).toBe(true);
+    expect(def.mandatory).toBe(false);
+  });
+
+  it("renders each event with the dates and the absent person", () => {
+    const r = render(assigned, target);
+    expect(r.title).toBe("Vertretung eingetragen");
+    expect(r.body).toBe("Sie sind vom 22.12.2026 bis 02.01.2027 als Vertretung für Max Muster eingetragen.");
+    expect(r.href).toBe("/abwesenheit");
+    expect(render({ ...assigned, params: { ...assigned.params, from: "2026-12-22", to: "2026-12-22" } }, target).body).toContain("am 22.12.2026");
+    expect(render({ ...assigned, params: { ...assigned.params, event: "changed" } }, target).body).toBe(
+      "Der Zeitraum Ihrer Vertretung für Max Muster ist jetzt vom 22.12.2026 bis 02.01.2027.",
+    );
+    expect(render({ ...assigned, params: { ...assigned.params, event: "removed" } }, target).body).toContain("nicht mehr als Vertretung für Max Muster");
+    expect(render({ ...assigned, params: { ...assigned.params, event: "cancelled" } }, target).body).toContain("wurde storniert");
+    const gone = render({ kind: "absence.substitute", params: { event: "unavailable", from: "2026-12-22", to: "2027-01-02" } }, {});
+    expect(gone.title).toBe("Vertretung nicht mehr verfügbar");
+    expect(gone.body).toBe(
+      "Ihre Vertretung für Ihre Abwesenheit vom 22.12.2026 bis 02.01.2027 ist nicht mehr verfügbar. Bitte wählen Sie eine neue Vertretung.",
+    );
+  });
+
+  it("copes with a missing name and bad params", () => {
+    expect(render(assigned, {}).body).toContain("eine Kollegin oder einen Kollegen");
+    expect(render({ kind: "absence.substitute", params: null }, {}).title).toBe("Vertretung");
+    expect(render({ kind: "absence.substitute", params: { event: "assigned", from: "x" } }, target).body).toBe(
+      "Sie sind als Vertretung für Max Muster eingetragen.",
+    );
+  });
+
+  it("never names the absence type, the note or the sick note, in text or mail", () => {
+    // The notification points at no absence row, so the type cannot reach it;
+    // even if a sick absence were passed along, nothing of it is rendered.
+    const sick: RenderTarget = {
+      personName: "Max Muster",
+      absence: absence({ type: "SICK", workingDaysCount: 5 }),
+    };
+    for (const event of ["assigned", "changed", "removed", "cancelled", "unavailable"]) {
+      const n = { kind: "absence.substitute", params: { event, from: "2026-12-22", to: "2027-01-02", person: "u1" } };
+      const r = render(n, target);
+      const text = JSON.stringify([r, mailFor(n, target, ctx)]);
+      expect(text, event).not.toMatch(/Krank|krank|Urlaub|SICK|VACATION|Notiz|AU\b/);
+      // Passing a sick absence along changes nothing about the text.
+      expect(render(n, sick)).toEqual(r);
+    }
+    const m = mailFor(assigned, target, ctx);
+    expect(m.subject).toBe("Zeiterfassung: Vertretung eingetragen");
+    expect(m.text).toContain("Max Muster");
+    expect(m.text).toContain("22.12.2026");
+    expect(m.text).toContain(ctx.link);
+  });
+});

@@ -8,6 +8,7 @@ import { Field } from "@/components/ui/field";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Input, Select } from "@/components/ui/input";
 import type { AppSettings, BreakPolicy, MinorRuleProfile, RuleProfile } from "@/lib/settings";
+import type { SubstituteMode } from "@/lib/substitute-rules";
 import {
   deletePlannedVersionAction,
   saveGeneralAction,
@@ -20,6 +21,7 @@ import {
   saveCalendarFeedAction,
   saveSsoPolicyAction,
   saveNotificationPolicyAction,
+  saveSubstitutePolicyAction,
   type SettingsState,
 } from "./actions";
 
@@ -382,6 +384,47 @@ export function OvertimeLimitsForm({ s }: { s: AppSettings }) {
           <Input id="ot-floor" name="floorHours" type="number" min={0} max={2000} step={1} defaultValue={s.overtimeLimits.floorHours} />
         </Field>
       </div>
+      <Banner state={state} />
+      <SaveButton pending={pending} />
+    </form>
+  );
+}
+
+const SUBSTITUTE_CHOICES: { value: SubstituteMode; label: string; hint: string }[] = [
+  { value: "required", label: "Pflicht bei Urlaub", hint: "Bei Urlaubsanträgen muss eine Vertretung gewählt werden." },
+  { value: "optional", label: "Optional", hint: "Die Vertretung kann bei Urlaub und Krankheit frei bleiben." },
+  { value: "off", label: "Aus", hint: "Keine Vertretung: Das Feld ist ausgeblendet, nichts wird gespeichert." },
+];
+
+export function SubstitutePolicyForm({ s }: { s: AppSettings }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(saveSubstitutePolicyAction, {});
+  const current = s.substitutePolicy.vacation;
+  return (
+    <form action={action} className="space-y-4">
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium text-ink">Vertretung bei Urlaub</legend>
+        {SUBSTITUTE_CHOICES.map((c) => (
+          <label
+            key={c.value}
+            className="flex items-start gap-2.5 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm"
+          >
+            <input
+              type="radio"
+              name="vacation"
+              value={c.value}
+              defaultChecked={current === c.value}
+              className="mt-0.5 h-4 w-4 border-black/20 accent-lime"
+            />
+            <span>
+              <span className="font-medium text-ink">{c.label}</span>
+              <span className="block text-xs text-muted">{c.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="text-xs text-muted">
+        Die Vertretung wird nur mit den Daten des Zeitraums benachrichtigt, nie mit der Art der Abwesenheit.
+      </p>
       <Banner state={state} />
       <SaveButton pending={pending} />
     </form>

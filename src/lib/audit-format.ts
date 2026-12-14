@@ -161,6 +161,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "absence.admin.create": { label: "Abwesenheit eingetragen (Verwaltung)", category: "abwesenheit" },
   "absence.admin.correct": { label: "Abwesenheit korrigiert (Verwaltung)", category: "abwesenheit" },
   "absence.admin.cancel": { label: "Abwesenheit storniert (Verwaltung)", category: "abwesenheit" },
+  "absence.substitute.change": { label: "Vertretung geändert", category: "abwesenheit" },
   "absence.recount": { label: "Urlaubstage neu berechnet", category: "abwesenheit" },
   "user.entitlement.update": { label: "Urlaubsanspruch geändert", category: "abwesenheit" },
   "user.carryover.remind": { label: "Urlaubshinweis versendet", category: "abwesenheit" },
@@ -182,6 +183,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "user.invite.sent": { label: "Einladung versendet", category: "konto" },
   "user.invite.accepted": { label: "Einladung angenommen", category: "konto" },
   "user.password.change": { label: "Passwort geändert", category: "konto" },
+  "user.substitute.default": { label: "Standardvertretung geändert", category: "konto" },
   "user.anonymize": { label: "Konto anonymisiert (DSGVO)", category: "konto" },
   "user.2fa.enable": { label: "Zwei-Faktor-Anmeldung eingerichtet", category: "konto" },
   "user.2fa.device": { label: "Zwei-Faktor: neues Gerät eingerichtet", category: "konto" },
@@ -213,6 +215,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "settings.ssoPolicy": { label: "Einstellungen · Anmeldung", category: "einstellung" },
   "settings.calendarFeed": { label: "Einstellungen · Kalender-Abo", category: "einstellung" },
   "settings.notificationPolicy": { label: "Einstellungen · Benachrichtigungen", category: "einstellung" },
+  "settings.substitutePolicy": { label: "Einstellungen · Vertretung", category: "einstellung" },
   "settings.payrollExport": { label: "Einstellungen · Lohnexport", category: "einstellung" },
   "token.calendar.create": { label: "Kalender-Abo eingerichtet", category: "konto" },
   "token.calendar.rotate": { label: "Kalender-Abo erneuert", category: "konto" },
@@ -809,6 +812,21 @@ export function summarizeDetail(
       const n = asObj(newValue);
       if (!n) return {};
       return { text: `Passwort-Login nur für Administration: ${boolDe(n.passwordLoginAdminOnly)}` };
+    }
+    case "settings.substitutePolicy": {
+      const n = asObj(newValue);
+      const v = n ? asStr(n.vacation) : null;
+      const label = v === "required" ? "Pflicht" : v === "optional" ? "freiwillig" : v === "off" ? "aus" : null;
+      return label ? { text: `Vertretung bei Urlaub: ${label}` } : {};
+    }
+    case "absence.substitute.change":
+    case "user.substitute.default": {
+      const o = asObj(oldValue);
+      const n = asObj(newValue);
+      // Only ids are logged (names would outlive an anonymisation), so the
+      // detail says whether somebody was named, not who.
+      const named = (v: Record<string, unknown> | null) => (v ? (asStr(v.substituteUserId) ? "Vertretung eingetragen" : "keine Vertretung") : undefined);
+      return { from: named(o), to: named(n) };
     }
     case "settings.notificationPolicy": {
       const n = asObj(newValue);

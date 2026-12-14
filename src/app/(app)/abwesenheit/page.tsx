@@ -20,7 +20,7 @@ import {
   formatDays,
   monthRangeOf,
 } from "@/lib/time";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { InfoHint } from "@/components/ui/info-hint";
 import {
@@ -30,8 +30,16 @@ import {
   type CalendarMark,
 } from "@/components/calendar/month-calendar";
 import { SickRecordForm, VacationRequestForm } from "./request-forms";
-import { withdrawRequestAction } from "./actions";
+import { changeSubstituteAction, withdrawRequestAction } from "./actions";
 import { ABSENCE_LABEL, isSicknessKind } from "@/lib/time/absence-kinds";
+import {
+  defaultSubstituteOf,
+  eligibleSubstitutes,
+  getCoveredAbsences,
+  substituteModeFor,
+} from "@/lib/substitutes";
+import { substituteChangeable, type SubstituteMode } from "@/lib/substitute-rules";
+import { SubstituteChangeForm } from "@/components/substitute-change-form";
 
 const fmtDays = formatDays;
 
@@ -58,13 +66,21 @@ export default async function AbsencePage({
   const monthAnchor = /^\d{4}-\d{2}$/.test(monat ?? "") ? `${monat}-01` : `${todayKey.slice(0, 7)}-01`;
   const { from, to } = monthRangeOf(monthAnchor);
 
-  const [account, nextYearAccount, settings, dbUser, absences] = await Promise.all([
-    getVacationAccountWithProjection(user.id, year),
-    year === currentYear ? getVacationAccount(user.id, currentYear + 1) : Promise.resolve(null),
-    getAppSettings(),
-    prisma.user.findUnique({ where: { id: user.id }, select: { bundesland: true } }),
-    getUserAbsences(user.id),
-  ]);
+  const [account, nextYearAccount, settings, dbUser, absences, substitutes, defaultSubstituteId, vacationMode, otherMode, covered] =
+    await Promise.all([
+      getVacationAccountWithProjection(user.id, year),
+      year === currentYear ? getVacationAccount(user.id, currentYear + 1) : Promise.resolve(null),
+      getAppSettings(),
+      prisma.user.findUnique({ where: { id: user.id }, select: { bundesland: true } }),
+      getUserAbsences(user.id),
+      eligibleSubstitutes(user.id),
+      defaultSubstituteOf(user.id),
+      substituteModeFor(user.id, "VACATION"),
+      substituteModeFor(user.id, "SICK"),
+      getCoveredAbsences(user.id),
+    ]);
+  const substitutesOn = vacationMode !== "off";
+  const substituteModes = { vacation: vacationMode, other: otherMode };
   const region = resolveRegion(dbUser?.bundesland, settings);
   const holidays = await getHolidaysInRange(region, from, to);
 
@@ -141,12 +157,46 @@ export default async function AbsencePage({
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <VacationRequestForm todayKey={todayKey} maxKey={leaveHorizonKey()} />
-        <SickRecordForm todayKey={todayKey} />
+        <VacationRequestForm
+          todayKey={todayKey}
+          maxKey={leaveHorizonKey()}
+          substitutes={substitutes}
+          defaultSubstituteId={defaultSubstituteId}
+          modes={substituteModes}
+        />
+        <SickRecordForm
+          todayKey={todayKey}
+          substitutes={substitutes}
+          defaultSubstituteId={defaultSubstituteId}
+          substituteMode={otherMode}
+        />
       </div>
 
+      {substitutesOn && covered.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Meine Vertretungen</CardTitle>
+            <CardDescription>Diese Kolleg:innen vertreten Sie. Nur Name und Zeitraum.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2">
+              {covered.map((c) => (
+                <li key={c.absenceId} className="rounded-lg bg-white px-3 py-2.5 text-sm font-medium text-ink shadow-xs">
+                  {c.absentName} · {formatDayKey(c.fromKey)} – {formatDayKey(c.toKey)}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_minmax(320px,420px)]">
-        <AbsenceList absences={absences} />
+        <AbsenceList
+          absences={absences}
+          todayKey={todayKey}
+          substitutes={substitutes}
+          substituteModes={substitutesOn ? substituteModes : null}
+        />
 
         <Card>
           <CardHeader>
@@ -288,8 +338,15 @@ const STATUS: Record<string, { label: string; tone: "warning" | "lime" | "danger
 
 function AbsenceList({
   absences,
+  todayKey,
+  substitutes,
+  substituteModes,
 }: {
   absences: Awaited<ReturnType<typeof getUserAbsences>>;
+  todayKey: string;
+  substitutes: { id: string; name: string }[];
+  /** null when the substitute feature is switched off. */
+  substituteModes: { vacation: SubstituteMode; other: SubstituteMode } | null;
 }) {
   return (
     <Card>
@@ -344,6 +401,29 @@ function AbsenceList({
                     </p>
                   )}
                   {a.note && <p className="mt-1 text-xs text-muted">{a.note}</p>}
+                  {substituteModes && (a.status === "PENDING" || a.status === "APPROVED") && (
+                    <div className="mt-2 space-y-2 border-t border-black/[0.06] pt-2">
+                      <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                        {a.substitute ? `Vertretung: ${a.substitute.name}` : "Keine Vertretung"}
+                        {a.substituteAway && <Badge tone="warning">Vertretung ist selbst abwesend</Badge>}
+                      </p>
+                      {substituteChangeable({
+                        status: a.status,
+                        toKey: berlinDayKey(a.endDate, "UTC"),
+                        todayKey,
+                      }) && (
+                        <SubstituteChangeForm
+                          key={`${a.id}:${a.substituteUserId ?? ""}`}
+                          idPrefix="own"
+                          absenceId={a.id}
+                          currentId={a.substituteUserId}
+                          substitutes={substitutes}
+                          required={a.type === "VACATION" && substituteModes.vacation === "required"}
+                          action={changeSubstituteAction}
+                        />
+                      )}
+                    </div>
+                  )}
                   {a.type !== "SICK" && a.status === "PENDING" && (
                     <form action={withdrawRequestAction} className="mt-2 flex items-center gap-1.5">
                       <input type="hidden" name="absenceId" value={a.id} />

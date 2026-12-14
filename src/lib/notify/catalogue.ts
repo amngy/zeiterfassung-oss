@@ -70,6 +70,9 @@ const PERSONAL: KindDef[] = [
   personal("absence.decided", "Antrag auf Urlaub oder Abwesenheit entschieden", ON),
   personal("absence.cancelled", "Abwesenheit von der Verwaltung storniert", ON),
   personal("absence.changed_by_admin", "Abwesenheit von der Verwaltung eingetragen oder geändert", ON),
+  // Dates and the absent person's name only, never the absence type: the
+  // substitute may be covering sick leave.
+  personal("absence.substitute", "Als Vertretung eingetragen oder ausgetragen", ON),
   personal("correction.decided", "Korrekturantrag entschieden", ON),
   personal("entry.changed_by_admin", "Zeiten von der Verwaltung geändert oder nachgetragen", ON),
   personal("leave.booked", "Urlaubskonto von der Verwaltung gebucht", { inApp: true, email: "OFF" }),
@@ -232,6 +235,8 @@ export interface RenderTarget {
   } | null;
   audit?: { action: string; subjectName: string | null; targetType: string; targetId: string | null } | null;
   actorName?: string | null;
+  /** The other person of an `absence.substitute` item (the absent employee). */
+  personName?: string | null;
 }
 
 export interface NotificationLike {
@@ -267,6 +272,59 @@ function period(a: { startDate: Date; endDate: Date }): string {
   const first = formatDayKey(a.startDate.toISOString().slice(0, 10));
   const last = formatDayKey(a.endDate.toISOString().slice(0, 10));
   return first === last ? first : `${first} bis ${last}`;
+}
+
+/** "22.12.2026" from a day key. */
+function plainDay(key: string | null): string | null {
+  const m = key ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(key) : null;
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : null;
+}
+
+/** "vom 22.12.2026 bis 02.01.2027" / "am 22.12.2026"; null without valid dates. */
+function substitutePeriod(p: Record<string, unknown>): string | null {
+  const from = plainDay(str(p.from));
+  const to = plainDay(str(p.to)) ?? from;
+  if (!from || !to) return null;
+  return from === to ? `am ${from}` : `vom ${from} bis ${to}`;
+}
+
+/**
+ * The text of an `absence.substitute` item. It contains the dates, the event
+ * and the absent person's name, and nothing else: never the absence type, the
+ * note or the sick-note flag.
+ */
+function substituteText(p: Record<string, unknown>, personName: string | null | undefined): { title: string; body?: string } {
+  const when = substitutePeriod(p);
+  const who = personName?.trim() || "eine Kollegin oder einen Kollegen";
+  switch (p.event) {
+    case "assigned":
+      return {
+        title: "Vertretung eingetragen",
+        body: when ? `Sie sind ${when} als Vertretung für ${who} eingetragen.` : `Sie sind als Vertretung für ${who} eingetragen.`,
+      };
+    case "changed":
+      return {
+        title: "Vertretung geändert",
+        body: when ? `Der Zeitraum Ihrer Vertretung für ${who} ist jetzt ${when}.` : `Der Zeitraum Ihrer Vertretung für ${who} hat sich geändert.`,
+      };
+    case "removed":
+      return {
+        title: "Vertretung ausgetragen",
+        body: when ? `Sie sind ${when} nicht mehr als Vertretung für ${who} eingetragen.` : `Sie sind nicht mehr als Vertretung für ${who} eingetragen.`,
+      };
+    case "cancelled":
+      return {
+        title: "Vertretung entfällt",
+        body: when ? `Die Abwesenheit von ${who} ${when} wurde storniert. Sie müssen nicht vertreten.` : `Die Abwesenheit von ${who} wurde storniert. Sie müssen nicht vertreten.`,
+      };
+    case "unavailable":
+      return {
+        title: "Vertretung nicht mehr verfügbar",
+        body: `Ihre Vertretung für Ihre Abwesenheit${when ? ` ${when}` : ""} ist nicht mehr verfügbar. Bitte wählen Sie eine neue Vertretung.`,
+      };
+    default:
+      return { title: "Vertretung" };
+  }
 }
 
 function absenceLabel(type: string): string {
@@ -325,6 +383,8 @@ export function render(n: NotificationLike, t: RenderTarget): Rendered {
       if (n.kind === "absence.cancelled") return { title: `${label} storniert`, body, href };
       return { title: `${label} ${p.change === "corrected" ? "geändert" : "eingetragen"}`, body: `Durch die Verwaltung: ${body}`, href };
     }
+    case "absence.substitute":
+      return { ...substituteText(p, t.personName), href: "/abwesenheit" };
     case "correction.decided": {
       const href = "/zeiten";
       const c = t.correction;

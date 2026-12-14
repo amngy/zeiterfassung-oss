@@ -16,6 +16,22 @@ import { writeAudit } from "@/lib/audit";
 import { holidayMapForRange, resolveRegion } from "@/lib/holidays";
 import { assertNotOwnDecision } from "@/lib/four-eyes";
 import { closedMonthMessage } from "@/lib/month-closing";
+import { AbsenceError } from "@/lib/absence-error";
+import { afterResponse } from "@/lib/notify/after";
+import { substituteNotice } from "@/lib/notify/events";
+import {
+  SUBSTITUTE_OFF_MESSAGE,
+  SUBSTITUTE_REQUIRED_MESSAGE,
+  substituteChange,
+  substituteChangeable,
+} from "@/lib/substitute-rules";
+import {
+  assertSubstitute,
+  substituteAway,
+  substituteForNewEntry,
+  substituteModeFor,
+  withSubstituteAway,
+} from "@/lib/substitutes";
 import {
   absenceDayMap,
   averageWorkingDaysPerWeek,
@@ -37,8 +53,8 @@ import {
   type ScheduleInput,
 } from "@/lib/time";
 
-/** Thrown for expected, user-facing guard violations (turned into messages). */
-export class AbsenceError extends Error {}
+// Thrown for expected, user-facing guard violations (turned into messages).
+export { AbsenceError };
 
 /** Refuse a change that would move the figures of a closed month (#16). */
 async function assertMonthsOpen(userId: string, fromKey: string, toKey: string): Promise<void> {
@@ -455,6 +471,99 @@ function assertSaneRange(fromKey: string, toKey: string): void {
   if (days > MAX_RANGE_DAYS) throw new AbsenceError("Der Zeitraum ist zu lang (max. 1 Jahr).");
 }
 
+// ── Substitute (Vertretung) ───────────────────────────────────────────────────
+
+/**
+ * Tell a substitute about their substitution once the change has committed.
+ * Only APPROVED absences call this (a pending request never notifies); the
+ * text carries the dates and the absent person's name, never the absence type.
+ * Does nothing without a substitute.
+ */
+function tellSubstitute(
+  event: "assigned" | "changed" | "removed" | "cancelled",
+  args: {
+    substituteUserId: string | null | undefined;
+    absentUserId: string;
+    fromKey: string;
+    toKey: string;
+    actorId: string;
+  },
+): void {
+  const { substituteUserId, absentUserId, fromKey, toKey, actorId } = args;
+  if (!substituteUserId) return;
+  afterResponse(() => substituteNotice({ event, recipientId: substituteUserId, absentUserId, fromKey, toKey, actorId }));
+}
+
+/**
+ * The absent employee (own absences) or an admin sets, changes or clears the
+ * substitute of an absence that is PENDING or APPROVED and has not ended yet
+ * (end day today or later, Berlin). Clearing a VACATION substitute is refused
+ * under the "required" policy (unless nobody else is eligible).
+ *
+ * This does not check month closing: the substitute changes no time, leave or
+ * pay figure of anybody. Notifies the old (removed) and the new substitute
+ * (assigned) only when the absence is APPROVED.
+ */
+export async function setAbsenceSubstitute(args: {
+  absenceId: string;
+  actorId: string;
+  substituteUserId: string | null;
+}): Promise<{ substituteAway: boolean }> {
+  const { absenceId, actorId } = args;
+  const substituteUserId = args.substituteUserId || null;
+
+  const [absence, actor] = await Promise.all([
+    prisma.absence.findUnique({ where: { id: absenceId } }),
+    prisma.user.findUnique({ where: { id: actorId }, select: { role: true, active: true } }),
+  ]);
+  if (!absence) throw new AbsenceError("Abwesenheit nicht gefunden.");
+  if (!actor?.active || (absence.userId !== actorId && actor.role !== "ADMIN")) {
+    throw new AbsenceError("Diese Vertretung kann nicht geändert werden.");
+  }
+  const fromKey = utcToDateKey(absence.startDate);
+  const toKey = utcToDateKey(absence.endDate);
+  if (!substituteChangeable({ status: absence.status, toKey, todayKey: berlinDayKey(new Date()) })) {
+    throw new AbsenceError("Die Vertretung kann nur für offene oder genehmigte Abwesenheiten geändert werden, die noch nicht zu Ende sind.");
+  }
+
+  const mode = await substituteModeFor(absence.userId, absence.type);
+  if (substituteUserId && mode === "off") throw new AbsenceError(SUBSTITUTE_OFF_MESSAGE);
+  if (!substituteUserId && mode === "required") throw new AbsenceError(SUBSTITUTE_REQUIRED_MESSAGE);
+  await assertSubstitute({ mode, absentUserId: absence.userId, substituteUserId });
+
+  const previous = absence.substituteUserId;
+  if (previous === substituteUserId) {
+    return { substituteAway: await substituteAway(substituteUserId, fromKey, toKey, absenceId) };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // Guarded on the value that was read, so two people changing it at once
+    // cannot both believe they replaced the same substitute.
+    const claimed = await tx.absence.updateMany({
+      where: { id: absenceId, status: absence.status, substituteUserId: previous },
+      data: { substituteUserId },
+    });
+    if (claimed.count === 0) {
+      throw new AbsenceError("Die Abwesenheit wurde zwischenzeitlich geändert. Bitte die Seite neu laden.");
+    }
+    await writeAudit(tx, {
+      actorUserId: actorId,
+      action: "absence.substitute.change",
+      targetType: "Absence",
+      targetId: absenceId,
+      oldValue: { substituteUserId: previous },
+      newValue: { substituteUserId },
+    });
+  });
+
+  if (absence.status === "APPROVED") {
+    const who = { absentUserId: absence.userId, fromKey, toKey, actorId };
+    tellSubstitute("removed", { ...who, substituteUserId: previous });
+    tellSubstitute("assigned", { ...who, substituteUserId });
+  }
+  return { substituteAway: await substituteAway(substituteUserId, fromKey, toKey, absenceId) };
+}
+
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
 /**
@@ -502,12 +611,30 @@ export async function createAbsenceRequest(args: {
   halfDayEnd: boolean;
   hours?: number | null;
   note?: string;
-}): Promise<{ days: number; available: number | null; availableByYear: { year: number; available: number }[] }> {
+  /**
+   * Who covers (Vertretung). Required for VACATION under the "required" policy
+   * (unless nobody else is eligible), optional otherwise, ignored when the
+   * feature is off. Null or empty = nobody.
+   */
+  substituteUserId?: string | null;
+}): Promise<{
+  days: number;
+  available: number | null;
+  availableByYear: { year: number; available: number }[];
+  /** The chosen substitute has own (pending or approved) leave in the range. A hint, never an error. */
+  substituteAway: boolean;
+}> {
   const { type, userId, requestedById, fromKey, toKey, note } = args;
   if (!REQUESTABLE_KINDS.includes(type)) throw new AbsenceError("Diese Abwesenheit wird nicht beantragt.");
   assertSaneRange(fromKey, toKey);
   assertWithinLeaveHorizon(type, toKey);
   await assertMonthsOpen(userId, fromKey, toKey);
+
+  const substituteMode = await substituteModeFor(userId, type);
+  const substituteUserId = substituteMode === "off" ? null : args.substituteUserId || null;
+  if (substituteMode !== "off") {
+    await assertSubstitute({ mode: substituteMode, absentUserId: userId, substituteUserId });
+  }
 
   if (fromKey < berlinDayKey(new Date()) && (note ?? "").trim().length < 3) {
     throw new AbsenceError(
@@ -542,6 +669,7 @@ export async function createAbsenceRequest(args: {
         status: "PENDING",
         note: note ?? null,
         createdById: requestedById,
+        substituteUserId,
       },
     });
     await writeAudit(tx, {
@@ -549,7 +677,10 @@ export async function createAbsenceRequest(args: {
       action: type === "VACATION" ? "absence.vacation.request" : "absence.request",
       targetType: "Absence",
       targetId: created.id,
-      newValue: { type, from: fromKey, to: toKey, days, hours, halfDayStart, halfDayEnd },
+      newValue: {
+        type, from: fromKey, to: toKey, days, hours, halfDayStart, halfDayEnd,
+        ...(substituteUserId ? { substituteUserId } : {}),
+      },
       reason: note ?? null,
     });
   });
@@ -562,7 +693,12 @@ export async function createAbsenceRequest(args: {
       availableByYear.push({ year: part.year, available: account.projectedAvailable });
     }
   }
-  return { days, available: availableByYear[0]?.available ?? null, availableByYear };
+  return {
+    days,
+    available: availableByYear[0]?.available ?? null,
+    availableByYear,
+    substituteAway: await substituteAway(substituteUserId, fromKey, toKey),
+  };
 }
 
 /** Record sick leave. A recorded fact → APPROVED immediately; never deducts vacation. */
@@ -573,10 +709,20 @@ export async function recordSick(args: {
   toKey: string;
   sickNoteOnFile: boolean;
   note?: string;
-}): Promise<{ overlapsVacation: boolean }> {
+  /**
+   * Who covers. Not given (undefined): the employee's standard substitute, if
+   * still eligible. Null or empty: nobody. Optional, never required.
+   */
+  substituteUserId?: string | null;
+}): Promise<{ overlapsVacation: boolean; substituteAway: boolean }> {
   const { userId, recordedById, fromKey, toKey, sickNoteOnFile, note } = args;
   assertSaneRange(fromKey, toKey);
   await assertMonthsOpen(userId, fromKey, toKey);
+  const substituteUserId = await substituteForNewEntry({
+    userId,
+    type: "SICK",
+    explicit: args.substituteUserId === "" ? null : args.substituteUserId,
+  });
 
   if (await findOverlap(userId, "SICK", fromKey, toKey)) {
     throw new AbsenceError(overlapMessage("SICK"));
@@ -610,6 +756,7 @@ export async function recordSick(args: {
         createdById: recordedById,
         decidedById: recordedById,
         decidedAt: new Date(),
+        substituteUserId,
       },
     });
     await writeAudit(tx, {
@@ -617,12 +764,16 @@ export async function recordSick(args: {
       action: "absence.sick.record",
       targetType: "Absence",
       targetId: created.id,
-      newValue: { from: fromKey, to: toKey, days, sickNoteOnFile, overlapsApprovedVacation: !!overlappingVacation },
+      newValue: {
+        from: fromKey, to: toKey, days, sickNoteOnFile, overlapsApprovedVacation: !!overlappingVacation,
+        ...(substituteUserId ? { substituteUserId } : {}),
+      },
       reason: note ?? null,
     });
   });
 
-  return { overlapsVacation: !!overlappingVacation };
+  tellSubstitute("assigned", { substituteUserId, absentUserId: userId, fromKey, toKey, actorId: recordedById });
+  return { overlapsVacation: !!overlappingVacation, substituteAway: await substituteAway(substituteUserId, fromKey, toKey) };
 }
 
 /** Admin approves or rejects a pending vacation request (re-counts working days). */
@@ -630,6 +781,13 @@ export async function decideAbsence(args: {
   absenceId: string;
   decidedById: string;
   approve: boolean;
+  /**
+   * The substitute, set while approving: undefined keeps the one on the
+   * request, null clears it, an id sets it. Ignored when rejecting. Approving
+   * VACATION needs one under the "required" policy (unless nobody else is
+   * eligible).
+   */
+  substituteUserId?: string | null;
 }): Promise<void> {
   const { absenceId, decidedById, approve } = args;
 
@@ -638,6 +796,19 @@ export async function decideAbsence(args: {
   if (absence.status !== "PENDING") throw new AbsenceError("Antrag wurde bereits entschieden.");
   const { selfDecided } = await assertNotOwnDecision(decidedById, absence.userId, (m) => new AbsenceError(m));
   if (approve) await assertMonthsOpen(absence.userId, utcToDateKey(absence.startDate), utcToDateKey(absence.endDate));
+
+  // The substitute the absence has once approved (see the argument above).
+  let substituteUserId = absence.substituteUserId;
+  if (approve) {
+    const mode = await substituteModeFor(absence.userId, absence.type);
+    if (mode !== "off") {
+      const change = substituteChange(args.substituteUserId);
+      if (change.kind === "clear") substituteUserId = null;
+      else if (change.kind === "set") substituteUserId = change.userId;
+      await assertSubstitute({ mode, absentUserId: absence.userId, substituteUserId });
+    }
+  }
+  const substituteChanged = approve && substituteUserId !== absence.substituteUserId;
 
   // Recompute the consumed days at decision time so a schedule/holiday change
   // since the request is reflected in the approved figure.
@@ -660,6 +831,7 @@ export async function decideAbsence(args: {
         workingDaysCount: days,
         decidedById,
         decidedAt: new Date(),
+        ...(substituteChanged ? { substituteUserId } : {}),
       },
     });
     if (claimed.count === 0) throw new AbsenceError("Antrag wurde bereits entschieden.");
@@ -668,10 +840,30 @@ export async function decideAbsence(args: {
       action: approve ? "absence.approve" : "absence.reject",
       targetType: "Absence",
       targetId: absenceId,
-      oldValue: { status: absence.status, days: absence.workingDaysCount },
-      newValue: { status: approve ? "APPROVED" : "REJECTED", days, ...(selfDecided ? { selfDecided } : {}) },
+      oldValue: {
+        status: absence.status,
+        days: absence.workingDaysCount,
+        ...(substituteChanged ? { substituteUserId: absence.substituteUserId } : {}),
+      },
+      newValue: {
+        status: approve ? "APPROVED" : "REJECTED",
+        days,
+        ...(substituteChanged ? { substituteUserId } : {}),
+        ...(selfDecided ? { selfDecided } : {}),
+      },
     });
   });
+
+  // Only an approved absence tells its substitute; a pending request never does.
+  if (approve) {
+    tellSubstitute("assigned", {
+      substituteUserId,
+      absentUserId: absence.userId,
+      fromKey: utcToDateKey(absence.startDate),
+      toKey: utcToDateKey(absence.endDate),
+      actorId: decidedById,
+    });
+  }
 }
 
 /** Employee withdraws their own still-pending vacation request. */
@@ -801,12 +993,22 @@ export async function adminCreateAbsence(args: {
   hours?: number | null;
   sickNoteOnFile?: boolean;
   note?: string;
+  /**
+   * Who covers. Not given (undefined): the employee's standard substitute, if
+   * still eligible. Null or empty: nobody. Always optional for admin entries.
+   */
+  substituteUserId?: string | null;
 }): Promise<string> {
   const { userId, actorId, type, fromKey, toKey } = args;
   assertSaneRange(fromKey, toKey);
   assertWithinLeaveHorizon(type, toKey);
   const { selfDecided } = await assertNotOwnDecision(actorId, userId, (m) => new AbsenceError(m));
   await assertMonthsOpen(userId, fromKey, toKey);
+  const substituteUserId = await substituteForNewEntry({
+    userId,
+    type,
+    explicit: args.substituteUserId === "" ? null : args.substituteUserId,
+  });
   if (await findOverlap(userId, type, fromKey, toKey)) {
     throw new AbsenceError(overlapMessage(type));
   }
@@ -836,6 +1038,7 @@ export async function adminCreateAbsence(args: {
         createdById: actorId,
         decidedById: actorId,
         decidedAt: new Date(),
+        substituteUserId,
       },
     });
     await writeAudit(tx, {
@@ -848,12 +1051,17 @@ export async function adminCreateAbsence(args: {
             : "absence.admin.create",
       targetType: "Absence",
       targetId: row.id,
-      newValue: { for: userId, type, from: fromKey, to: toKey, days, hours, ...(selfDecided ? { selfDecided } : {}) },
+      newValue: {
+        for: userId, type, from: fromKey, to: toKey, days, hours,
+        ...(substituteUserId ? { substituteUserId } : {}),
+        ...(selfDecided ? { selfDecided } : {}),
+      },
       reason: args.note ?? null,
     });
     return row;
   });
 
+  tellSubstitute("assigned", { substituteUserId, absentUserId: userId, fromKey, toKey, actorId });
   if (sickNoteOnFile) await creditSickIfOverlapping(created.id, actorId);
   return created.id;
 }
@@ -1558,6 +1766,18 @@ export async function adminUpdateAbsence(args: AdminUpdateAbsenceArgs): Promise<
     });
   });
 
+  // The substitute stays as it is; only an approved absence whose dates moved
+  // tells them the new dates.
+  if (before.status === "APPROVED" && (fromKey !== oldFromKey || toKey !== oldToKey)) {
+    tellSubstitute("changed", {
+      substituteUserId: before.substituteUserId,
+      absentUserId: before.userId,
+      fromKey,
+      toKey,
+      actorId,
+    });
+  }
+
   // AU on file and the spell inside approved leave: §9 credit at once.
   if (type === "SICK" && sickNoteOnFile && !keepsSickCredit) {
     await creditSickIfOverlapping(absenceId, actorId);
@@ -1631,6 +1851,17 @@ export async function adminCancelAbsence(args: {
       reason,
     });
   });
+
+  // An approved absence that has not ended: the substitute no longer has to cover.
+  if (before.status === "APPROVED" && utcToDateKey(before.endDate) >= berlinDayKey(new Date())) {
+    tellSubstitute("cancelled", {
+      substituteUserId: before.substituteUserId,
+      absentUserId: before.userId,
+      fromKey: utcToDateKey(before.startDate),
+      toKey: utcToDateKey(before.endDate),
+      actorId,
+    });
+  }
 }
 
 // ── Queries ──────────────────────────────────────────────────────────────────
@@ -1680,22 +1911,27 @@ export async function absenceEffectsForRange(
  * that was already made is visible instead of looking like data loss.
  */
 export async function getAbsencesForYear(userId: string, year: number) {
-  return prisma.absence.findMany({
+  const rows = await prisma.absence.findMany({
     where: {
       userId,
       startDate: { lte: dateKeyToUtc(`${year}-12-31`) },
       endDate: { gte: dateKeyToUtc(`${year}-01-01`) },
     },
     orderBy: [{ startDate: "desc" }],
+    include: { substitute: { select: { id: true, name: true } } },
   });
+  return withSubstituteAway(rows);
 }
 
+/** One person's absences, newest first, with the substitute (id, name) and the "substitute is away" hint. */
 export async function getUserAbsences(userId: string, limit = 100) {
-  return prisma.absence.findMany({
+  const rows = await prisma.absence.findMany({
     where: { userId },
     orderBy: [{ startDate: "desc" }],
     take: limit,
+    include: { substitute: { select: { id: true, name: true } } },
   });
+  return withSubstituteAway(rows);
 }
 
 export async function getPendingAbsenceCount(): Promise<number> {
@@ -1704,11 +1940,15 @@ export async function getPendingAbsenceCount(): Promise<number> {
 
 /** Open requests of every requestable kind (leave, Sonderurlaub, …), oldest first. */
 export async function getPendingAbsenceRequests() {
-  return prisma.absence.findMany({
+  const rows = await prisma.absence.findMany({
     where: { type: { not: "SICK" }, status: "PENDING" },
     orderBy: { startDate: "asc" },
-    include: { user: { select: { name: true, email: true } } },
+    include: {
+      user: { select: { name: true, email: true } },
+      substitute: { select: { id: true, name: true } },
+    },
   });
+  return withSubstituteAway(rows);
 }
 
 /** All approved/pending absences overlapping a range, for the team calendar. */
