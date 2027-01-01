@@ -40,7 +40,7 @@ type Built = { ok: true; transport: Transporter } | { ok: false; result: MailTes
  */
 async function transportFor(t: Exclude<ActiveMail["transport"], { kind: "graph" }>): Promise<Built> {
   if (t.kind === "url") {
-    return { ok: true, transport: cachedTransport(t.url, () => nodemailer.createTransport(t.url, TIMEOUTS)) };
+    return { ok: true, transport: cachedTransport(t.url, () => nodemailer.createTransport({ url: t.url, ...TIMEOUTS })) };
   }
   const target = await checkSmtpTarget(t.host, t.security);
   if (!target.ok) return { ok: false, result: target.problem === "dns" ? "unreachable" : target.problem };
